@@ -191,7 +191,10 @@ func (im *importer) addDevice(p string, d rtlairbandconf.Device, drv, prefix str
 	if d.Gain > 0 {
 		gain = strconv.FormatFloat(d.Gain, 'f', 1, 64)
 	}
-	dev := Device{ID: im.unique("dev", base), Driver: drv, Serial: d.Serial, Enabled: true, Gain: gain, PPM: d.Correction}
+	dev := Device{ID: im.unique("dev", base), Driver: drv, Serial: d.Serial, Enabled: false, Gain: gain, PPM: d.Correction}
+	// A file naming a dongle is not the operator choosing it here: it is added
+	// switched off and nothing opens it until it is switched on in Devices.
+	im.rep.note(p, "dongle added switched off: switch it on in Devices to use it")
 	im.c.Devices = append(im.c.Devices, dev)
 	im.rep.Devices = append(im.rep.Devices, dev.ID)
 }

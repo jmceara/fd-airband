@@ -95,6 +95,14 @@
     return true;
   }
 
+  // setEnabled flips one configured device; false = nothing to write.
+  function setEnabled(cfg, id, on) {
+    var dev = (cfg.devices || []).filter(function (x) { return x.id === id; })[0];
+    if (!dev || (dev.enabled !== false) === !!on) return false;
+    dev.enabled = !!on;
+    return true;
+  }
+
   /* ---------- card models ---------- */
   function stateLine(m, dc) {
     if (dc && dc.enabled === false) return { cls: "", text: AB.t("dev.st_off") };
@@ -150,10 +158,10 @@
       }
       if (m) kv.push({ k: AB.t("dev.kv_lost"), v: String((m.dropped || 0) + (m.gaps || 0)), mono: true });
       if (m && m.iq) kv.push({ k: AB.t("dev.kv_dc"), v: num(m.iq.dc_dbfs, 0) + " dBFS", mono: true });
-      if (m && m.err) kv.push({ k: AB.t("dev.kv_error"), v: m.err, mono: false });
+      if (m && m.err && dc.enabled !== false) kv.push({ k: AB.t("dev.kv_error"), v: m.err, mono: false });
       var gains = caps && caps.gains_db && caps.gains_db.length ? caps.gains_db : null;
       cards.push({
-        key: "c-" + dc.id, kind: "cfg", id: dc.id, title: title, pillCls: st.cls, pillText: st.text, kv: kv, remote: remote, file: file,
+        key: "c-" + dc.id, kind: "cfg", id: dc.id, on: dc.enabled !== false, title: title, pillCls: st.cls, pillText: st.text, kv: kv, remote: remote, file: file,
         isScan: isScan, caps: caps, bias: biasView(caps, dc), iqShown: dc.driver !== "airspy", canGain: !file, canPPM: !file && (!caps || caps.ppm !== false),
         rates: ratesOf(caps).map(function (r) { return { v: String(r), t: rateLabel(r) + (r === RECOMMENDED ? " " + AB.t("dev.recommended") : "") }; }),
         gainHint: gains ? AB.t("dev.gain_hint", { lo: short(gains[0]), hi: short(gains[gains.length - 1]), n: gains.length }) : "",
@@ -197,7 +205,7 @@
     return "";
   }
 
-  AB.devices = { nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf };
+  AB.devices = { setEnabled: setEnabled, nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf };
 
   /* ---------- Alpine component ---------- */
   d.addEventListener("alpine:init", function () {
@@ -281,6 +289,18 @@
           });
         },
         touch: function (c) { c.dirty = true; c.msg = ""; },
+        // setEnabled switches one dongle on or off: the receiver opens or releases only that one, the others keep playing
+        setEnabled: function (c, on) {
+          var self = this;
+          c.busy = true; c.err = ""; c.msg = ""; c.on = on;
+          AB.config.update(function (cfg) { return AB.devices.setEnabled(cfg, c.id, on); }).then(function (cfg) {
+            self.cfg = cfg; c.busy = false;
+            self.load(false);
+            g.setTimeout(function () { self.load(false); }, 1500);
+          }, function (e) {
+            c.busy = false; c.on = !on; c.err = AB.t("dev.err_save", { msg: AB.config.message(e) });
+          });
+        },
         setGainDb: function (c) { c.dirty = true; if (c.f.gainDb !== "") c.f.gain = "manual"; },
         claim: function (c) {
           var self = this;

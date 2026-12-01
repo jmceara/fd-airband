@@ -21,6 +21,16 @@ fd-airband -config airband.json -data ./dados -listen :8090
 2. O assistente lista os receptores encontrados; aceite-os.
 3. Adicione canais na aba **Canais**. Se preferir, importe um `rtl_airband.conf`.
 
+### Quais dongles são usados
+
+O receptor só abre os dongles que estão na configuração dele **e ligados**. Ele nunca escolhe um
+sozinho: escolha cada um na aba **Dispositivos**. A importação de um `rtl_airband.conf` adiciona o
+dongle citado no arquivo **desligado**.
+
+Cada dongle configurado tem a chave **Usar na escuta**. Desligar libera aquele dongle na hora, e ligar
+abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
+
+
 ## As abas
 
 - **Ouvir:** espectro, waterfall e cartões dos canais. Toque no alto-falante para ouvir um canal no

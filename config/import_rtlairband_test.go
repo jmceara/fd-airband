@@ -60,6 +60,11 @@ func TestImportRTLAirband(t *testing.T) {
 	if !slices.Equal(rep.Devices, []string{"rtl-00000001", "rtl1"}) {
 		t.Fatalf("devices %v", rep.Devices)
 	}
+	for _, d := range c.Devices {
+		if d.Enabled {
+			t.Errorf("imported dongle %q is switched on: only the operator turns a dongle on", d.ID)
+		}
+	}
 	if d := c.Devices[0]; d.Gain != "38.6" || d.PPM != 2 || d.Serial != "00000001" || d.Driver != "rtlsdr" {
 		t.Fatalf("device %+v", d)
 	}

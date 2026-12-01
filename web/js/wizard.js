@@ -1,6 +1,6 @@
 /* Airband UI: the first-use assistant: three steps, no technical word.
  *
- *   1. which dongles were found (and, when the units found are not in the configuration yet, one button to use them)
+ *   1. which dongles were found (when some are not in the configuration, a button to the Devices tab to choose)
  *   2. where the antenna is (the position arrives with the nearby-airports suggestions, not available yet: the step says so)
  *   3. what to listen to: the button goes to the Channels tab (no channel yet) or to Listen
  *
@@ -22,7 +22,7 @@
   }
 
   // summary: usable = units that can be used here (configured or free), held = units another program holds, free = usable ones
-  // that are not in the configuration yet (those the button claims).
+  // that are not in the configuration yet.
   function summary(body) {
     var cfg = body.configured || [], det = body.detected || [], usable = [], held = [], free = [], dup = [];
     det.forEach(function (u) {
@@ -41,7 +41,7 @@
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abWizard", function () {
       return {
-        open: false, sum: null, busy: false, err: "", checked: false, forced: false,
+        open: false, sum: null, checked: false, forced: false,
         init: function () {
           var self = this;
           self.forced = /(^|[?&])wizard=1(&|$)/.test(g.location.search);
@@ -79,19 +79,8 @@
         get pill() { void this.$store.app.i18n; return this.sum && this.sum.count ? { cls: "ok", text: AB.t("wiz.drivers_ok") } : { cls: "warn", text: AB.t("wiz.no_dongle") }; },
         get canUse() { return !!(this.sum && this.sum.free.length); },
         get hasChannels() { return AB.channels.cards().length > 0; },
-        // use puts the free units found in the configuration (bias-tee off, gain automatic)
-        use: function () {
-          var self = this, free = self.sum.free;
-          self.busy = true; self.err = "";
-          AB.config.update(function (cfg) {
-            free.forEach(function (u) {
-              if (!cfg.devices.some(function (x) { return AB.config.sameUnit(x, u); }))
-                cfg.devices.push(AB.config.claimDevice(u, cfg.devices.map(function (x) { return x.id; })));
-            });
-          }).then(function () { self.busy = false; self.load(); }, function (e) {
-            self.busy = false; self.err = AB.t("dev.err_save", { msg: AB.config.message(e) });
-          });
-        },
+        // choose opens the Devices tab: the assistant never picks a dongle, the operator does, one by one
+        choose: function () { AB.app.show("devices"); },
         rescan: function () {
           var self = this;
           AB.api.post("devices/rescan").then(null, function () { /* no manager */ }).then(function () { g.setTimeout(function () { self.load(); }, 1200); });

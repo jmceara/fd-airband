@@ -21,6 +21,16 @@ fd-airband -config airband.json -data ./data -listen :8090
 2. The assistant lists the receivers found; accept them.
 3. Add channels on the **Channels** tab. You can import an `rtl_airband.conf` instead.
 
+### Which dongles are used
+
+The receiver opens only the dongles that are in its configuration **and switched on**. It never picks
+one by itself: choose each one in the **Devices** tab. Importing an `rtl_airband.conf` adds the
+dongle the file names **switched off**.
+
+Every configured dongle has a **Use for listening** switch. Switching it off releases that dongle at
+once, and switching it on opens it again. The other dongles keep working and nothing is restarted.
+
+
 ## The tabs
 
 - **Listen:** spectrum, waterfall and channel cards. Tap the speaker to hear a channel in the browser;
