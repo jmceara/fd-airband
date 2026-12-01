@@ -13,6 +13,7 @@ fd-airband -config airband.json -data ./data -listen :8090
 | `-config` | configuration file (default `airband.json`, created when missing; env `AIRBAND_CONFIG`) |
 | `-data` | activity database and relative recording folders (default: the folder of the config; env `AIRBAND_DATA`) |
 | `-listen` | listening address, overrides `web.listen` |
+| `-cpuprofile` | write a CPU profile of the run to this file (`go tool pprof`), completed at shutdown |
 | `-version` | print the version |
 
 ## First run

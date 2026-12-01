@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"runtime/pprof"
 	"strings"
 	"syscall"
 	"time"
@@ -107,6 +108,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	listen := fs.String("listen", "", "address to serve on, e.g. :8090 or 127.0.0.1:8090 (default: web.listen of airband.json)")
 	noSetupCheck := fs.Bool("no-setup-check", false, "do not check the computer's libraries and drivers when starting")
 	showVersion := fs.Bool("version", false, "print the version and exit")
+	cpuProfile := fs.String("cpuprofile", "", "write a CPU profile of the run to this file (go tool pprof), completed at shutdown")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -120,6 +122,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	if *showVersion {
 		fmt.Fprintf(stdout, "FD Airband %s (%s %s/%s)\n", version.String(), runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		return nil
+	}
+
+	if *cpuProfile != "" {
+		stop, err := startCPUProfile(*cpuProfile)
+		if err != nil {
+			return err
+		}
+		defer stop()
 	}
 
 	cfgPath, err := filepath.Abs(*configPath)
@@ -202,6 +212,25 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		_ = srv.Close()
 	}
 	return nil
+}
+
+// startCPUProfile starts profiling into path and returns the function that
+// completes the file.
+func startCPUProfile(path string) (func(), error) {
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, fmt.Errorf("cpu profile: %w", err)
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("cpu profile: %w", err)
+	}
+	return func() {
+		pprof.StopCPUProfile()
+		if err := f.Close(); err != nil {
+			log.Printf("cpu profile: %v", err)
+		}
+	}, nil
 }
 
 // recoverPanics keeps one failing request from taking the receiver (and every

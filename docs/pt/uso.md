@@ -13,6 +13,7 @@ fd-airband -config airband.json -data ./dados -listen :8090
 | `-config` | arquivo de configuração (padrão `airband.json`, criado se não existir; variável `AIRBAND_CONFIG`) |
 | `-data` | banco de atividade e pastas relativas de gravação (padrão: a pasta da configuração; variável `AIRBAND_DATA`) |
 | `-listen` | endereço de escuta, no lugar de `web.listen` |
+| `-cpuprofile` | grava um perfil de CPU da execução neste arquivo (`go tool pprof`), concluído ao encerrar |
 | `-version` | mostra a versão |
 
 ## Primeiro uso

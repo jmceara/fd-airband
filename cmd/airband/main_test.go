@@ -260,3 +260,19 @@ func TestRecoverPanics_PassesAbortHandlerThrough(t *testing.T) {
 	}()
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 }
+
+func TestStartCPUProfileWritesAProfile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cpu.pprof")
+	stop, err := startCPUProfile(path)
+	if err != nil {
+		t.Skipf("another profile is running: %v", err)
+	}
+	stop()
+	st, err := os.Stat(path)
+	if err != nil || st.Size() == 0 {
+		t.Fatalf("profile not written: %v", err)
+	}
+	if _, err := startCPUProfile(filepath.Join(path, "x")); err == nil {
+		t.Fatal("a path that cannot be created must fail")
+	}
+}
