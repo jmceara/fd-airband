@@ -56,25 +56,36 @@ type hooks struct {
 	Adjust func(*app.Options)
 	// Setup edits the options of the setup command (tests simulate the computer).
 	Setup func(*setup.Options)
+	// Preflight runs before the receiver starts; tests leave it out.
+	Preflight func(ctx context.Context, configPath string, stdout, stderr io.Writer)
 }
 
 func main() {
+	os.Exit(realMain())
+}
+
+func realMain() (code int) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log.SetFlags(log.LstdFlags)
 
-	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, hooks{})
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, hooks{Preflight: preflight})
+	if err != nil && !errors.Is(err, flag.ErrHelp) && setup.OwnConsole() {
+		// Started by a double click: the window would close before the error is read.
+		defer pause(os.Stdin, os.Stderr)
+	}
 	switch {
 	case err == nil:
 	case errors.Is(err, errSetupIncomplete):
-		os.Exit(1)
+		return 1
 	case errors.Is(err, flag.ErrHelp):
 	case errors.As(err, new(usageError)):
-		os.Exit(2)
+		return 2
 	default:
 		log.Printf("%v", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // usageError marks a command-line mistake (exit code 2); the flag package has
@@ -94,6 +105,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	dataDir := fs.String("data", os.Getenv(envData),
 		"directory for activity.db and relative recording paths (default: the directory of -config); env "+envData)
 	listen := fs.String("listen", "", "address to serve on, e.g. :8090 or 127.0.0.1:8090 (default: web.listen of airband.json)")
+	noSetupCheck := fs.Bool("no-setup-check", false, "do not check the computer's libraries and drivers when starting")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -118,6 +130,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	if data != "" {
 		if data, err = filepath.Abs(data); err != nil {
 			return fmt.Errorf("data path: %w", err)
+		}
+	}
+
+	if h.Preflight != nil && !*noSetupCheck {
+		h.Preflight(ctx, cfgPath, stdout, stderr)
+		if ctx.Err() != nil {
+			return nil
 		}
 	}
 

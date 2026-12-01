@@ -62,7 +62,10 @@ func installWindows(ctx context.Context, o Options) (bool, error) {
 	items := diagnoseWindows(ctx, o, d)
 	report(o, items)
 
-	in := bufio.NewReader(o.In)
+	in, ok := o.In.(*bufio.Reader)
+	if !ok {
+		in = bufio.NewReader(o.In)
+	}
 	ask := func(question string) bool {
 		switch {
 		case o.DryRun:

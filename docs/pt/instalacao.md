@@ -16,6 +16,31 @@ Leia antes o [aviso de responsabilidade](../../DISCLAIMER.pt.md): os scripts pod
 
 Nada é alterado sem um "sim" explícito (`s` ou `y`); Enter significa não. Os scripts escrevem em inglês.
 
+## Setup embutido (binário pronto)
+
+O programa confere e prepara o computador sozinho; não é preciso copiar este repositório. Nos comandos
+abaixo, use o nome do arquivo que você baixou (no Windows, comece com `.\`).
+
+```
+fd-airband setup -check     só relata; código de saída 1 se faltar algo obrigatório
+fd-airband setup            relata e oferece resolver cada item
+fd-airband setup -dry-run   mostra cada passo e não muda nada
+```
+
+Opções: `-config <airband.json>` e `-with rtlsdr,airspy,soapy,opus,ffmpeg`.
+
+- **Windows:** baixa as bibliotecas do RTL-SDR e do Airspy (SHA-256 conferido, sem administrador),
+  oferece o `winget` para o ffmpeg e explica os passos manuais (Zadig, runtime do Visual C++). O
+  `opus.dll` não é baixado.
+- **Linux e Raspberry Pi OS:** executa os scripts abaixo, que estão embutidos no binário. Rode como seu
+  usuário normal: o `sudo` só é chamado nos passos que precisam. Para uma conta de serviço, defina
+  `FD_SDR_USER=fd`. A biblioteca RTL-SDR Blog é compilada na sua máquina.
+- **macOS:** não coberto; use o `deploy/run.sh` de um clone.
+
+Quando o receptor inicia em um terminal e falta algo obrigatório, ele oferece o setup (Enter é não) e
+inicia em qualquer caso. Sem terminal, por exemplo como serviço, ele só registra uma linha.
+`-no-setup-check` desliga essa checagem.
+
 ## Linux e macOS
 
 ```bash

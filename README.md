@@ -74,6 +74,9 @@ Prepare the computer once, then just run it. Only 64-bit systems are supported.
 Put the `.exe` in a folder of its own. The receiver stores `airband.json`, the activity log and, by
 default, the recordings in the folder you start it from.
 
+**Shortcut:** `.\fd-airband-windows-amd64.exe setup` shows what is missing and offers to do step 1
+and step 4 for you (the program also offers it when it starts). Zadig stays manual.
+
 **1. RTL-SDR library** (required for RTL-SDR dongles)
 
 1. Download `Release.zip` of **V1.4.0** from the
@@ -133,13 +136,13 @@ Then open `http://localhost:8090` and create the admin password. Press `Ctrl+C` 
 
 ### Linux and Raspberry Pi OS (64-bit)
 
-Use the `linux-amd64` binary on a PC and `linux-arm64` on a Raspberry Pi. The libraries, udev rules and
-DVB-T blacklist are set up by the scripts in `deploy/`, so clone this repository and point the script at
-your binary (it asks before every change):
+Use the `linux-amd64` binary on a PC and `linux-arm64` on a Raspberry Pi. No clone is needed: the
+program carries the installer scripts and asks before every change. Run it as your normal user:
 
 ```bash
-chmod +x ~/Downloads/fd-airband-linux-arm64
-AIRBAND_BIN=~/Downloads/fd-airband-linux-arm64 ./deploy/run.sh
+chmod +x fd-airband-linux-arm64
+./fd-airband-linux-arm64 setup
+./fd-airband-linux-arm64
 ```
 
 ## Documentation

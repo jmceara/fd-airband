@@ -16,6 +16,31 @@ Read the [disclaimer](../../DISCLAIMER.md) first: the scripts can change your sy
 
 Nothing is changed without an explicit yes (`y`, or `s` for "sim"); Enter means no.
 
+## Built-in setup (ready-made binary)
+
+The program checks and prepares the computer by itself; no copy of this repository is needed. In the
+commands below, use the name of the file you downloaded (on Windows, start it with `.\`).
+
+```
+fd-airband setup -check     report only; exit code 1 if something required is missing
+fd-airband setup            report and offer to fix each item
+fd-airband setup -dry-run   show every step and change nothing
+```
+
+Options: `-config <airband.json>` and `-with rtlsdr,airspy,soapy,opus,ffmpeg`.
+
+- **Windows:** downloads the RTL-SDR and Airspy libraries (SHA-256 checked, no administrator rights),
+  offers `winget` for ffmpeg and explains the manual steps (Zadig, Visual C++ runtime). `opus.dll` is
+  not downloaded.
+- **Linux and Raspberry Pi OS:** runs the scripts below, which are embedded in the binary. Run it as your
+  normal user: `sudo` is called only for the steps that need it. For a service account, set
+  `FD_SDR_USER=fd`. The RTL-SDR Blog library is compiled on your machine.
+- **macOS:** not covered; use `deploy/run.sh` from a clone.
+
+When the receiver starts in a terminal and something required is missing, it offers the setup (Enter
+means no) and starts in either case. Without a terminal, for example as a service, it only logs one
+line. `-no-setup-check` turns this off.
+
 ## Linux and macOS
 
 ```bash

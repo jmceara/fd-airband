@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"os"
 
 	"git.jonis.com.br/jmaurin/fd-airband/setup"
@@ -22,6 +24,17 @@ func setupOptions(configPath string, stdout, stderr io.Writer, h hooks) setup.Op
 		h.Setup(&o)
 	}
 	return o
+}
+
+// preflight offers the setup when something required is missing.
+func preflight(ctx context.Context, configPath string, stdout, stderr io.Writer) {
+	setup.Offer(ctx, setupOptions(configPath, stdout, stderr, hooks{}), log.Printf)
+}
+
+// pause waits for Enter.
+func pause(in io.Reader, out io.Writer) {
+	fmt.Fprint(out, "\nPress Enter to close this window.")
+	_, _ = bufio.NewReader(in).ReadString('\n')
 }
 
 func runSetup(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) error {

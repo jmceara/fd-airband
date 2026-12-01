@@ -73,6 +73,9 @@ computador uma vez e depois é só executar. Só há suporte a sistemas de 64 bi
 Coloque o `.exe` em uma pasta própria. O receptor grava o `airband.json`, o registro de atividade e, por
 padrão, as gravações na pasta de onde é iniciado.
 
+**Atalho:** `.\fd-airband-windows-amd64.exe setup` mostra o que falta e oferece fazer os passos 1 e
+4 por você (o programa também oferece isso ao iniciar). O Zadig continua manual.
+
 **1. Biblioteca do RTL-SDR** (obrigatória para dongles RTL-SDR)
 
 1. Baixe o `Release.zip` da versão **V1.4.0** nas
@@ -133,13 +136,13 @@ Abra `http://localhost:8090` e crie a senha de administrador. Para parar, aperte
 
 ### Linux e Raspberry Pi OS (64 bits)
 
-Use o binário `linux-amd64` no PC e o `linux-arm64` no Raspberry Pi. As bibliotecas, as regras udev e o
-bloqueio do driver DVB-T são configurados pelos scripts de `deploy/`: clone este repositório e aponte o
-script para o seu binário (ele pergunta antes de cada mudança):
+Use o binário `linux-amd64` no PC e o `linux-arm64` no Raspberry Pi. Não é preciso clonar nada: o
+programa traz os scripts de instalação e pergunta antes de cada mudança. Rode como seu usuário normal:
 
 ```bash
-chmod +x ~/Downloads/fd-airband-linux-arm64
-AIRBAND_BIN=~/Downloads/fd-airband-linux-arm64 ./deploy/run.sh
+chmod +x fd-airband-linux-arm64
+./fd-airband-linux-arm64 setup
+./fd-airband-linux-arm64
 ```
 
 ## Documentação
