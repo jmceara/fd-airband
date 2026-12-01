@@ -280,7 +280,7 @@ install_packages_command() {
 offer_installation() {
     [ $((${#REQUIRED[@]} + ${#WANTED[@]})) -gt 0 ] || return 0
     if ! interactive; then
-        [ ${#REQUIRED[@]} -eq 0 ] || die "no terminal: nothing was installed. Run ./run.sh setup in a terminal, or install the items above"
+        [ ${#REQUIRED[@]} -eq 0 ] || die "no terminal: nothing was installed. Run ${FD_SETUP_HINT:-./run.sh setup} in a terminal, or install the items above"
         info "No terminal: nothing was installed; the outputs above stay unavailable"
         return 0
     fi

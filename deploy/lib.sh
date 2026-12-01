@@ -120,7 +120,7 @@ ensure_plugdev() {
     getent group plugdev >/dev/null 2>&1 || as_root groupadd plugdev
     if ! in_group "$user" plugdev; then
         as_root usermod -aG plugdev "$user"
-        info "Added $user to the plugdev group (a new login picks it up; run.sh does not need one)"
+        info "Added $user to the plugdev group: log out and in again before starting the receiver (run.sh does not need it)"
     fi
 }
 

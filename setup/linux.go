@@ -57,10 +57,11 @@ func runScripts(ctx context.Context, o Options, command string) (bool, error) {
 		args = append(args, "--with", n)
 	}
 	c := Command{Name: "bash", Args: args, Stdin: o.In, Stdout: o.Out, Stderr: o.Err,
-		Env: []string{"FD_DRY_RUN=0", "FD_NATIVE_DIR=" + filepath.Join(o.ProgramDir, "native")}}
+		Env: []string{"FD_DRY_RUN=0", "FD_NATIVE_DIR=" + filepath.Join(o.ProgramDir, "native"),
+			"FD_SETUP_HINT=fd-airband setup"}}
 	if o.DryRun && command == "setup" {
 		// A dry run answers the questions itself so that it lists every command.
-		c.Env = []string{"FD_DRY_RUN=1", "FD_ASSUME_TTY=1", c.Env[1]}
+		c.Env = append([]string{"FD_DRY_RUN=1", "FD_ASSUME_TTY=1"}, c.Env[1:]...)
 		c.Stdin = strings.NewReader("y\n")
 	}
 	err = o.System.Run(ctx, c)
