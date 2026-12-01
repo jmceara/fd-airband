@@ -23,3 +23,26 @@ CGO_ENABLED=1 go test -race ./...
 
 Os testes da interface que executam JavaScript usam o Node.js e são pulados sem ele. Os testes de
 comportamento do `run.sh` rodam somente no Linux.
+
+## Versão e número de build
+
+A versão é `MAJOR.MINOR.PATCH.BUILD` (por exemplo `0.1.0.42`). `version/VERSION` guarda os três
+primeiros números e é editado à mão. `version/build.num` guarda o número do build. **Os dois são
+versionados no git**, assim todas as máquinas continuam a mesma sequência, e os dois são embutidos em
+todo binário.
+
+Todo build de desenvolvimento e toda execução de testes contam. Use o executor do módulo, que funciona
+igual no Windows, Linux, macOS e Raspberry Pi e avança o número uma vez por chamada:
+
+```bash
+go run ./internal/dev test
+go run ./internal/dev race
+go run ./internal/dev build            # esta máquina
+go run ./internal/dev build all
+```
+
+Os alvos do `make` chamam o mesmo executor. Um `go build` ou `go test` direto mostra o número atual,
+mas não o avança.
+
+Faça commit de `version/build.num` junto com a sua alteração. Se dois branches ou máquinas o
+avançaram, resolva o conflito ficando com o número **maior**.

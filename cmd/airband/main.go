@@ -29,10 +29,8 @@ import (
 	"time"
 
 	"git.jonis.com.br/jmaurin/fd-airband/app"
+	"git.jonis.com.br/jmaurin/fd-airband/version"
 )
-
-// version is set at build time (-ldflags "-X main.version=1.2.3").
-var version = "dev"
 
 const (
 	envConfig = "AIRBAND_CONFIG"
@@ -98,7 +96,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		return usageError{errors.New("unexpected argument")}
 	}
 	if *showVersion {
-		fmt.Fprintf(stdout, "FD Airband %s (%s %s/%s)\n", version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+		fmt.Fprintf(stdout, "FD Airband %s (%s %s/%s)\n", version.String(), runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		return nil
 	}
 
@@ -150,7 +148,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		}()
 		serveErr <- srv.Serve(ln)
 	}()
-	log.Printf("airband %s listening on %s (config %s)", version, ln.Addr(), cfgPath)
+	log.Printf("airband %s listening on %s (config %s)", version.String(), ln.Addr(), cfgPath)
 	if h.OnListen != nil {
 		h.OnListen(ln.Addr())
 	}

@@ -344,7 +344,7 @@ find_receiver() {
     if [ -f "$DEPLOY_DIR/../cmd/airband/main.go" ] && command -v go >/dev/null 2>&1; then
         candidate="$DEPLOY_DIR/../bin/fd-airband-$goos-$goarch"
         info "Building the receiver" >&2
-        (cd "$DEPLOY_DIR/.." && CGO_ENABLED=0 go build -trimpath -o "$candidate" ./cmd/airband) >&2
+        (cd "$DEPLOY_DIR/.." && go run ./internal/dev build -o "$candidate") >&2
         printf '%s' "$candidate"
         return 0
     fi

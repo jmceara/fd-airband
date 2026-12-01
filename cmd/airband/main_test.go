@@ -18,6 +18,7 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/app"
 	"git.jonis.com.br/jmaurin/fd-airband/config"
 	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"git.jonis.com.br/jmaurin/fd-airband/version"
 	"git.jonis.com.br/jmaurin/fd-sdr/device"
 	"git.jonis.com.br/jmaurin/fd-sdr/driver"
 )
@@ -179,7 +180,7 @@ func TestRun_Version(t *testing.T) {
 	if err := run(context.Background(), []string{"-version"}, &out, io.Discard, hooks{}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "FD Airband "+version) {
+	if !strings.Contains(out.String(), "FD Airband "+version.String()) {
 		t.Fatalf("version output %q", out.String())
 	}
 }
