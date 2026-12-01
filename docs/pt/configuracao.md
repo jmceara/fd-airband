@@ -1,0 +1,81 @@
+# Configuração (`airband.json`)
+
+[← README](../../README.pt.md) · *[English](../en/configuration.md)* (a referência completa, com todas as validações)
+
+## O arquivo
+
+- Caminho: `-config` (variável `AIRBAND_CONFIG`, padrão `airband.json`). Se não existir, é criado com os
+  padrões: sem dispositivos nem canais, web em `:8090` e login ligado.
+- A leitura é **estrita**: chave desconhecida é erro. A gravação é atômica e o arquivo tem permissão `0600`.
+- Mudanças no arquivo são aplicadas sem reiniciar; um arquivo inválido é recusado e o anterior continua valendo.
+- Os identificadores seguem `^[a-z0-9][a-z0-9_-]{0,31}$` e não se repetem na mesma lista.
+
+## Blocos
+
+| Bloco | Campos | Padrões |
+|---|---|---|
+| `version` | sempre `1` | `1` |
+| `audio` | `rate_hz` (8000 ou 16000), `stream_codec` (`adpcm` ou `pcm16`) | `8000`, `adpcm` |
+| `scan` | `dwell_ms` (20–10000), `max_hold_s` (0–600), `priority_revisit_ms` (100–60000) | `120`, `30`, `1000` |
+| `web` | `listen`, `auth.enabled`, `auth.password_hash` (gravado só pela API) | `:8090`, ligado |
+| `transcription` | `mode`, `model`, `language`, `channels`, `url`; a transcrição ainda não existe | `off` |
+
+## `devices[]`
+
+| Campo | Significado |
+|---|---|
+| `id` | nome usado na interface |
+| `driver` | `rtlsdr`, `airspy`, `soapy`, `rtltcp`, `iqfile` (`spyserver` e `sdrpp` ainda não existem) |
+| `serial` | escolhe a unidade entre várias iguais |
+| `url` | obrigatório em receptores remotos (`rtl_tcp://host:1234`) e em `iqfile` (caminho do arquivo) |
+| `enabled` | dispositivo desligado não é aberto |
+| `sample_rate` | em Hz; `0` deixa o planejador escolher |
+| `gain` | `auto` ou um valor em dB como texto |
+| `ppm` | correção de frequência (−1000 a 1000) |
+| `bias_tee` | alimentação da antena; **pode danificar equipamentos** |
+| `iq_correction` | ausente = ligada; não se aplica ao Airspy |
+
+## `channels[]`
+
+| Campo | Significado |
+|---|---|
+| `id`, `label` | identificador e nome exibido |
+| `freq_hz` | frequência em Hz |
+| `spacing` | `25k` (padrão), `12.5k`, `8.33k`, `50k` |
+| `mode` | `am` (padrão) ou `nfm` |
+| `priority` | visitado primeiro na varredura; abaixa os outros no mixer |
+| `enabled` | canal desligado é mantido, mas não recebido |
+| `squelch.mode` / `squelch.level_db` | `auto` (padrão), `snr`, `level`, `off` e o limiar |
+| `advanced` | ausente = tudo automático: `bandwidth_hz`, `sync_am`, `notch`, `nr`, `nb`, `limiter`, `eq` |
+
+## `mixers[]`
+
+`id`, `label`, `duck_db` (0–60, padrão 12; quanto os outros baixam quando um canal prioritário fala) e
+`inputs[]` com `ch`, `gain_db` (−60 a 30) e `pan` (−1 a 1). Nas saídas, o mixer é `mix:<id>`.
+
+## `outputs[]`
+
+Campos comuns: `id`, `label`, `type`, `enabled`, `sources` (canais ou `mix:<id>`) e o bloco do tipo.
+
+**O que uma saída contínua toca.** `icecast`, `soundcard`, `udp` e `pipe` enviam **um canal por vez**: o
+primeiro que abrir fica no ar até a transmissão terminar; nada é guardado em fila, então um canal que
+ainda esteja falando assume a partir daquele momento. Um canal com `priority` interrompe um sem
+prioridade. Para ouvir canais juntos, envie um mixer (`mix:<id>`), que é sempre somado. As saídas
+`file` gravam cada canal separadamente.
+
+| `type` | Bloco |
+|---|---|
+| `file` | `dir`, `per_transmission`, `format` (`wav`, `opus`, `mp3`), `max_age_days`, `max_gb`, `min_free_gb` (pausa a gravação com pouco espaço; padrão 1 GB) |
+| `icecast` | `url` (`http(s)://host:porta/ponto`), `user`, `password`, `bitrate_kbps`, `format` (`opus` ou `mp3`), `send_tags` (envia o nome do canal que começa a falar como título) |
+| `soundcard` | `device` (vazio = padrão do sistema) |
+| `udp` | `addr` (`host:porta`), PCM de 16 bits |
+| `pipe` | `command`: recebe PCM16 na entrada, com `AIRBAND_RATE`, `AIRBAND_CHANNELS` e `AIRBAND_FORMAT` |
+
+Opus exige a libopus; MP3 exige o ffmpeg.
+
+## Segredos
+
+A senha do Icecast e o hash do administrador ficam no arquivo. A API nunca os devolve; um valor vazio num
+`PUT` mantém o atual.
+
+Há um exemplo completo no fim da [versão em inglês](../en/configuration.md#example).

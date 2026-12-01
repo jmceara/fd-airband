@@ -1,0 +1,10 @@
+// Package airband is the root of the FD Airband receiver: a native Go
+// multichannel voice-radio receiver built on git.jonis.com.br/jmaurin/fd-sdr. It is embedded in
+// the host and also ships as a standalone binary. CGO_ENABLED=0 always.
+//
+// Sub-packages: freq (frequency parsing/formatting), config (airband.json),
+// demod (demodulators and the per-channel voice chain), enhance (audio
+// filters and voice enhancements), squelch (squelch and noise floor), planner (windows, dongles, scan),
+// engine (the running receiver), audio (IMA-ADPCM, WAV), output (routing to the configured outputs,
+// file recordings, retention), activity (SQLite transmission log).
+package airband

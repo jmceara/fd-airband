@@ -1,0 +1,297 @@
+// Package app assembles the airband receiver: configuration, the SDR device
+// manager, the engine, the audio router, live listening, mixers, the activity
+// log, the HTTP API and the embedded UI, wired exactly once so the standalone
+// binary (cmd/airband) and the host host the same receiver.
+//
+// A Receiver owns every goroutine it starts; Close stops them all. It never
+// opens a dongle on its own: the engine opens only the devices the
+// configuration lists as enabled, and only through the device manager, which
+// refuses a unit an external program holds (SetExternal).
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"git.jonis.com.br/jmaurin/fd-airband/activity"
+	"git.jonis.com.br/jmaurin/fd-airband/api"
+	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"git.jonis.com.br/jmaurin/fd-airband/eeprom"
+	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"git.jonis.com.br/jmaurin/fd-airband/web"
+	"git.jonis.com.br/jmaurin/fd-sdr/device"
+)
+
+// Options configures New.
+type Options struct {
+	// ConfigPath is airband.json. A missing file is created with the defaults
+	// so the directory watcher has something to watch and the first save is
+	// not the first write. Required.
+	ConfigPath string
+	// DataDir holds activity.db and resolves a relative recording directory.
+	// Default: the directory of ConfigPath.
+	DataDir string
+	// Standalone turns the built-in admin login on (when the configuration
+	// asks for it). The host passes false: it authenticates first.
+	Standalone bool
+	// External lists the dongles other programs hold (dump1090, rtl_airband);
+	// the receiver never opens them. Change later with SetExternal.
+	External []device.ExternalClaim
+	// Sources replaces the native driver sources (tests inject fakes).
+	Sources []device.Source
+	// Opener replaces the device-manager opener (tests, IQ-file mode).
+	Opener engine.Opener
+	// Logf receives operational messages (nil = discarded).
+	Logf func(format string, args ...any)
+}
+
+// Receiver is a running airband receiver.
+type Receiver struct {
+	o   Options
+	cfg *api.ConfigStore
+	eng *engine.Engine
+	mgr *device.Manager
+	h   *api.Handler
+	mux http.Handler
+
+	router *output.Router
+	live   *output.LiveHub
+	mixers *output.Mixers
+	store  *activity.Store
+
+	watching  chan struct{} // closed when the airband.json watcher is up (tests)
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup
+	closeOnce sync.Once
+}
+
+// New builds and starts the receiver.
+func New(o Options) (*Receiver, error) {
+	if o.ConfigPath == "" {
+		return nil, errors.New("app: Options.ConfigPath is required")
+	}
+	if o.DataDir == "" {
+		o.DataDir = filepath.Dir(o.ConfigPath)
+	}
+	if o.Logf == nil {
+		o.Logf = func(string, ...any) {}
+	}
+	if err := os.MkdirAll(o.DataDir, 0o750); err != nil {
+		return nil, fmt.Errorf("app: data dir: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(o.ConfigPath), 0o750); err != nil {
+		return nil, fmt.Errorf("app: config dir: %w", err)
+	}
+	initial, err := config.LoadOrDefault(o.ConfigPath)
+	if err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
+	if _, statErr := os.Stat(o.ConfigPath); os.IsNotExist(statErr) {
+		if err := config.Save(o.ConfigPath, initial); err != nil {
+			return nil, fmt.Errorf("app: write the default %s: %w", filepath.Base(o.ConfigPath), err)
+		}
+	}
+
+	r := &Receiver{o: o, watching: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	r.cancel = cancel
+	fail := func(err error) (*Receiver, error) {
+		r.Close()
+		return nil, err
+	}
+
+	r.store, err = activity.Open(filepath.Join(o.DataDir, "activity.db"))
+	if err != nil {
+		return fail(fmt.Errorf("app: activity log: %w", err))
+	}
+	logger := activity.NewLogger(r.store, activity.LoggerOptions{Logf: o.Logf})
+
+	factories := output.StreamFactories(output.StreamOptions{Logf: o.Logf, Title: func(source string) string {
+		for _, ch := range r.Config().Channels {
+			if ch.ID == source {
+				return ch.Label
+			}
+		}
+		return ""
+	}, Priority: func(source string) bool {
+		for _, ch := range r.Config().Channels {
+			if ch.ID == source {
+				return ch.Priority
+			}
+		}
+		return false
+	}})
+	factories["file"] = output.FileFactory(output.RecorderOptions{
+		BaseDir:  o.DataDir,
+		OnFile:   func(rec output.Recording) { logger.FileWritten(rec.Source, rec.Start, rec.Path) },
+		OnRemove: logger.FileRemoved,
+		Logf:     o.Logf,
+	})
+	r.router = output.NewRouter(output.RouterOptions{Factories: factories, Logf: o.Logf})
+	r.live = output.NewLiveHub(initial.Audio.StreamCodec, 256)
+	r.mixers = output.NewMixers(output.MixersOptions{Out: output.Tee{r.router, r.live}})
+
+	sources := o.Sources
+	if sources == nil {
+		sources = nativeSources()
+	}
+	r.mgr = device.New(device.Options{Sources: sources})
+	r.mgr.SetExternal(o.External)
+	opener := o.Opener
+	if opener == nil {
+		opener = newOpener(r.mgr)
+	}
+
+	r.eng, err = engine.New(engine.Options{Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers}, Logf: o.Logf})
+	if err != nil {
+		return fail(fmt.Errorf("app: engine: %w", err))
+	}
+
+	apply := func(c *config.Config) error {
+		r.router.Apply(c.Outputs)
+		r.mixers.Apply(c.Mixers, c.Channels)
+		r.live.SetCodec(c.Audio.StreamCodec)
+		return r.eng.Apply(c)
+	}
+	r.cfg = api.NewConfigStore(o.ConfigPath, initial, apply)
+	if err := apply(r.cfg.Current()); err != nil {
+		return fail(fmt.Errorf("app: first apply: %w", err))
+	}
+
+	r.h, err = api.New(api.Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
+		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf})
+	if err != nil {
+		return fail(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle(api.Prefix, r.h)
+	mux.Handle("/", web.Handler())
+	r.mux = mux
+
+	events, unsub := r.eng.Subscribe(256)
+	r.goroutine(func() { defer unsub(); logger.Run(ctx, events) })
+	r.goroutine(func() { r.mgr.Run(ctx) })
+	r.goroutine(func() { r.followDevices(ctx) })
+	r.goroutine(func() {
+		err := config.Watch(ctx, o.ConfigPath, config.WatchOptions{
+			// An edit made between the first load and the watcher starting must not be lost.
+			OnReady: func() {
+				defer close(r.watching)
+				if c, err := config.Load(o.ConfigPath); err == nil {
+					if err := r.cfg.Reloaded(c); err != nil {
+						o.Logf("airband: applying %s: %v", filepath.Base(o.ConfigPath), err)
+					}
+				}
+			},
+			OnChange: func(c *config.Config) {
+				if err := r.cfg.Reloaded(c); err != nil {
+					o.Logf("airband: applying the reloaded %s: %v", filepath.Base(o.ConfigPath), err)
+				}
+			},
+			OnError: func(err error) {
+				o.Logf("airband: %s not reloaded (the previous one stays in force): %v", filepath.Base(o.ConfigPath), err)
+			},
+		})
+		if err != nil {
+			o.Logf("airband: configuration watcher stopped: %v", err)
+		}
+	})
+	return r, nil
+}
+
+func (r *Receiver) goroutine(f func()) {
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		f()
+	}()
+}
+
+// followDevices tells the engine when the device manager loses or regains a
+// configured dongle, so the plan absorbs it.
+func (r *Receiver) followDevices(ctx context.Context) {
+	events, unsub := r.mgr.Subscribe(64)
+	defer unsub()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case ev, ok := <-events:
+			if !ok {
+				return
+			}
+			if ev.Kind != device.KindState {
+				continue
+			}
+			var present bool
+			switch ev.State {
+			case device.Lost:
+				present = false
+			case device.Detected, device.Running:
+				present = true
+			default:
+				continue
+			}
+			for _, d := range r.cfg.Current().Devices {
+				if (d.Serial != "" && d.Serial == ev.Info.Serial) || d.ID == ev.Info.ID || d.ID == ev.Key || (d.URL != "" && d.URL == ev.Info.ID) {
+					r.eng.SetPresent(d.ID, present)
+				}
+			}
+		}
+	}
+}
+
+// Handler serves the receiver's API under /api/v1/airband/ and its UI at "/".
+// Mount it at "/" (standalone) or behind http.StripPrefix("/airband", …)
+// (host, after the host's own authentication).
+func (r *Receiver) Handler() http.Handler { return r.mux }
+
+// Engine returns the running engine (status for hosts).
+func (r *Receiver) Engine() *engine.Engine { return r.eng }
+
+// Config returns the configuration in force.
+func (r *Receiver) Config() *config.Config { return r.cfg.Current() }
+
+// SetExternal replaces the dongles other programs hold. Call it again on a
+// hot reload of the host's configuration.
+func (r *Receiver) SetExternal(claims []device.ExternalClaim) { r.mgr.SetExternal(claims) }
+
+// Close stops everything and releases every dongle. It is idempotent.
+func (r *Receiver) Close() error {
+	r.closeOnce.Do(func() {
+		if r.cancel != nil {
+			r.cancel()
+		}
+		if r.h != nil {
+			_ = r.h.Close()
+		}
+		if r.eng != nil {
+			_ = r.eng.Close()
+		}
+		// Stop the listeners of the config/events before the sinks go away.
+		done := make(chan struct{})
+		go func() { r.wg.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			r.o.Logf("airband: background goroutines did not stop within 10 s")
+		}
+		if r.mixers != nil {
+			r.mixers.Close()
+		}
+		if r.router != nil {
+			_ = r.router.Close()
+		}
+		if r.store != nil {
+			_ = r.store.Close()
+		}
+	})
+	return nil
+}

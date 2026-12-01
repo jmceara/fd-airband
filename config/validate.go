@@ -1,0 +1,282 @@
+package config
+
+import (
+	"fmt"
+	"net"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// FieldError is one validation failure at a JSON path such as "outputs[1].sources[0]".
+// The JSON names are what the UI reads from a 422 body (web/js/config.js).
+type FieldError struct {
+	Path string `json:"path"`
+	Msg  string `json:"msg"`
+}
+
+func (e FieldError) Error() string { return e.Path + ": " + e.Msg }
+
+// ValidationError lists every problem found; it is never empty when returned.
+type ValidationError struct{ Errors []FieldError }
+
+func (e *ValidationError) Error() string {
+	parts := make([]string, len(e.Errors))
+	for i, fe := range e.Errors {
+		parts[i] = fe.Error()
+	}
+	return "invalid airband config: " + strings.Join(parts, "; ")
+}
+
+var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+var (
+	deviceDrivers = set("rtlsdr", "airspy", "soapy", "rtltcp", "spyserver", "sdrpp", "iqfile")
+	// remoteDrivers need a url.
+	remoteDrivers = set("rtltcp", "spyserver", "sdrpp", "iqfile")
+	spacings      = set("", "25k", "12.5k", "8.33k", "50k")
+	modes         = set("am", "nfm")
+	squelchModes  = set("auto", "snr", "level", "off")
+	notchModes    = set("", "auto", "off", "on")
+	nrModes       = set("", "off", "light", "medium", "strong")
+	outputTypes   = set("file", "icecast", "soundcard", "udp", "pipe")
+	fileFormats   = set("", "wav", "opus", "mp3")
+	transModes    = set("off", "local", "remote")
+	codecs        = set("adpcm", "pcm16")
+)
+
+func set(v ...string) map[string]bool {
+	m := make(map[string]bool, len(v))
+	for _, s := range v {
+		m[s] = true
+	}
+	return m
+}
+
+type validator struct{ errs []FieldError }
+
+func (v *validator) add(path, format string, a ...any) {
+	v.errs = append(v.errs, FieldError{Path: path, Msg: fmt.Sprintf(format, a...)})
+}
+
+// Validate checks the whole document and returns a *ValidationError listing
+// every problem with its JSON path, or nil.
+func (c *Config) Validate() error {
+	v := &validator{}
+	if c.Version != CurrentVersion {
+		v.add("version", "must be %d, got %d", CurrentVersion, c.Version)
+	}
+	if c.Audio.RateHz != 8000 && c.Audio.RateHz != 16000 {
+		v.add("audio.rate_hz", "must be 8000 or 16000")
+	}
+	if !codecs[c.Audio.StreamCodec] {
+		v.add("audio.stream_codec", "must be adpcm or pcm16")
+	}
+
+	devIDs := map[string]bool{}
+	for i, d := range c.Devices {
+		p := fmt.Sprintf("devices[%d]", i)
+		switch {
+		case !idPattern.MatchString(d.ID):
+			v.add(p+".id", "must match %s", idPattern)
+		case devIDs[d.ID]:
+			v.add(p+".id", "duplicate id %q", d.ID)
+		}
+		devIDs[d.ID] = true
+		if !deviceDrivers[d.Driver] {
+			v.add(p+".driver", "unknown driver %q", d.Driver)
+		}
+		if remoteDrivers[d.Driver] && d.URL == "" {
+			v.add(p+".url", "required for driver %q", d.Driver)
+		}
+		if d.SampleRate < 0 {
+			v.add(p+".sample_rate", "must not be negative")
+		}
+		if d.Gain != "auto" {
+			if _, err := strconv.ParseFloat(d.Gain, 64); err != nil {
+				v.add(p+".gain", `must be "auto" or a number of dB`)
+			}
+		}
+		if d.PPM < -1000 || d.PPM > 1000 {
+			v.add(p+".ppm", "must be within -1000..1000")
+		}
+		if d.Driver == "airspy" && d.IQCorrection != nil && *d.IQCorrection {
+			v.add(p+".iq_correction", "airspy corrects IQ in its driver: leave it out")
+		}
+	}
+
+	chIDs := map[string]bool{}
+	for i, ch := range c.Channels {
+		p := fmt.Sprintf("channels[%d]", i)
+		switch {
+		case !idPattern.MatchString(ch.ID):
+			v.add(p+".id", "must match %s", idPattern)
+		case chIDs[ch.ID]:
+			v.add(p+".id", "duplicate id %q", ch.ID)
+		}
+		chIDs[ch.ID] = true
+		if ch.FreqHz <= 0 || ch.FreqHz > 6000000000 {
+			v.add(p+".freq_hz", "must be within 1..6000000000 Hz")
+		}
+		if !spacings[ch.Spacing] {
+			v.add(p+".spacing", "must be 25k, 12.5k, 8.33k or 50k")
+		}
+		if !modes[ch.Mode] {
+			v.add(p+".mode", "must be am or nfm")
+		}
+		if !squelchModes[ch.Squelch.Mode] {
+			v.add(p+".squelch.mode", "must be auto, snr, level or off")
+		}
+		if a := ch.Advanced; a != nil {
+			if !notchModes[a.Notch] {
+				v.add(p+".advanced.notch", "must be auto, off or on")
+			}
+			if !nrModes[a.NR] {
+				v.add(p+".advanced.nr", "must be off, light, medium or strong")
+			}
+			if a.BandwidthHz != nil && (*a.BandwidthHz < 0 || *a.BandwidthHz > 100000) {
+				v.add(p+".advanced.bandwidth_hz", "must be within 0..100000")
+			}
+		}
+	}
+
+	if c.Scan.DwellMs < 20 || c.Scan.DwellMs > 10000 {
+		v.add("scan.dwell_ms", "must be within 20..10000")
+	}
+	if c.Scan.MaxHoldS < 0 || c.Scan.MaxHoldS > 600 {
+		v.add("scan.max_hold_s", "must be within 0..600")
+	}
+	if c.Scan.PriorityRevisit < 100 || c.Scan.PriorityRevisit > 60000 {
+		v.add("scan.priority_revisit_ms", "must be within 100..60000")
+	}
+
+	mixIDs := map[string]bool{}
+	for i, m := range c.Mixers {
+		p := fmt.Sprintf("mixers[%d]", i)
+		switch {
+		case !idPattern.MatchString(m.ID):
+			v.add(p+".id", "must match %s", idPattern)
+		case mixIDs[m.ID]:
+			v.add(p+".id", "duplicate id %q", m.ID)
+		}
+		mixIDs[m.ID] = true
+		if len(m.Inputs) == 0 {
+			v.add(p+".inputs", "needs at least one input")
+		}
+		if m.DuckDB != nil && (*m.DuckDB < 0 || *m.DuckDB > 60) {
+			v.add(p+".duck_db", "must be within 0..60")
+		}
+		for j, in := range m.Inputs {
+			ip := fmt.Sprintf("%s.inputs[%d]", p, j)
+			if !chIDs[in.Ch] {
+				v.add(ip+".ch", "unknown channel %q", in.Ch)
+			}
+			if in.Pan < -1 || in.Pan > 1 {
+				v.add(ip+".pan", "must be within -1..1")
+			}
+			if in.GainDB < -60 || in.GainDB > 30 {
+				v.add(ip+".gain_db", "must be within -60..30")
+			}
+		}
+	}
+
+	outIDs := map[string]bool{}
+	for i, o := range c.Outputs {
+		p := fmt.Sprintf("outputs[%d]", i)
+		switch {
+		case !idPattern.MatchString(o.ID):
+			v.add(p+".id", "must match %s", idPattern)
+		case outIDs[o.ID]:
+			v.add(p+".id", "duplicate id %q", o.ID)
+		}
+		outIDs[o.ID] = true
+		if len([]rune(o.Label)) > 80 {
+			v.add(p+".label", "must be at most 80 characters")
+		}
+		if !outputTypes[o.Type] {
+			v.add(p+".type", "must be file, icecast, soundcard, udp or pipe")
+		}
+		for j, s := range o.Sources {
+			sp := fmt.Sprintf("%s.sources[%d]", p, j)
+			if id, ok := strings.CutPrefix(s, "mix:"); ok {
+				if !mixIDs[id] {
+					v.add(sp, "unknown mixer %q", id)
+				}
+			} else if !chIDs[s] {
+				v.add(sp, "unknown channel %q", s)
+			}
+		}
+		validateOutputBody(v, p, o)
+	}
+
+	if !transModes[c.Transcription.Mode] {
+		v.add("transcription.mode", "must be off, local or remote")
+	}
+	if c.Transcription.Mode == "remote" && c.Transcription.URL == "" {
+		v.add("transcription.url", "required for mode remote")
+	}
+	for i, id := range c.Transcription.Channels {
+		if !chIDs[id] {
+			v.add(fmt.Sprintf("transcription.channels[%d]", i), "unknown channel %q", id)
+		}
+	}
+	if c.Web.Listen == "" {
+		v.add("web.listen", "must not be empty")
+	}
+
+	if len(v.errs) == 0 {
+		return nil
+	}
+	return &ValidationError{Errors: v.errs}
+}
+
+func validateOutputBody(v *validator, p string, o Output) {
+	switch o.Type {
+	case "file":
+		if o.File == nil || o.File.Dir == "" {
+			v.add(p+".file.dir", "required for type file")
+		} else if o.File.MaxGB < 0 || o.File.MaxAgeDays < 0 || o.File.MinFreeGB < 0 {
+			v.add(p+".file", "max_gb, max_age_days and min_free_gb must not be negative")
+		}
+		if o.File != nil && !fileFormats[o.File.Format] {
+			v.add(p+".file.format", "must be wav, opus or mp3")
+		}
+	case "icecast":
+		if o.Icecast == nil || o.Icecast.URL == "" {
+			v.add(p+".icecast.url", "required for type icecast")
+		} else if f := o.Icecast.Format; f != "" && f != "opus" && f != "mp3" {
+			v.add(p+".icecast.format", "must be opus or mp3")
+		}
+	case "soundcard":
+		if o.Soundcard == nil {
+			v.add(p+".soundcard", "required for type soundcard")
+		}
+	case "udp":
+		if o.UDP == nil {
+			v.add(p+".udp.addr", "required for type udp")
+		} else if _, port, err := net.SplitHostPort(o.UDP.Addr); err != nil || port == "" {
+			v.add(p+".udp.addr", "must be host:port")
+		}
+	case "pipe":
+		if o.Pipe == nil || o.Pipe.Command == "" {
+			v.add(p+".pipe.command", "required for type pipe")
+		}
+	}
+}
+
+// Public returns a deep-enough copy that is safe to send to a client: every
+// secret is blanked. Whether a secret is set is the caller's to report.
+func (c *Config) Public() *Config {
+	cp := *c
+	cp.Outputs = make([]Output, len(c.Outputs))
+	copy(cp.Outputs, c.Outputs)
+	for i := range cp.Outputs {
+		if ic := cp.Outputs[i].Icecast; ic != nil {
+			x := *ic
+			x.Password = ""
+			cp.Outputs[i].Icecast = &x
+		}
+	}
+	cp.Web.Auth.PasswordHash = ""
+	return &cp
+}

@@ -1,0 +1,195 @@
+/* Airband UI: the Settings tab: Recordings, Audio in the browser, Alerts, Voice transcription and Mixers.
+ *
+ * Like the Devices tab the design has no Save button: a control is written as soon as it changes, with AB.config.update (read the
+ * document, change that one thing, write it back). The tab reads GET config on entry and after every write, never on a timer.
+ *
+ *   Recordings   the file outputs: one file per transmission, retention (days), maximum size (GB)  [Outputs tab: where each channel goes]
+ *   Audio        audio.stream_codec (adpcm = economical, 32 kbit/s; pcm16 = high, local network) and, in this browser only, the
+ *                priority ducking of the live mixer (ab-duck)
+ *   Waterfall    two switches of this browser: channel bands over the waterfall (ab-wf-bands) and the level bar (ab-wf-level)
+ *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs)
+ *   Transcription  transcription.{mode, model, channels, url}: the choice is stored; the transcription engine is not available yet
+ *   Mixers       the server-side mixers (mixers[]): input volume (gain_db), balance shown, "+ New mixer", delete
+ *
+ * Other planned controls have no field in airband.json yet and are not drawn: minimum transmission length, IQ capture on
+ * open, "Automatic" quality, MQTT/webhook events, alert words, the transcription queue.
+ */
+(function (g) {
+  "use strict";
+  var AB = (g.AB = g.AB || {});
+  var d = g.document;
+
+  var DAYS = [1, 7, 30];
+  var GBS = [0.5, 2, 10];
+  var MODELS = ["auto", "tiny", "base", "small"];
+  var OUT_CHIP = { file: "set.chip_rec", icecast: "set.chip_icecast", soundcard: "set.chip_sound", udp: "set.chip_udp", pipe: "set.chip_pipe" };
+
+  function num1(v) {
+    var s = (Math.round(v * 10) / 10).toFixed(1);
+    return AB.i18n && AB.i18n.lang && AB.i18n.lang() === "en" ? s : s.replace(".", ",");
+  }
+  function signed(v) { return (v < 0 ? "−" : v > 0 ? "+" : "") + num1(Math.abs(v)); }
+  function gbLabel(gb) { return gb < 1 ? Math.round(gb * 1000) + " MB" : (gb === Math.round(gb) ? gb : num1(gb)) + " GB"; }
+  function daysLabel(n) { return AB.t(n === 1 ? "set.days_one" : "set.days", { n: n }); }
+
+  // options: the fixed choices plus the configured value when it is not one of them (a hand-edited file)
+  function options(list, cur) {
+    var l = list.slice();
+    if (cur != null && l.indexOf(cur) < 0) { l.push(cur); l.sort(function (a, b) { return a - b; }); }
+    return l;
+  }
+
+  // mixerViews: the cards' rows. names maps channel id to label.
+  function mixerViews(cfg, names) {
+    return (cfg.mixers || []).map(function (m) {
+      var chips = [], seen = {};
+      (cfg.outputs || []).forEach(function (o) {
+        if (o.enabled === false || (o.sources || []).indexOf("mix:" + m.id) < 0 || seen[o.type]) return;
+        seen[o.type] = true;
+        chips.push({ k: o.type, text: AB.t(OUT_CHIP[o.type] || "set.chip_out"), adv: o.type !== "file" });
+      });
+      return {
+        id: m.id, label: m.label || m.id, chips: chips,
+        inputs: (m.inputs || []).map(function (i) {
+          return { ch: i.ch, name: names[i.ch] || i.ch, vol: AB.config.sliderOfGain(i.gain_db), pan: i.pan || 0, panText: signed(i.pan || 0) };
+        })
+      };
+    });
+  }
+
+  // newMixer is the config entry "+ New mixer" creates from the picked channels (balance centred, default ducking).
+  function newMixer(name, picks, names, used) {
+    var label = String(name || "").trim() || picks.map(function (id) { return names[id] || id; }).join(" + ");
+    var base = label.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24).replace(/-+$/, "") || "mix";
+    return { id: AB.config.uniqueId(base, used), label: label, inputs: picks.map(function (id) { return { ch: id, gain_db: 0, pan: 0 }; }) };
+  }
+
+  // dropMixer removes a mixer and the routes that named it (a route to a mixer that is gone would not validate).
+  function dropMixer(cfg, id) {
+    cfg.mixers = (cfg.mixers || []).filter(function (m) { return m.id !== id; });
+    (cfg.outputs || []).forEach(function (o) { o.sources = (o.sources || []).filter(function (s) { return s !== "mix:" + id; }); });
+  }
+
+  AB.settings = { mixerViews: mixerViews, newMixer: newMixer, dropMixer: dropMixer, options: options, gbLabel: gbLabel, signed: signed, DAYS: DAYS, GBS: GBS, MODELS: MODELS };
+
+  d.addEventListener("alpine:init", function () {
+    g.Alpine.data("abSettings", function () {
+      return {
+        cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
+        rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
+        codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
+        tr: { mode: "off", model: "auto", url: "", scope: "all", channels: [] }, models: MODELS,
+        mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
+        init: function () {
+          var self = this;
+          AB.app.onTab(function (name) { if (name === "settings") self.load(); });
+          AB.channels.onChange(function () { self.syncChans(); });
+          this.duck = AB.mixer.ducking();
+          this.wfBands = AB.waterfall.bands();
+          this.wfLevel = AB.waterfall.levelControl();
+        },
+        syncChans: function () {
+          var next = AB.channels.cards().map(function (c) { return { id: c.id, name: c.name }; });
+          if (JSON.stringify(next) !== JSON.stringify(this.chans)) { this.chans = next; if (this.cfg) this.drawMixers(); }
+        },
+        load: function () {
+          var self = this;
+          self.syncChans();
+          return AB.config.get().then(function (cfg) { self.show(cfg); self.loaded = true; }, function () { /* offline: the pill says so */ });
+        },
+        names: function () { var n = {}; this.chans.forEach(function (c) { n[c.id] = c.name; }); return n; },
+        // show copies the document into the form state (a card that was edited and not yet written keeps its edit: every control writes at once)
+        show: function (cfg) {
+          this.cfg = cfg;
+          this.rec = AB.config.recordings(cfg);
+          this.days = options(DAYS, this.rec.days);
+          this.gbs = options(GBS, this.rec.gb);
+          this.codec = cfg.audio.stream_codec;
+          this.emg = AB.config.emergencyOn(cfg);
+          var t = AB.config.transcription(cfg);
+          if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
+          this.tr = t;
+          this.drawMixers();
+        },
+        drawMixers: function () { this.mixers = mixerViews(this.cfg, this.names()); },
+        daysLabel: function (n) { void this.$store.app.i18n; return daysLabel(n); },
+        gbLabel: gbLabel,
+        // write applies fn to the document and shows the result. Writes run one after the other (a second change made while the
+        // first is on its way waits for it), and the form is redrawn from the server only when the last one has finished.
+        write: function (fn, ok) {
+          var self = this, run;
+          self.err = ""; self.msg = "";
+          self.pending++;
+          run = function () {
+            return AB.config.update(fn).then(function (cfg) {
+              if (self.pending === 1) self.show(cfg);
+              self.cfg = cfg;
+              self.msg = AB.t(ok || "set.saved");
+            }, function (e) {
+              self.err = AB.t("set.err", { msg: AB.config.message(e) });
+              return self.pending === 1 ? self.load() : null;
+            }).then(function () {
+              self.pending--;
+              return AB.channels.reload();
+            });
+          };
+          self.chain = (self.chain || Promise.resolve()).then(run);
+          return self.chain;
+        },
+        saveRec: function () {
+          var v = { perTx: this.rec.perTx, days: this.rec.days, gb: this.rec.gb };
+          this.write(function (cfg) { AB.config.applyRecordings(cfg, v); });
+        },
+        saveCodec: function () {
+          var codec = this.codec;
+          this.write(function (cfg) { cfg.audio.stream_codec = codec; });
+        },
+        saveDuck: function () { AB.mixer.setDucking(this.duck); },
+        // the Waterfall card: two switches kept in this browser (ab-wf-bands, ab-wf-level), nothing is written to the server
+        saveWfBands: function () { AB.waterfall.setBands(this.wfBands); },
+        saveWfLevel: function () { AB.waterfall.setLevelControl(this.wfLevel); },
+        saveEmergency: function () {
+          var on = this.emg;
+          this.write(function (cfg) { AB.config.setEmergency(cfg, on, AB.t("set.emg_label")); });
+        },
+        saveTranscription: function () {
+          var self = this;
+          if (self.tr.mode === "remote" && !String(self.tr.url || "").trim()) { self.err = AB.t("set.tr_url_needed"); return; }
+          var v = { mode: self.tr.mode, model: self.tr.model, url: self.tr.url, scope: self.tr.scope, channels: self.tr.channels.slice() };
+          this.write(function (cfg) { AB.config.applyTranscription(cfg, v); });
+        },
+        toggleTrChannel: function (id) {
+          var i = this.tr.channels.indexOf(id);
+          if (i < 0) this.tr.channels.push(id); else this.tr.channels.splice(i, 1);
+          this.saveTranscription();
+        },
+        // mixers
+        saveVolume: function (m, inp) {
+          var id = m.id, ch = inp.ch, db = AB.config.gainOfSlider(inp.vol);
+          this.write(function (cfg) {
+            var x = (cfg.mixers || []).filter(function (k) { return k.id === id; })[0];
+            if (!x) return false;
+            x.inputs.forEach(function (i) { if (i.ch === ch) i.gain_db = db; });
+          });
+        },
+        openNew: function () { this.nm = { open: true, name: "", picks: [], err: "" }; },
+        pick: function (id) { var i = this.nm.picks.indexOf(id); if (i < 0) this.nm.picks.push(id); else this.nm.picks.splice(i, 1); },
+        createMixer: function () {
+          var self = this;
+          if (!self.nm.picks.length) { self.nm.err = AB.t("set.mix_pick"); return; }
+          var names = self.names(), nm = { name: self.nm.name, picks: self.nm.picks.slice() };
+          this.write(function (cfg) { cfg.mixers.push(newMixer(nm.name, nm.picks, names, cfg.mixers.map(function (m) { return m.id; }))); }).then(function () {
+            if (!self.err) self.nm = { open: false, name: "", picks: [], err: "" };
+          });
+        },
+        removeMixer: function (m) {
+          var self = this;
+          if (self.delId !== m.id) { self.delId = m.id; return; }
+          self.delId = "";
+          this.write(function (cfg) { dropMixer(cfg, m.id); });
+        },
+        get trUrlShown() { return this.tr.mode === "remote"; }
+      };
+    });
+  });
+})(window);

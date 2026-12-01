@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Airband</title>
+<link rel="stylesheet" href="css/airband.css">
+<script src="js/i18n.js" defer></script>
+<script src="js/api.js" defer></script>
+<script src="js/freq.js" defer></script>
+<script src="js/app.js" defer></script>
+<script src="js/events.js" defer></script>
+<script src="js/plotview.js" defer></script>
+<script src="js/spectrum.js" defer></script>
+<script src="js/waterfall.js" defer></script>
+<script src="js/audio-worklet.js" defer></script>
+<script src="js/mixer.js" defer></script>
+<script src="js/channels.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/activity.js" defer></script>
+<script src="js/devices.js" defer></script>
+<script src="js/outputs.js" defer></script>
+<script src="js/settings.js" defer></script>
+<script src="js/wizard.js" defer></script>
+<script src="js/scanner.js" defer></script>
+<script src="js/ui.js" defer></script>
+<script src="third_party/alpine.min.js" defer></script>
+</head>
+<body x-data :class="{advanced: $store.app.adv, embed: $store.app.embed}">
+
+<header class="hdr">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="6" cy="25" r="3.2" fill="#7b8cff"/><circle cx="26" cy="7" r="3.2" fill="#3ad1c5"/><path d="M6 25 C 6 14, 26 18, 26 7" fill="none" stroke="#7b8cff" stroke-width="2.4" stroke-dasharray="1 4" stroke-linecap="round"/></svg>
+    <span data-i18n="app.brand">FD Airband</span>
+  </div>
+  <span class="sp"></span>
+  <button class="btn sm" id="logoutBtn" type="button" hidden :hidden="!$store.app.logoutShown" @click="$store.app.logout()" data-i18n="auth.logout">Sign out</button>
+  <button class="btn sm" id="themeBtn" type="button" @click="$store.app.toggleTheme()" data-i18n="theme.toggle" data-i18n-aria="theme.toggle_aria" aria-label="Switch between light and dark theme">Theme</button>
+</header>
+
+<div class="shell">
+  <!-- ===================== LOGIN (standalone) ===================== -->
+  <section class="login" id="login" hidden :hidden="$store.app.view !== 'login'" x-data="abLogin">
+    <form class="card login-card" id="loginForm" novalidate @submit.prevent="submit()">
+      <div class="card-h"><h3 id="loginTitle" x-text="title"></h3></div>
+      <div class="card-b stack">
+        <p class="muted small" id="loginHint" style="margin:0" x-text="hint"></p>
+        <div class="field">
+          <label for="pw" data-i18n="auth.password">Password</label>
+          <div class="pw-field">
+            <input :type="show ? 'text' : 'password'" id="pw" x-ref="pw" x-model="pw" :autocomplete="$store.app.loginMode === 'setup' ? 'new-password' : 'current-password'" required>
+            <button type="button" class="pw-toggle" id="pwToggle" :aria-label="eyeLabel" @click="show = !show" x-text="show ? '🙈' : '👁'">👁</button>
+          </div>
+        </div>
+        <div class="field" id="pw2Field" x-show="$store.app.loginMode === 'setup'" style="display:none">
+          <label for="pw2" data-i18n="auth.password_repeat">Repeat the password</label>
+          <input :type="show ? 'text' : 'password'" id="pw2" x-model="pw2" autocomplete="new-password">
+          <span class="hint" data-i18n="auth.password_rule">8 to 72 characters.</span>
+        </div>
+        <div class="parse err" id="loginErr" role="alert" hidden :hidden="!err" x-text="err"></div>
+        <div class="row"><button class="btn primary" type="submit" id="loginBtn" :disabled="busy" x-text="button"></button></div>
+      </div>
+    </form>
+  </section>
+
+  <main id="app" hidden :hidden="$store.app.view !== 'app'">
+    <div class="page-head">
+      <h1 data-i18n="page.title">Airband listening</h1>
+      <span class="pill" id="statusPill" aria-live="polite" :class="$store.app.statusCls"><span class="dot"></span><span id="statusText" x-text="$store.app.statusText"></span></span>
+      <span class="pill hide-sm" id="cpuPill" hidden :hidden="!$store.app.cpuShown" x-text="$store.app.cpuText"></span>
+      <span class="sp"></span>
+      <label class="toggle" for="advToggle"><input type="checkbox" id="advToggle" x-model="$store.app.adv" @change="$store.app.saveAdv()"><span class="tr"></span><span data-i18n="adv.toggle">Advanced mode</span></label>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Airband sections" data-i18n-aria="tabs.aria" @keydown="$store.app.tabKey($event)">
+      <button role="tab" :aria-selected="$store.app.tab === 'listen'" :tabindex="$store.app.tab === 'listen' ? 0 : -1" aria-controls="p-listen" data-tab="listen" id="t-listen" @click="$store.app.show('listen')" data-i18n="tabs.listen">Listen</button>
+      <button role="tab" :aria-selected="$store.app.tab === 'channels'" :tabindex="$store.app.tab === 'channels' ? 0 : -1" aria-controls="p-channels" data-tab="channels" id="t-channels" @click="$store.app.show('channels')" data-i18n="tabs.channels">Channels</button>
+      <button role="tab" :aria-selected="$store.app.tab === 'activity'" :tabindex="$store.app.tab === 'activity' ? 0 : -1" aria-controls="p-activity" data-tab="activity" id="t-activity" @click="$store.app.show('activity')" data-i18n="tabs.activity">Activity</button>
+      <button role="tab" :aria-selected="$store.app.tab === 'devices'" :tabindex="$store.app.tab === 'devices' ? 0 : -1" aria-controls="p-devices" data-tab="devices" id="t-devices" @click="$store.app.show('devices')" data-i18n="tabs.devices">Devices</button>
+      <button role="tab" :aria-selected="$store.app.tab === 'outputs'" :tabindex="$store.app.tab === 'outputs' ? 0 : -1" aria-controls="p-outputs" data-tab="outputs" id="t-outputs" @click="$store.app.show('outputs')" data-i18n="tabs.outputs">Outputs</button>
+      <button role="tab" :aria-selected="$store.app.tab === 'settings'" :tabindex="$store.app.tab === 'settings' ? 0 : -1" aria-controls="p-settings" data-tab="settings" id="t-settings" @click="$store.app.show('settings')" data-i18n="tabs.settings">Settings</button>
+    </div>
+
+    <!-- ===================== OUVIR ===================== -->
+    <section data-panel="listen" id="p-listen" role="tabpanel" aria-labelledby="t-listen" :class="{hidden: $store.app.tab !== 'listen', wizard: $store.app.wizard, 'no-spec': !$store.app.phSpec}">
+      <!-- first use: the three-step assistant (shown alone while it is open) -->
+      <div class="wizard-box" x-data="abWizard" x-show="open" style="display:none">
+        <div class="steps">
+          <div class="card step"><div class="n">1</div><b x-text="title"></b><p class="muted small" x-text="text"></p><div class="row"><span class="pill" :class="pill.cls"><span class="dot"></span><span x-text="pill.text"></span></span><button class="btn sm primary" type="button" x-show="canUse" style="display:none" @click="use()" :disabled="busy" data-i18n="wiz.use">Use them</button><button class="btn sm" type="button" x-show="checked && sum && !sum.count" style="display:none" @click="rescan()" data-i18n="wiz.rescan">Look for devices</button></div><div class="parse err" role="alert" x-show="err" style="display:none" x-text="err"></div></div>
+          <div class="card step"><div class="n">2</div><b data-i18n="wiz.s2_title">Where is the antenna?</b><p class="muted small" data-i18n="wiz.s2_text">The nearby airports are suggested from the position of your station. That arrives in the next update; for now type the frequency of the tower in the Channels tab.</p><button class="btn sm" type="button" disabled data-i18n="wiz.s2_button">Use another position</button></div>
+          <div class="card step"><div class="n">3</div><b data-i18n="wiz.s3_title">What do you want to listen to?</b><p class="muted small" data-i18n="wiz.s3_text">Type the frequency of a tower (118.1, for example) or click the spectrum: the channel is added and plays in two clicks.</p><button class="btn sm primary" type="button" @click="finish()" x-text="hasChannels ? $t('wiz.s3_listen') : $t('wiz.s3_add')">Add the first channel</button></div>
+        </div>
+      </div>
+
+      <!-- phone layout (below 560 px): the "Scanner" -->
+      <div class="phone scanner" x-data="abScanner">
+        <div class="ph-h"><span class="dot" style="color:var(--success)"></span><span class="ph-title" data-i18n="scan.title">Airband listening</span><span style="flex:1"></span><span class="small muted" x-text="countText"></span><button class="btn sm ph-spec" type="button" :aria-pressed="$store.app.phSpec" @click="$store.app.togglePhSpec()" data-i18n="scan.spectrum" data-i18n-title="scan.spectrum_title">Spectrum</button></div>
+        <div class="now"><div class="small muted" x-text="nowLabel"></div><div class="ch-freq" x-text="nowFreq"></div><div class="muted" x-text="nowName"></div><div class="meter" style="margin-top:8px"><i :style="{width: nowMeter + '%'}"></i></div></div>
+        <div class="parse err ph-note" role="alert" x-show="problem" style="display:none" x-text="problem"></div>
+        <p class="small muted ph-note" x-show="waiting" style="display:none" data-i18n="scan.waiting">Listening. The sound starts when somebody talks.</p>
+        <p class="small muted ph-note" x-show="!anyListening && items.length" style="display:none" data-i18n="scan.tap_hint">Tap a channel to listen to it in the browser.</p>
+        <div class="big"><template x-for="c in items" :key="c.id"><button type="button" :class="{open: c.open}" :aria-pressed="c.listening" :title="$t('scan.tap_title', {name: c.name})" :aria-label="$t('scan.tap_title', {name: c.name})" @click="tap(c)"><span class="f" x-text="c.freq"></span><span class="small muted" x-text="c.name"></span></button></template></div>
+        <div class="ctrl"><button type="button" @click="move(-1)" :aria-label="$t('scan.prev')">⏮</button><button type="button" @click="pause()" :aria-label="anyListening ? $t('scan.pause') : $t('scan.resume')" x-text="anyListening ? '⏸' : '▶'">⏸</button><button type="button" @click="move(1)" :aria-label="$t('scan.next')">⏭</button></div>
+      </div>
+
+      <div class="plan" id="plan" x-data="abPlan" hidden :hidden="!items.length">
+        <template x-for="p in items" :key="p.key">
+          <div class="item"><div class="ico" :style="p.kind === 'scan' ? 'color:var(--warn)' : ''"><svg x-show="p.kind === 'live'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg><svg x-show="p.kind === 'scan'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg></div><div><b x-text="p.title"></b><span x-text="p.text"></span></div></div>
+        </template>
+      </div>
+
+      <div class="spec-wrap" id="specWrap">
+        <div class="spec-bar" x-data="abSpecBar" @ab:peak.document="peak = $event.detail">
+          <div class="seg" id="devSeg" role="group" aria-label="Device shown" data-i18n-aria="spec.device_aria"></div>
+          <span class="sp"></span>
+          <span class="adv-hide sp-click" data-i18n="spec.hint">Click the spectrum for details · right-click to add a channel</span><span class="adv-hide sp-tap" data-i18n="spec.hint_touch">Tap the spectrum for details</span>
+          <span class="adv"><span data-i18n="spec.palette">Palette</span> <select id="wfPalette" aria-label="Palette" data-i18n-aria="spec.palette" x-model="palette" @change="setPalette()" style="background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px"><option value="receiver" data-i18n="spec.palette_receiver">Receiver</option><option value="classic" data-i18n="spec.palette_classic">Classic</option><option value="viridis" data-i18n="spec.palette_viridis">Viridis</option><option value="heat" data-i18n="spec.palette_heat">Heat</option><option value="grayscale" data-i18n="spec.palette_gray">Grayscale</option></select></span>
+          <span class="adv"><span data-i18n="spec.smooth">Smoothing</span> <select id="specSmooth" aria-label="Smoothing" data-i18n-aria="spec.smooth" x-model="smooth" @change="setSmooth()" style="background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px"><option value="medium" data-i18n="spec.smooth_medium">Medium</option><option value="light" data-i18n="spec.smooth_light">Light</option><option value="strong" data-i18n="spec.smooth_strong">Strong</option></select></span>
+          <span class="adv"><span data-i18n="spec.zoom">Zoom</span> <span class="seg" id="specZoom"><button type="button" :aria-pressed="zoom === 1" @click="setZoom(1)">1×</button><button type="button" :aria-pressed="zoom === 2" @click="setZoom(2)">2×</button><button type="button" :aria-pressed="zoom === 4" @click="setZoom(4)">4×</button></span></span>
+          <span class="adv"><span class="seg"><button type="button" id="specPeak" :aria-pressed="peak" @click="togglePeak()" aria-keyshortcuts="P" data-i18n="spec.peak">Peak hold</button></span></span>
+        </div>
+        <div class="panels" id="panels">
+          <template id="bandPanelTpl">
+            <section class="band-panel">
+              <div class="bp-head">
+                <button type="button" class="bp-title" aria-expanded="true"><span class="bp-chev" aria-hidden="true"></span><span class="bp-name"></span></button>
+                <span class="bp-stat"><span class="ldot" hidden aria-hidden="true"></span><span class="bp-txt"></span></span>
+              </div>
+              <div class="bp-body">
+                <div class="spec-stack">
+                  <canvas class="bp-spec" aria-label="Spectrum" data-i18n-aria="spec.canvas_aria"></canvas>
+                  <canvas class="bp-trace" aria-hidden="true"></canvas>
+                  <div class="spec-level" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="-60" aria-valuemax="20" aria-valuenow="-15" aria-label="Level scale" data-i18n-aria="spec.level_aria" aria-keyshortcuts="P"></div>
+                </div>
+                <div class="wf-stack">
+                  <canvas class="bp-wf" aria-label="Waterfall" data-i18n-aria="spec.waterfall_aria"></canvas>
+                  <canvas class="bp-bands" aria-hidden="true"></canvas>
+                </div>
+              </div>
+            </section>
+          </template>
+        </div>
+        <div class="wf-range" x-data="abWfRange" x-show="on" style="display:none" @ab:wf-level.document="sync()">
+          <span class="wr-title" data-i18n="wf.level">Waterfall level</span>
+          <label class="wr-f"><span data-i18n="wf.min">Weakest</span><input type="number" step="5" min="-160" max="0" x-model="min" @change="apply()" :aria-label="$t('wf.min_aria')"><span class="u">dB</span></label>
+          <label class="wr-f"><span data-i18n="wf.max">Strongest</span><input type="number" step="5" min="-160" max="0" x-model="max" @change="apply()" :aria-label="$t('wf.max_aria')"><span class="u">dB</span></label>
+          <button class="btn sm" type="button" @click="reset()" data-i18n="wf.reset">Restore default</button>
+          <span class="wr-hint" data-i18n="wf.level_hint">Colours run from dark (weakest) to white (strongest). Narrow the range to see faint signals.</span>
+          <span class="wr-err" role="alert" x-show="err" style="display:none" x-text="err"></span>
+        </div>
+        <div class="tip" id="tip"></div>
+        <div class="spec-menu" id="specMenu" role="menu" hidden></div>
+      </div>
+
+      <div x-data="abCards" class="listen-cards">
+        <div class="row" style="margin-top:12px">
+          <div class="seg2" id="chFilter" role="group" aria-label="Channel filter" data-i18n-aria="filter.aria"><button :aria-pressed="filter === 'all'" @click="filter = 'all'" type="button" id="filterAll" x-text="allLabel">All</button><button :aria-pressed="filter === 'talking'" @click="filter = 'talking'" type="button" data-i18n="filter.talking">Talking</button><button :aria-pressed="filter === 'priority'" @click="filter = 'priority'" type="button" data-i18n="filter.priority">★ Priority</button></div>
+          <span class="pill" id="listening" aria-live="polite" :class="listenCls" x-text="listenText">🎧 No channel playing: tap 🔊 on a card</span>
+          <span class="sp" style="flex:1"></span>
+          <button class="btn sm" type="button" @click="muteAll()" data-i18n="listen.mute_all">Mute all</button>
+          <button class="btn sm primary" type="button" @click="add()" data-i18n="listen.add_channel">+ Add channel</button>
+        </div>
+        <p class="ch-help small muted" data-i18n="card.help">🔊 Listen in the browser · Solo: listen only to this channel · Slider: volume of this channel in the browser</p>
+        <p class="muted empty" id="cardsEmpty" hidden :hidden="items.length > 0" data-i18n="listen.no_channels">No channels yet. Add the first one in the Channels tab.</p>
+        <div class="grid-ch" id="cards">
+          <template x-for="c in visible" :key="c.id">
+            <div class="ch" :id="'c-' + c.id" :class="{open: c.open}">
+              <div class="ch-top"><span class="led"></span><span class="ch-name" x-text="c.name"></span><span class="star" x-show="c.prio" :title="$t('card.priority')">★</span></div>
+              <div class="ch-freq"><span x-text="c.freq"></span><small x-text="c.unit"></small></div>
+              <div class="chips"><span class="chip" :class="c.chipCls" x-text="c.chip"></span><span class="chip" x-text="c.mode"></span><span class="chip" x-show="c.rec" x-text="$t('card.recording')"></span></div>
+              <div class="meter"><i :style="{width: c.meter + '%'}"></i></div>
+              <div class="ch-row"><span class="st" x-text="c.status"></span><span class="sp"></span><span class="last" x-text="c.last"></span></div>
+              <div class="ch-ctl"><button class="btn icon" type="button" :aria-pressed="c.listening" :title="$t('card.listen_title')" :aria-label="$t('card.listen', {name: c.name})" @click="toggleListen(c)">🔊<span class="cap" x-text="$t('card.listen_cap')"></span></button><button class="btn sm" type="button" :aria-pressed="c.solo" :title="$t('card.solo_title')" :aria-label="$t('card.solo_aria', {name: c.name})" @click="toggleSolo(c)" x-text="$t('card.solo')">Solo</button><span class="cap vol-cap" x-text="$t('card.volume_cap')"></span><input type="range" min="0" max="100" :value="c.vol" :title="$t('card.volume_title')" @input="setVol(c, $event.target.value)" :aria-label="$t('card.volume', {name: c.name})"></div>
+              <div class="adv-box"><span x-text="$t('card.adv_squelch')"></span><span class="mono" x-text="c.sqText"></span><span x-text="$t('card.adv_noise')"></span><span class="mono nf" x-text="c.noise"></span><span>SNR</span><span class="mono snr" x-text="c.snr"></span><span x-text="$t('card.adv_filter')"></span><span class="mono" x-text="c.filter"></span></div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CANAIS ===================== -->
+    <section data-panel="channels" id="p-channels" role="tabpanel" aria-labelledby="t-channels" :class="{hidden: $store.app.tab !== 'channels'}">
+      <div class="two" x-data="abChannelsTab">
+        <div class="card">
+          <div class="card-h"><h3 data-i18n="tbl.title">Channels</h3><span class="sp" style="flex:1"></span><input type="file" x-ref="conf" accept=".conf,text/plain" hidden @change="importConf($event)"><button class="btn sm" type="button" @click="pickConf()" data-i18n="tbl.import">Import rtl_airband.conf</button><button class="btn sm" type="button" disabled id="suggBtn" :title="$t('tbl.suggest_soon')" data-i18n="tbl.suggest">Suggest nearby airports</button></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th data-i18n="tbl.name">Name</th><th data-i18n="tbl.freq">Frequency</th><th data-i18n="tbl.mode">Mode</th><th data-i18n="tbl.state">Status</th><th data-i18n="tbl.record">Record</th><th></th></tr></thead>
+              <tbody id="chTable">
+                <template x-for="r in rows" :key="r.id">
+                  <tr><td x-text="(r.prio ? '★ ' : '') + r.name"></td><td class="num" x-text="r.table.freq"></td><td x-text="r.mode"></td><td><span class="chip" :class="r.chipCls" x-text="r.table.where"></span></td><td x-text="r.rec ? $t('tbl.yes') : $t('tbl.no')"></td><td><button class="btn sm" type="button" @click="edit(r.id)" x-text="$t('tbl.edit')"></button></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card edit-card" x-ref="form">
+            <div class="card-h" :class="{editing: editing}"><h3 x-text="title">New channel</h3></div>
+            <div class="card-b stack">
+              <div class="field">
+                <label for="freqIn" data-i18n="edit.freq">Frequency</label>
+                <input type="text" id="freqIn" class="freq-in" x-model="f.freq" autocomplete="off" inputmode="decimal" aria-describedby="freqOut" @keydown.enter.prevent="submit(!editing)">
+                <div class="parse" id="freqOut" aria-live="polite" :class="parse.cls" x-text="parse.text"></div>
+                <span class="hint" data-i18n="edit.freq_hint">Type it any way you like: in MHz, kHz or Hz, with a comma or a point. 8.33 kHz channel names work too.</span>
+                <div class="examples" aria-label="Examples" data-i18n-aria="edit.examples"><template x-for="e in ex" :key="e"><button class="btn sm" type="button" @click="pick(e)" x-text="e"></button></template></div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field"><label for="nameIn" data-i18n="edit.name">Name</label><input type="text" id="nameIn" x-model="f.name" autocomplete="off" maxlength="60"><span class="hint" data-i18n="edit.name_hint">Optional. Shown on the card.</span></div>
+                <div class="field"><label for="modeIn" data-i18n="edit.mode">Mode</label><select id="modeIn" x-model="f.mode"><option value="am" data-i18n="edit.mode_am">AM (aviation)</option><option value="nfm" data-i18n="edit.mode_nfm">NFM</option><option value="sync" class="adv" data-i18n="edit.mode_sync">Synchronous AM</option></select><span class="hint" data-i18n="edit.mode_hint">AM is what aircraft use; NFM is for narrow FM stations.</span></div>
+              </div>
+              <div class="opts">
+                <div class="opt"><label class="toggle" for="prioIn"><input type="checkbox" id="prioIn" x-model="f.prio"><span class="tr"></span><span data-i18n="edit.priority">★ Priority</span></label><span class="hint" data-i18n="edit.priority_hint">Plays over the others and is always watched first.</span></div>
+                <div class="opt"><label class="toggle" for="recIn"><input type="checkbox" id="recIn" x-model="f.rec"><span class="tr"></span><span data-i18n="edit.record">Record transmissions</span></label><span class="hint" data-i18n="edit.record_hint">Saves each transmission to a file (see the Outputs tab).</span></div>
+              </div>
+
+              <div class="adv stack" style="border-top:1px dashed var(--border);padding-top:12px">
+                <div class="row"><b data-i18n="edit.adv_title">Advanced channel settings</b><span class="adv-tag" data-i18n="edit.adv_tag">advanced</span><span class="sp" style="flex:1"></span><button class="btn sm" type="button" @click="restoreAdvanced()" data-i18n="edit.restore">Restore defaults</button></div>
+                <div class="field">
+                  <label data-i18n="edit.sq">Squelch</label>
+                  <div class="seg2" role="group" aria-label="Squelch mode" data-i18n-aria="edit.sq_aria"><button type="button" :aria-pressed="f.sq === 'auto'" @click="f.sq = 'auto'" data-i18n="edit.sq_auto">Automatic</button><button type="button" :aria-pressed="f.sq === 'snr'" @click="f.sq = 'snr'" data-i18n="edit.sq_snr">By SNR</button><button type="button" :aria-pressed="f.sq === 'level'" @click="f.sq = 'level'" data-i18n="edit.sq_level">By level</button><button type="button" :aria-pressed="f.sq === 'off'" @click="f.sq = 'off'" data-i18n="edit.sq_off">Off</button></div>
+                  <span class="hint" x-text="sqHint"></span>
+                </div>
+                <div class="field" x-show="f.sq === 'snr' || f.sq === 'level'" style="display:none"><label for="sqLevel" x-text="f.sq === 'snr' ? $t('edit.sq_thr_snr') : $t('edit.sq_thr_level')"></label><input type="number" id="sqLevel" x-model="f.sqLevel" step="0.5"></div>
+                <div class="form-grid-2">
+                  <div class="field"><label for="bw" data-i18n="edit.bw">Filter width</label><select id="bw" x-model="f.bw"><option value="auto" data-i18n="edit.bw_auto">Automatic (by spacing)</option><option value="6000">6 kHz</option><option value="8000">8 kHz</option><option value="10000">10 kHz</option><option value="16000" data-i18n="edit.bw_16">16 kHz (offset carriers)</option><option value="custom" :hidden="!f.bwCustom" :disabled="!f.bwCustom" x-text="customBw"></option></select><span class="hint" data-i18n="edit.bw_hint">Wider catches carriers off frequency, and more noise.</span></div>
+                  <div class="field"><label for="nr" data-i18n="edit.nr">Noise reduction</label><select id="nr" x-model="f.nr"><option value="light" data-i18n="nr.light">Light</option><option value="off" data-i18n="nr.off">Off</option><option value="medium" data-i18n="nr.medium">Medium</option><option value="strong" data-i18n="nr.strong">Strong</option></select><span class="hint" data-i18n="edit.nr_hint">Less hiss on weak signals; stronger can make voices sound processed.</span></div>
+                  <div class="field"><label for="notch" data-i18n="edit.notch">Remove whistles (notch)</label><select id="notch" x-model="f.notch"><option value="auto" data-i18n="edit.notch_auto">Automatic</option><option value="off" data-i18n="edit.notch_off">Off</option></select><span class="hint" data-i18n="edit.notch_hint">Removes steady whistles inside the channel.</span></div>
+                </div>
+                <div class="opts">
+                  <div class="opt"><label class="toggle" for="nb"><input type="checkbox" id="nb" x-model="f.nb"><span class="tr"></span><span data-i18n="edit.nb">Impulse noise blanker</span></label><span class="hint" data-i18n="edit.nb_hint">Cuts ignition clicks and sparks.</span></div>
+                  <div class="opt"><label class="toggle" for="lim"><input type="checkbox" id="lim" x-model="f.limiter"><span class="tr"></span><span data-i18n="edit.limiter">Volume limiter</span></label><span class="hint" data-i18n="edit.limiter_hint">Keeps a loud voice from jumping out.</span></div>
+                  <div class="opt"><label class="toggle" for="eq"><input type="checkbox" id="eq" x-model="f.eq"><span class="tr"></span><span data-i18n="edit.eq">Enhance voice</span></label><span class="hint" data-i18n="edit.eq_hint">Lifts the voice range so speech is easier to understand.</span></div>
+                </div>
+              </div>
+
+              <div class="parse err" role="alert" x-show="err" x-text="err" style="display:none"></div>
+              <div class="parse ok" role="status" x-show="msg" x-text="msg" style="display:none"></div>
+              <div class="row"><button class="btn primary" type="button" x-show="!editing" @click="submit(true)" :disabled="busy" data-i18n="edit.add_listen">Add and listen</button><button class="btn primary" type="button" x-show="editing" style="display:none" @click="submit(false)" :disabled="busy" data-i18n="edit.save">Save</button><button class="btn" type="button" @click="reset()" data-i18n="edit.cancel">Cancel</button><span class="sp" style="flex:1"></span><button class="btn danger" type="button" x-show="editing" style="display:none" @click="remove()" :disabled="busy" x-text="confirmDel ? $t('edit.delete_confirm') : $t('edit.delete')"></button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ATIVIDADE ===================== -->
+    <section data-panel="activity" id="p-activity" role="tabpanel" aria-labelledby="t-activity" :class="{hidden: $store.app.tab !== 'activity'}">
+      <div x-data="abActivity">
+        <div class="row" style="margin-bottom:12px">
+          <div class="field" style="min-width:180px"><label for="fch" data-i18n="act.channel">Channel</label><select id="fch" x-model="channel" @change="reload(true)"><option value="" data-i18n="act.all">All</option><template x-for="c in channels" :key="c.id"><option :value="c.id" x-text="c.name"></option></template></select></div>
+          <div class="field" style="min-width:160px"><label for="fper" data-i18n="act.period">Period</label><select id="fper" x-model="period" @change="reload(true)"><option value="hour" data-i18n="act.p_hour">Last hour</option><option value="today" data-i18n="act.p_today">Today</option><option value="week" data-i18n="act.p_week">7 days</option></select></div>
+          <span class="sp" style="flex:1"></span>
+          <span class="pill" hidden :hidden="!sum" x-text="summaryText"></span>
+          <button class="btn sm" type="button" id="actRefresh" style="align-self:flex-end" :disabled="busy" @click="reload(false)" data-i18n="act.refresh">Refresh</button>
+        </div>
+        <div class="parse err" role="alert" x-show="error" style="display:none;margin-bottom:12px" x-text="error"></div>
+        <div class="card">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th data-i18n="act.time">Time</th><th data-i18n="act.channel">Channel</th><th data-i18n="act.duration">Duration</th><th data-i18n="act.signal">Signal</th><th data-i18n="act.audio">Audio</th><th>SNR</th><th></th></tr></thead>
+              <tbody id="actTable">
+                <template x-for="r in items" :key="r.key">
+                  <tr><td class="num" x-text="r.time"></td><td x-text="r.name"></td><td class="num" x-text="r.dur"></td><td class="num" x-text="r.level"></td><td><template x-if="r.file"><span><span class="wave" aria-hidden="true"><template x-for="(h, i) in r.bars" :key="i"><i :style="{height: h + 'px'}"></i></template></span> <button class="btn sm" type="button" :aria-pressed="r.playing" @click="play(r)" x-text="r.playing ? $t('act.stop') : $t('act.play')">▶ Listen</button></span></template><template x-if="!r.file"><span class="muted" x-text="$t('act.no_audio')"></span></template></td><td class="num" x-text="r.snr"></td><td><button class="btn sm" type="button" x-show="r.file" @click="download(r)" x-text="$t('act.download')">Download</button></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="card-b row small muted"><span x-text="range"></span><span class="sp" style="flex:1"></span><button class="btn sm" type="button" :disabled="!hasPrev || busy" @click="prev()" data-i18n="act.prev">Previous</button><button class="btn sm" type="button" :disabled="!hasNext || busy" @click="next()" data-i18n="act.next">Next</button></div>
+        </div>
+        <div class="card" style="margin-top:14px" x-show="channels.length">
+          <div class="card-h"><h3 data-i18n="act.heat_title">Busiest hours (today)</h3><span class="muted small" data-i18n="act.heat_range">0 h → 23 h</span></div>
+          <div class="card-b"><div class="heat" id="heat"><template x-for="x in heatCells" :key="x.k"><span :class="x.lbl ? 'lbl' : 'c'" :title="x.title" :style="x.style" x-text="x.text"></span></template></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== DISPOSITIVOS ===================== -->
+    <section data-panel="devices" id="p-devices" role="tabpanel" aria-labelledby="t-devices" :class="{hidden: $store.app.tab !== 'devices'}">
+      <div class="dev" x-data="abDevices">
+        <template x-for="c in cards" :key="c.key">
+          <div class="card">
+            <div class="card-h"><h3 x-text="c.title"></h3><span class="pill" :class="c.pillCls"><span class="dot"></span><span x-text="c.pillText"></span></span></div>
+            <template x-if="c.kind === 'cfg'">
+              <div class="card-b stack">
+                <dl class="kv"><template x-for="r in c.kv" :key="r.k"><div style="display:contents"><dt x-text="r.k"></dt><dd :class="r.mono ? 'mono' : ''" x-text="r.v"></dd></div></template></dl>
+                <div class="form-grid-2" x-show="!c.file">
+                  <div class="field"><label :for="'g-' + c.id" x-text="$t('dev.gain')">Gain</label><select :id="'g-' + c.id" x-model="c.f.gain" @change="touch(c); save(c)"><option value="auto" x-text="$t('dev.gain_auto')">Automatic</option><option value="manual" :class="c.f.gain === 'manual' ? '' : 'adv'" x-text="$t('dev.gain_manual')">Manual</option></select><span class="hint" x-text="$t('dev.gain_help')">Automatic lets the dongle choose the gain by itself; Manual keeps a fixed level.</span><span class="hint adv" x-show="c.gainHint" x-text="c.gainHint"></span></div>
+                  <div class="field"><label :for="'p-' + c.id" x-text="$t('dev.ppm')">Correction (PPM)</label><input type="number" :id="'p-' + c.id" x-model="c.f.ppm" step="1" min="-1000" max="1000" @input="touch(c)" @change="save(c)"><span class="hint" x-text="$t('dev.ppm_hint')">Use "Calibrate" if the stations look out of place.</span></div>
+                  <div class="field adv"><label :for="'sr-' + c.id" x-text="$t('dev.rate')">Sample rate</label><select :id="'sr-' + c.id" x-model="c.f.rate" @change="touch(c); save(c)"><option value="0" x-text="$t('dev.rate_auto')">Automatic (recommended)</option><template x-for="r in c.rates" :key="r.v"><option :value="r.v" :selected="String(r.v) === String(c.f.rate)" x-text="r.t"></option></template></select><span class="hint" x-text="$t('dev.rate_hint')">A wider rate sees more channels at once but needs more CPU and USB speed.</span></div>
+                  <div class="field adv"><label :for="'lna-' + c.id" x-text="$t('dev.gain_db')">Manual gain (dB)</label><input type="number" :id="'lna-' + c.id" x-model="c.f.gainDb" step="0.1" @input="setGainDb(c)" @change="save(c)"><span class="hint" x-text="$t('dev.gain_db_hint')">The fixed gain used when Gain is Manual.</span></div>
+                  <template x-if="c.isScan"><div class="field adv"><label :for="'dw-' + c.id" x-text="$t('dev.dwell')">Dwell per window (ms)</label><input type="number" :id="'dw-' + c.id" x-model="c.f.dwell" min="20" max="10000" @input="touch(c)" @change="save(c)"><span class="hint" x-text="$t('dev.dwell_hint')">How long the dongle stays on each frequency window while scanning.</span></div></template>
+                  <template x-if="c.isScan"><div class="field adv"><label :for="'mh-' + c.id" x-text="$t('dev.hold')">Hold at most (s)</label><input type="number" :id="'mh-' + c.id" x-model="c.f.hold" min="0" max="600" @input="touch(c)" @change="save(c)"><span class="hint" x-text="$t('dev.hold_hint')">The longest it stays on a window where somebody is talking.</span></div></template>
+                </div>
+                <div class="opt" x-show="!c.file && c.bias.shown">
+                  <label class="toggle" :for="'bt-' + c.id"><input type="checkbox" :id="'bt-' + c.id" :checked="c.bias.disabled || c.f.bias" :disabled="c.bias.disabled || c.busy" @change="c.f.bias = $event.target.checked; touch(c); save(c)"><span class="tr"></span><span x-text="$t('dev.bias')">Power the antenna (bias-tee)</span></label>
+                  <span class="hint" x-text="$t('dev.bias_hint')">Sends 5 V up the antenna cable to power an amplifier or active antenna. Leave it off unless yours needs it.</span>
+                </div>
+                <div class="parse" :class="c.bias.cls" role="status" x-show="c.bias.shown && biasNote(c)" style="display:none" x-text="biasNote(c)"></div>
+                <div class="field" x-show="!c.file"><div class="row"><button class="btn sm" type="button" disabled :title="$t('dev.calibrate_soon')" x-text="$t('dev.calibrate')">Calibrate on a known carrier</button></div><span class="hint" x-text="$t('dev.calibrate_hint')">Measures the dongle's frequency error from a carrier you know and fills in the correction. Arrives in a later update.</span></div>
+                <div class="opt" x-show="c.iqShown"><label class="toggle" :for="'iq-' + c.id"><input type="checkbox" :id="'iq-' + c.id" :checked="c.f.iq" :disabled="c.busy" @change="c.f.iq = $event.target.checked; touch(c); save(c)"><span class="tr"></span><span x-text="$t('dev.iq')">Correct IQ</span></label><span class="hint" x-text="$t('dev.iq_hint')">Removes the line at the centre of the spectrum (DC offset) and the mirror image of strong signals. Leave it on.</span></div>
+                <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
+                <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
+                <div class="field" x-show="c.remote"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove')">Remove</button></div><span class="hint" x-text="$t('dev.remove_hint')">Stops using this remote receiver and takes it off the list. Tap twice to confirm.</span></div>
+              </div>
+            </template>
+            <template x-if="c.kind !== 'cfg'">
+              <div class="card-b stack">
+                <p class="muted" style="margin:0" x-text="c.text"></p>
+                <dl class="kv" x-show="c.kv.length"><template x-for="r in c.kv" :key="r.k"><div style="display:contents"><dt x-text="r.k"></dt><dd :class="r.mono ? 'mono' : ''" x-text="r.v"></dd></div></template></dl>
+                <div class="field" x-show="c.kind === 'free'"><div class="row"><button class="btn sm primary" type="button" @click="claim(c)" :disabled="c.busy" x-text="$t('dev.use')">Use this dongle</button></div><span class="hint" x-text="$t('dev.use_hint')">Adds this dongle to the receiver so its channels can be heard.</span></div>
+                <template x-if="c.canSerial && c.f">
+                  <div class="stack">
+                    <div class="field" x-show="!c.f.open"><div class="row"><button class="btn sm" type="button" @click="c.f.open = true" x-text="$t('dev.sn_open')">Give this dongle its own serial</button></div><span class="hint" x-text="$t('dev.sn_open_hint')">Useful when two identical dongles share the same serial number.</span></div>
+                    <div class="stack" x-show="c.f.open">
+                      <p class="muted" style="margin:0" x-text="$t('dev.sn_text')"></p>
+                      <div class="field"><label :for="'sn-' + c.key" x-text="$t('dev.sn_label')">New serial</label><input type="text" class="mono" :id="'sn-' + c.key" maxlength="8" autocomplete="off" x-model="c.f.sn" @input="c.confirm = false"></div>
+                      <div class="row"><button class="btn sm primary" type="button" @click="writeSerial(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.sn_confirm') : $t('dev.sn_write')">Write to the dongle</button><button class="btn sm" type="button" @click="c.f.open = false; c.confirm = false" x-text="$t('dev.sn_cancel')">Cancel</button></div>
+                    </div>
+                  </div>
+                </template>
+                <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
+                <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
+              </div>
+            </template>
+          </div>
+        </template>
+        <div class="card" x-show="empty" style="display:none">
+          <div class="card-h"><h3 data-i18n="dev.none_title">No dongle found</h3><span class="pill warn"><span class="dot"></span><span data-i18n="dev.none_pill">Nothing connected</span></span></div>
+          <div class="card-b stack"><p class="muted" style="margin:0" data-i18n="dev.none_text">Plug in the dongle and look for devices again. A remote receiver can be added below.</p><div class="row"><button class="btn sm primary" type="button" @click="rescan()" :disabled="rescanning" data-i18n="dev.rescan">Look for devices</button></div></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3 data-i18n="dev.add_title">Add a remote receiver</h3></div>
+          <div class="card-b stack">
+            <div class="field"><label for="rurl" data-i18n="dev.addr">Address</label><input type="text" id="rurl" class="mono" x-model="url" autocomplete="off" placeholder="rtl_tcp://192.0.2.20:1234" @keydown.enter.prevent="addRemote()"><span class="hint"><span data-i18n="dev.addr_hint">Accepts</span> <span class="mono">rtl_tcp://</span>, <span class="mono">spyserver://</span>, <span class="mono">soapy://remote=</span> <span data-i18n="dev.and">and</span> <span class="mono">sdrpp://</span>.</span></div>
+            <div class="row"><button class="btn sm primary" type="button" @click="addRemote()" :disabled="adding || !url" data-i18n="dev.add">Add</button><button class="btn sm" type="button" disabled :title="$t('dev.test_soon')" data-i18n="dev.test">Test the connection</button><span class="small muted" data-i18n="dev.test_text">Shows the model, the maximum range and whether your network can take it (2.048 MS/s ≈ 32 Mbit/s).</span></div>
+            <div class="parse ok" role="status" x-show="urlMsg" style="display:none" x-text="urlMsg"></div>
+            <div class="parse err" role="alert" x-show="urlErr" style="display:none" x-text="urlErr"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SAÍDAS ===================== -->
+    <section data-panel="outputs" id="p-outputs" role="tabpanel" aria-labelledby="t-outputs" :class="{hidden: $store.app.tab !== 'outputs'}">
+      <div x-data="abOutputs">
+        <div class="row" style="margin-bottom:12px">
+          <span class="muted" data-i18n="out.hint">Each output receives only the channels you tick.</span>
+          <span class="sp" style="flex:1"></span>
+          <div class="field" style="min-width:200px"><label for="newOut" data-i18n="out.new">New output</label><select id="newOut" x-model="newType" @change="pickType()"><option value="file" data-i18n="out.t_file">Recording to a file</option><option value="icecast" data-i18n="out.t_icecast">Icecast</option><option value="soundcard" data-i18n="out.t_sound">Device sound</option><option value="udp" data-i18n="out.t_udp">UDP</option><option value="pipe" class="adv" data-i18n="out.t_pipe">External program</option></select></div>
+          <button class="btn sm primary" type="button" style="align-self:flex-end" @click="startNew()" data-i18n="out.add">+ Add</button>
+        </div>
+        <div class="parse err" role="alert" x-show="err" style="display:none;margin-bottom:12px" x-text="err"></div>
+        <div class="dev" id="outCards">
+          <template x-for="c in list" :key="c.isNew ? '+new' : c.id">
+            <div class="card">
+              <div class="card-h"><h3 x-text="c.isNew ? $t('out.new_title', {type: typeName(c.type)}) : c.view.title"></h3><template x-if="!c.isNew"><span class="pill" :class="c.view.pillCls"><span class="dot"></span><span x-text="c.view.pillText"></span></span></template></div>
+              <template x-if="!c.editing">
+                <div class="card-b stack">
+                  <dl class="kv"><template x-for="r in c.view.rows" :key="r.k"><div style="display:contents"><dt x-text="r.k"></dt><dd :class="r.mono ? 'mono' : ''" x-text="r.v"></dd></div></template><template x-for="r in c.view.counters" :key="'a' + r.k"><div style="display:contents"><dt class="adv" x-text="r.k"></dt><dd class="adv mono" x-text="r.v"></dd></div></template></dl>
+                  <div class="parse err" role="alert" x-show="c.view.err" style="display:none" x-text="c.view.err"></div>
+<template x-if="c.view.conn"><div class="conn" role="status" :class="c.view.conn.cls"><template x-for="l in c.view.conn.lines" :key="l"><div x-text="l"></div></template></div></template>
+                  <div class="chips"><template x-for="s in c.view.chips" :key="s.k"><span class="chip live" x-text="s.text"></span></template><span class="small muted" x-show="!c.view.chips.length" x-text="$t('out.none')">No channel — tick some in the table below</span></div>
+                  <div class="row"><label class="toggle" :for="'on-' + c.id"><input type="checkbox" :id="'on-' + c.id" :checked="c.it.enabled" @change="setEnabled(c, $event.target.checked)"><span class="tr"></span><span x-text="$t('out.on')">On</span></label><span class="sp" style="flex:1"></span><button class="btn sm" type="button" @click="edit(c)" x-text="$t('out.edit')">Edit</button></div>
+                </div>
+              </template>
+              <template x-if="c.editing">
+                <div class="card-b stack">
+                  <div class="form-grid-2">
+                    <div class="field"><label :for="'of-' + c.id + '-name'" x-text="$t('out.f_name')">Name</label><input type="text" :id="'of-' + c.id + '-name'" x-model="c.f.label" maxlength="80" autocomplete="off" :placeholder="typeName(typeOf(c))" @keydown.enter.prevent="save(c)"></div>
+                    <template x-if="typeOf(c) === 'file'"><div class="field"><label :for="'of-' + c.id + '-dir'" x-text="$t('out.f_dir')">Folder</label><input type="text" class="mono" :id="'of-' + c.id + '-dir'" x-model="c.f.dir" autocomplete="off" @keydown.enter.prevent="save(c)"><span class="hint" x-text="$t('out.h_dir')">Relative to the receiver's data folder.</span></div></template>
+                    <template x-if="typeOf(c) === 'file'"><div class="field"><label :for="'of-' + c.id + '-fmt'" x-text="$t('out.f_codec')">Format</label><select :id="'of-' + c.id + '-fmt'" x-model="c.f.format"><template x-for="k in AB.outputs.FILE_FORMATS" :key="k"><option :value="k" :selected="k === c.f.format" x-text="$t(AB.outputs.CODEC_KEY[k])"></option></template></select><span class="hint" x-text="$t('out.h_codec_file')">WAV is plain. Opus needs libopus; MP3 needs ffmpeg installed.</span></div></template>
+                    <template x-if="typeOf(c) === 'icecast'"><div class="field"><label :for="'of-' + c.id + '-url'" x-text="$t('out.f_url')">Icecast address</label><input type="text" class="mono" :id="'of-' + c.id + '-url'" x-model="c.f.url" autocomplete="off" :placeholder="$t('out.ph_url')" @keydown.enter.prevent="save(c)"><span class="hint" x-text="$t('out.h_url')">With the mount point.</span></div></template>
+                    <template x-if="typeOf(c) === 'icecast'"><div class="field"><label :for="'of-' + c.id + '-user'" x-text="$t('out.f_user')">User</label><input type="text" :id="'of-' + c.id + '-user'" x-model="c.f.user" autocomplete="off" @keydown.enter.prevent="save(c)"></div></template>
+                    <template x-if="typeOf(c) === 'icecast'"><div class="field"><label :for="'of-' + c.id + '-pw'" x-text="$t('out.f_pass')">Password</label><input type="password" :id="'of-' + c.id + '-pw'" x-model="c.f.password" autocomplete="new-password" :placeholder="!c.isNew && c.it.password_set ? '••••••••' : ''" @keydown.enter.prevent="save(c)"><span class="hint" x-show="!c.isNew && c.it.password_set" x-text="$t('out.h_pass')">Leave empty to keep the current password.</span></div></template>
+                    <template x-if="typeOf(c) === 'icecast'"><div class="field"><label :for="'of-' + c.id + '-br'" x-text="$t('out.f_bitrate')">Quality</label><select :id="'of-' + c.id + '-br'" x-model.number="c.f.bitrate"><template x-for="n in bitrateList(c)" :key="n"><option :value="n" :selected="n === +c.f.bitrate" x-text="$t('out.kbps', {n: n})"></option></template></select></div></template>
+                    <template x-if="typeOf(c) === 'icecast'"><div class="opt"><label class="toggle" :for="'of-' + c.id + '-tags'"><input type="checkbox" :id="'of-' + c.id + '-tags'" x-model="c.f.send_tags"><span class="tr"></span><span x-text="$t('out.f_send_tags')">Send channel names (tags)</span></label><span class="hint" x-text="$t('out.h_send_tags')">The name of the channel that starts talking becomes the stream title.</span></div></template>
+<template x-if="typeOf(c) === 'icecast'"><div class="field"><label :for="'of-' + c.id + '-ifmt'" x-text="$t('out.f_codec')">Format</label><select :id="'of-' + c.id + '-ifmt'" x-model="c.f.format"><template x-for="k in AB.outputs.ICE_FORMATS" :key="k"><option :value="k" :selected="k === c.f.format" x-text="$t(AB.outputs.CODEC_KEY[k])"></option></template></select><span class="hint" x-text="$t('out.h_codec_ice')">Opus is encoded by the receiver (libopus); MP3 needs ffmpeg installed.</span></div></template>
+                    <template x-if="typeOf(c) === 'soundcard'"><div class="field"><label :for="'of-' + c.id + '-dev'" x-text="$t('out.f_device')">Audio device</label><input type="text" :id="'of-' + c.id + '-dev'" x-model="c.f.device" autocomplete="off" @keydown.enter.prevent="save(c)"><span class="hint" x-text="$t('out.h_device')">"default" is the device's own output.</span></div></template>
+                    <template x-if="typeOf(c) === 'udp'"><div class="field"><label :for="'of-' + c.id + '-addr'" x-text="$t('out.f_addr')">Address and port</label><input type="text" class="mono" :id="'of-' + c.id + '-addr'" x-model="c.f.addr" autocomplete="off" placeholder="192.0.2.10:7355" @keydown.enter.prevent="save(c)"><span class="hint" x-text="$t('out.h_addr')">Receives PCM 16-bit audio in UDP datagrams.</span></div></template>
+                    <template x-if="typeOf(c) === 'pipe'"><div class="field"><label :for="'of-' + c.id + '-cmd'" x-text="$t('out.f_cmd')">Command</label><input type="text" class="mono" :id="'of-' + c.id + '-cmd'" x-model="c.f.command" autocomplete="off" @keydown.enter.prevent="save(c)"><span class="hint" x-text="$t('out.h_cmd')">Gets the audio on its standard input.</span></div></template>
+                  </div>
+                  <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
+                  <div class="row"><button class="btn sm primary" type="button" :disabled="c.busy" @click="save(c)" x-text="$t('out.save')">Save</button><button class="btn sm" type="button" :disabled="c.busy" @click="cancel(c)" x-text="$t('edit.cancel')">Cancel</button><span class="sp" style="flex:1"></span><button class="btn sm danger" type="button" x-show="!c.isNew" :disabled="c.busy" @click="remove(c)" x-text="c.confirm ? $t('out.remove_confirm') : $t('out.remove')">Remove output</button></div>
+                </div>
+              </template>
+            </div>
+          </template>
+          <div class="card" x-show="empty" style="display:none"><div class="card-b muted" data-i18n="out.empty">No output yet. Pick a type above and tap + Add.</div></div>
+        </div>
+        <div class="card" style="margin-top:14px;display:none" x-show="cards.length">
+          <div class="card-h"><h3 data-i18n="out.matrix_title">Who goes where</h3><span class="muted small" data-i18n="out.matrix_hint">Tick to send the channel to the output</span></div>
+          <div class="tbl-wrap"><table id="matrix">
+            <thead><tr><th data-i18n="out.matrix_src">Channel / mixer</th><template x-for="c in cards" :key="c.id"><th x-text="c.view.title"></th></template></tr></thead>
+            <tbody><template x-for="s in srcs" :key="s.id"><tr><td x-text="s.name"></td><template x-for="c in cards" :key="c.id"><td><input type="checkbox" :id="'m-' + c.id + '-' + s.id.replace(':', '_')" :checked="has(c.it, s.id)" @change="route(c, s.id, $event.target.checked)" :aria-label="ariaOf(s, c)" style="accent-color:var(--accent);width:16px;height:16px"></td></template></tr></template></tbody>
+          </table></div>
+          <div class="card-b small muted" x-show="!srcs.length" style="display:none" data-i18n="out.no_channels">No channel yet. Add one in the Channels tab.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CONFIGURAÇÕES ===================== -->
+    <section data-panel="settings" id="p-settings" role="tabpanel" aria-labelledby="t-settings" :class="{hidden: $store.app.tab !== 'settings'}">
+      <div x-data="abSettings">
+        <div class="parse ok" role="status" x-show="msg" style="display:none;margin-bottom:12px" x-text="msg"></div>
+        <div class="parse err" role="alert" x-show="err" style="display:none;margin-bottom:12px" x-text="err"></div>
+        <div class="dev">
+          <div class="card"><div class="card-h"><h3 data-i18n="set.rec_title">Recordings</h3></div><div class="card-b stack">
+            <div class="opt"><label class="toggle" for="s1"><input type="checkbox" id="s1" x-model="rec.perTx" :disabled="!rec.has" @change="saveRec()"><span class="tr"></span><span data-i18n="set.rec_each">One file per transmission</span></label><span class="hint" data-i18n="set.rec_each_hint">Every call is saved as its own file, with the time in the name.</span></div>
+            <div class="form-grid-2"><div class="field"><label for="s2" data-i18n="set.rec_keep">Keep for</label><select id="s2" x-model.number="rec.days" :disabled="!rec.has" @change="saveRec()"><template x-for="n in days" :key="n"><option :value="n" :selected="n === rec.days" x-text="daysLabel(n)"></option></template></select><span class="hint" data-i18n="set.rec_keep_hint">Older recordings are deleted by themselves.</span></div><div class="field"><label for="s3" data-i18n="set.rec_max">Maximum space</label><select id="s3" x-model.number="rec.gb" :disabled="!rec.has" @change="saveRec()"><template x-for="n in gbs" :key="n"><option :value="n" :selected="n === rec.gb" x-text="gbLabel(n)"></option></template></select><span class="hint" data-i18n="set.rec_max_hint">When the folder gets this big, the oldest recordings go first.</span></div></div>
+            <span class="hint" x-text="rec.has ? $t('set.rec_hint') : $t('set.rec_none')"></span>
+          </div></div>
+          <div class="card"><div class="card-h"><h3 data-i18n="set.audio_title">Audio in the browser</h3></div><div class="card-b stack">
+            <div class="field"><label for="s5" data-i18n="set.quality">Quality</label><select id="s5" x-model="codec" @change="saveCodec()"><option value="adpcm" data-i18n="set.q_adpcm">Economical (32 kbit/s)</option><option value="pcm16" data-i18n="set.q_pcm">High (PCM, local network)</option></select><span class="hint" data-i18n="set.q_hint">Economical uses little data over Wi-Fi or mobile; High sounds better on a home network.</span></div>
+            <div class="opt"><label class="toggle" for="s6"><input type="checkbox" id="s6" x-model="duck" @change="saveDuck()"><span class="tr"></span><span data-i18n="set.duck">Lower the others when a ★ channel talks</span></label><span class="hint" data-i18n="set.duck_hint">A priority channel turns the others down while it talks, so you do not miss it.</span></div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3 data-i18n="set.wf_title">Waterfall</h3></div><div class="card-b stack">
+            <div class="opt"><label class="toggle" for="s8"><input type="checkbox" id="s8" x-model="wfBands" @change="saveWfBands()"><span class="tr"></span><span data-i18n="set.wf_bands">Show the channels over the waterfall</span></label><span class="hint" data-i18n="set.wf_bands_hint">Draws each channel as a coloured strip over the waterfall, as it already does over the spectrum.</span></div>
+            <div class="opt"><label class="toggle" for="s9"><input type="checkbox" id="s9" x-model="wfLevel" @change="saveWfLevel()"><span class="tr"></span><span data-i18n="set.wf_level">Show the level control</span></label><span class="hint" data-i18n="set.wf_level_hint">Adds a bar under the waterfall to choose the weakest and strongest level it paints (-95 to -45 dB by default). Turning it off restores the default.</span></div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3 data-i18n="set.alerts_title">Alerts</h3></div><div class="card-b stack">
+            <div class="opt"><label class="toggle" for="s7"><input type="checkbox" id="s7" x-model="emg" @change="saveEmergency()"><span class="tr"></span><span data-i18n="set.emg">Watch emergency 121.500 MHz</span></label><span class="hint" data-i18n="set.emg_hint">Keeps 121.500 MHz as a ★ priority channel and always recorded.</span></div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3 data-i18n="set.tr_title">Voice transcription</h3></div><div class="card-b stack">
+            <div class="field"><label for="tr1" data-i18n="set.tr_where">Where to transcribe</label><select id="tr1" x-model="tr.mode" @change="saveTranscription()"><option value="local" data-i18n="set.tr_local">On this device</option><option value="remote" data-i18n="set.tr_remote">On another computer (Whisper server)</option><option value="off" data-i18n="set.tr_off">Off</option></select><span class="hint" data-i18n="set.tr_hint">Runs at the lowest priority and pauses by itself if reception needs the CPU.</span><span class="hint" data-i18n="set.tr_soon">The transcription engine is not active in this version yet: your choice is kept.</span></div>
+            <div class="field" x-show="trUrlShown" style="display:none"><label for="tr5" data-i18n="set.tr_url">Server address</label><input type="text" id="tr5" class="mono" x-model="tr.url" autocomplete="off" @change="saveTranscription()"><span class="hint" data-i18n="set.tr_url_hint">Where the Whisper server answers, with its port.</span></div>
+            <div class="field" x-show="tr.mode !== 'off'" style="display:none"><label for="tr2" data-i18n="set.tr_channels">Channels</label><select id="tr2" x-model="tr.scope" @change="saveTranscription()"><option value="all" data-i18n="set.tr_all">All</option><option value="some" data-i18n="set.tr_some">Choose…</option></select><span class="hint" data-i18n="set.tr_channels_hint">Every channel, or only the ones you pick.</span><div class="chips" x-show="tr.scope === 'some'" style="display:none;margin-top:6px"><template x-for="c in chans" :key="c.id"><button type="button" class="btn sm" :aria-pressed="tr.channels.indexOf(c.id) >= 0" @click="toggleTrChannel(c.id)" x-text="c.name"></button></template></div></div>
+            <div class="field adv"><label for="tr3" data-i18n="set.tr_model">Model</label><select id="tr3" x-model="tr.model" @change="saveTranscription()"><template x-for="m in models" :key="m"><option :value="m" :selected="m === tr.model" x-text="m === 'auto' ? $t('set.tr_auto') : m"></option></template></select><span class="hint" data-i18n="set.tr_model_hint">Larger models understand more but need more CPU. Automatic picks one for this device.</span></div>
+          </div></div>
+          <div class="card"><div class="card-h"><h3 data-i18n="set.mix_title">Mixers</h3></div><div class="card-b stack">
+            <template x-for="m in mixers" :key="m.id">
+              <div class="stack" style="gap:8px">
+                <div class="row"><b x-text="m.label"></b><span class="sp" style="flex:1"></span><template x-for="ch in m.chips" :key="ch.k"><span class="chip" :class="ch.adv ? 'adv' : ''" x-text="ch.text"></span></template><button class="btn sm" type="button" @click="removeMixer(m)" :aria-label="$t('set.mix_delete', {name: m.label})" x-text="delId === m.id ? $t('set.mix_delete_confirm') : '✕'">✕</button></div>
+                <template x-for="inp in m.inputs" :key="inp.ch"><div class="ch-ctl small"><span style="width:84px" x-text="inp.name"></span><input type="range" min="0" max="100" x-model.number="inp.vol" @change="saveVolume(m, inp)" :aria-label="$t('set.mix_volume', {name: inp.name})"><span class="adv mono" x-text="'pan ' + inp.panText"></span></div></template>
+              </div>
+            </template>
+            <p class="muted small" style="margin:0" x-show="!mixers.length" data-i18n="set.mix_none">No mixer yet. A mixer sums several channels into one stereo stream for an output.</p>
+            <div class="stack" x-show="nm.open" style="display:none;gap:8px">
+              <div class="field"><label for="nmName" data-i18n="set.mix_name">Name</label><input type="text" id="nmName" x-model="nm.name" autocomplete="off" maxlength="60"><span class="hint" data-i18n="set.mix_name_hint">A name to recognise it in the Outputs tab.</span></div>
+              <div class="field"><label data-i18n="set.mix_inputs">Channels in the mixer</label><span class="hint" data-i18n="set.mix_inputs_hint">Tap the channels that go into this mixer.</span><div class="chips"><template x-for="c in chans" :key="c.id"><button type="button" class="btn sm" :aria-pressed="nm.picks.indexOf(c.id) >= 0" @click="pick(c.id)" x-text="c.name"></button></template></div></div>
+              <div class="parse err" role="alert" x-show="nm.err" style="display:none" x-text="nm.err"></div>
+              <div class="row"><button class="btn sm primary" type="button" @click="createMixer()" data-i18n="set.mix_create">Create mixer</button><button class="btn sm" type="button" @click="nm.open = false" data-i18n="edit.cancel">Cancel</button></div>
+            </div>
+            <button class="btn sm" type="button" style="align-self:flex-start" x-show="!nm.open" @click="openNew()" data-i18n="set.mix_new">+ New mixer</button>
+          </div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

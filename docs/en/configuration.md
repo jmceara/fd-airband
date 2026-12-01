@@ -1,0 +1,216 @@
+# Configuration (`airband.json`)
+
+[← README](../../README.md) · *[Português](../pt/configuracao.md)*
+
+Schema `version` 1, package `config`. The [HTTP API](api.md) reads and writes the same document.
+
+## File, location and lifecycle
+
+The standalone binary uses `-config <path>` (env `AIRBAND_CONFIG`, default `airband.json` in the working
+directory). `-data <dir>` (env `AIRBAND_DATA`, default: the folder of the config) holds `activity.db` and
+resolves relative recording folders. `-listen` overrides `web.listen`. A host application passes the same
+paths through `app.Options` ([embedding](embedding.md)).
+
+- A missing file is created with the defaults on first start (empty but valid: no devices, no channels,
+  web on `:8090`, login on).
+- **Decoding is strict**: an unknown key is an error (a typo does not vanish silently), as is trailing data
+  after the JSON document. Unset fields with a default are filled in; every list is written as `[]`, never
+  `null`. `advanced` keys are never written when automatic.
+- **Atomic save**: temp file in the same directory (mode `0600`: the file holds the Icecast password and the
+  admin hash), fsync, rename over the target. A reader never sees a truncated file.
+- **Hot reload**: the receiver watches the file's directory (not the file, so an atomic save does not blind
+  it), waits 200 ms after the last event and applies the new content to the engine, outputs, mixers and live
+  hub without restarting. A file that fails to load or validate is logged and the previous configuration
+  stays in force. Changes made through the API are saved the same way and are not applied twice.
+- **Migration**: a document without `version` is read as version 1; an older version is migrated step by
+  step (none exists yet); a file written by a **newer** build is refused (`ErrFutureVersion`).
+- **Validation** lists every problem at once, each with its JSON path (`outputs[1].sources[0]`). Ids
+  (devices, channels, mixers, outputs) match `^[a-z0-9][a-z0-9_-]{0,31}$` and are unique within their list.
+
+## Top level
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `version` | int | `1` | Schema version; must be `1`. |
+| `audio` | object | see below | Global audio settings. |
+| `devices` | array | `[]` | Receivers (local dongles and remote sources). |
+| `channels` | array | `[]` | Frequencies to listen on. |
+| `scan` | object | see below | Timing of the automatic scan. |
+| `mixers` | array | `[]` | Server-side mixers of several channels. |
+| `outputs` | array | `[]` | Where audio goes (recordings, Icecast, soundcard, UDP, pipe). |
+| `transcription` | object | off | Speech-to-text settings (read and validated; transcription is not available yet). |
+| `web` | object | see below | Standalone web server and login (ignored when embedded). |
+
+## `audio`
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `rate_hz` | int | `8000` | `8000` or `16000` | Sample rate of the demodulated audio. |
+| `stream_codec` | string | `"adpcm"` | `adpcm` or `pcm16` | Codec of the live-listening WebSocket frames (IMA-ADPCM is about 4:1). |
+
+## `devices[]`
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `id` | string | - | id pattern, unique | Name used in the UI and in `ws/spectrum?device=`. |
+| `driver` | string | - | `rtlsdr`, `airspy`, `soapy`, `rtltcp`, `spyserver`, `sdrpp`, `iqfile` | Source driver (see the drivers page of fd-sdr). `spyserver` and `sdrpp` are not available yet. |
+| `serial` | string | `""` | - | Selects one unit among several of the same driver. |
+| `url` | string | `""` | **required** for `rtltcp`, `spyserver`, `sdrpp`, `iqfile` | Remote receiver (`rtl_tcp://host:1234`) or the IQ file path (`iqfile`). |
+| `enabled` | bool | `false` | - | A disabled device is configured but never opened. |
+| `sample_rate` | int | `0` | `>= 0` | Hz; `0` lets the planner choose. |
+| `gain` | string | `"auto"` | `auto` or a number of dB as text (`"38.6"`) | Tuner gain. |
+| `ppm` | int | `0` | `-1000..1000` | Frequency correction. |
+| `bias_tee` | bool | `false` | - | Antenna feed, honoured only by drivers whose capabilities allow it (the Devices screen follows `caps`). |
+| `iq_correction` | bool | absent = `true` | `true` is rejected for `airspy` | "Correct IQ": removes the DC offset (the line at the centre of the spectrum) and the I/Q gain/phase mismatch before the channelizer and the spectrum. Only `false` is written; hot (no reopen). Airspy corrects in its own driver, so the key never applies to it (the Devices screen hides the switch); for an IQ file it is the operator's choice. |
+
+## `channels[]`
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `id` | string | - | id pattern, unique | Channel id; the name used in `outputs[].sources`, `mixers[].inputs[].ch`, `ws/audio`. |
+| `label` | string | `""` | - | Display name. |
+| `freq_hz` | int | - | `1..6000000000` | Frequency in Hz. |
+| `spacing` | string | `""` (= `25k`) | `""`, `25k`, `12.5k`, `8.33k`, `50k` | Channel spacing. |
+| `mode` | string | `"am"` | `am` or `nfm` | Demodulator. |
+| `priority` | bool | `false` | - | Visited first by the scan and heard over the others in a mixer (ducking). |
+| `enabled` | bool | `false` | - | A disabled channel is kept but not received. |
+| `squelch.mode` | string | `"auto"` | `auto`, `snr`, `level`, `off` | Squelch strategy. |
+| `squelch.level_db` | number | absent | - | Threshold of the `level` and `snr` modes. |
+| `advanced` | object | absent | - | Overrides of the automatic voice chain. Absent = everything automatic; every key is optional. |
+
+`advanced` keys: `bandwidth_hz` (int, `0..100000`, `0` = automatic), `sync_am` (bool), `notch` (`auto`, `off`,
+`on`), `nr` (`off`, `light`, `medium`, `strong`), `nb` (bool, noise blanker), `limiter` (bool), `eq`
+(bool, presence EQ). Left out, each stage is chosen automatically.
+
+## `scan`
+
+How a dongle that cannot cover every channel at once hops between windows.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `dwell_ms` | int | `120` | `20..10000` | Time spent on a window per visit. |
+| `max_hold_s` | int | `30` | `0..600` | Longest hold on a non-priority window while a transmission is open; when the scan moves on, the transmission is closed and flagged `cut`. |
+| `priority_revisit_ms` | int | `1000` | `100..60000` | Priority windows are visited at least this often. |
+
+## `mixers[]`
+
+A mixer sums channels into one stereo source, routable to outputs as `mix:<id>` and heard live as its mono
+downmix.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `id` | string | - | id pattern, unique | Mixer id. |
+| `label` | string | `""` | - | Display name. |
+| `duck_db` | number | absent (= `12`) | `0..60` | How far the other inputs are lowered while a priority channel among the inputs is heard; `0` = no ducking. |
+| `inputs[].ch` | string | - | an existing channel id | Input channel. |
+| `inputs[].gain_db` | number | `0` | `-60..30` | Gain. |
+| `inputs[].pan` | number | `0` | `-1..1` | Stereo position (-1 left, 1 right). |
+| `inputs` | array | - | at least one | A mixer without inputs is invalid. |
+
+## `outputs[]`
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `id` | string | - | id pattern, unique | Output id. |
+| `label` | string | `""` | at most 80 characters | Title shown on the output's card in the UI; empty = the id. |
+| `type` | string | - | `file`, `icecast`, `soundcard`, `udp`, `pipe` | Selects which sub-object below is used (exactly that one). |
+| `enabled` | bool | `false` | - | A disabled output shows `disabled` and receives nothing. |
+| `sources` | array of string | `[]` | each an existing channel id or `mix:<existing mixer id>` | What the output receives; an output routes only what it lists. |
+| `file` / `icecast` / `soundcard` / `udp` / `pipe` | object | absent | the one matching `type` is required | Type-specific settings. |
+
+**What a continuous output plays.** `icecast`, `soundcard`, `udp` and `pipe` send **one channel at a
+time**: the first one that opens keeps the air until its transmission ends; nothing is queued, so a
+channel still talking then takes over from that moment. A channel with `priority` interrupts one
+without it. To hear channels together, route a mixer (`mix:<id>`), which is always summed in. `file`
+outputs record every channel separately.
+
+**`file`**: records audio.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `dir` | string | - | required | Recordings directory; relative = inside the data directory. Files are grouped in one subdirectory per day (`<dir>/<yyyy-mm-dd>/`) and named after the source and the UTC start time. |
+| `per_transmission` | bool | `false` | - | `true` = one WAV per transmission; `false` = continuous hourly files. |
+| `format` | string | `""` (= `wav`) | `wav`, `opus`, `mp3` | `wav` = PCM16; `opus` = Ogg Opus (`.ogg`) encoded in process by libopus loaded at run time (without libopus the output fails to start with "libopus not found"); `mp3` = an external `ffmpeg` per file (fails to start without it). Opus needs an audio rate of 8 or 16 kHz (`audio.rate_hz`). Stereo (mixer) sources are recorded as their mono downmix. |
+| `max_age_days` | int | `0` | `>= 0` | Retention by age; `0` = unlimited. |
+| `max_gb` | number | `0` | `>= 0` | Retention by size; `0` = unlimited. Age is applied first (by modification time), then the oldest files go until the rest fit. |
+| `min_free_gb` | number | `0` (= `1`) | `>= 0` | Disk guard: while the disk holding `dir` has less free space than this, new recordings are skipped (`disk_low` and `skipped` in the status, one log line on each change); recording resumes by itself. Free space is read at most every 5 s. |
+
+**`icecast`**: streams to an Icecast mount with the built-in source client (HTTP `PUT` with Basic auth; the password never appears in a command line). Reconnects with the router's back-off.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `url` | string | - | required; `http(s)://host:port/mount` (a host and a mount) | Mount point. |
+| `user` | string | `""` (= `source`) | - | Source user. |
+| `password` | string (**secret**) | `""` | - | Source password. Stored in the file, write-only in the API (`secrets_set`), masked in logs. |
+| `bitrate_kbps` | int | `0` | - | Bitrate. Opus: `0` = libopus's own choice for voice; MP3: `0` = 32. |
+| `format` | string | `""` (= `opus`) | `opus`, `mp3` | `opus` = Ogg Opus encoded in process (libopus, `audio/ogg`); `mp3` = MP3 by an external `ffmpeg` whose output goes through the same connection (`audio/mpeg`). |
+
+`send_tags` (bool, default `false`) sends the label of the channel that starts transmitting as the stream title: for MP3 through the server's `/admin/metadata` URL; for Opus by chaining a new Ogg stream, which some browser players do not follow.
+
+**`soundcard`**: `device` (string, default empty = the system default; `default` is the same). Plays through
+`aplay` on Linux, `ffplay` on macOS and the Windows wave-out API.
+
+**`udp`**: `addr` (string, required, `host:port`). Sends raw PCM16 datagrams, only while a source is heard.
+
+**`pipe`**: `command` (string, required). Run through the shell; PCM16 is written to its stdin, with the
+environment `AIRBAND_RATE`, `AIRBAND_CHANNELS` and `AIRBAND_FORMAT=s16le`.
+
+## `transcription`
+
+Validated and kept in the file; transcription is not available yet.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `mode` | string | `"off"` | `off`, `local`, `remote` | Where speech-to-text runs. |
+| `model` | string | `"auto"` | - | Whisper model (`auto` = chosen per board). |
+| `language` | string | `"auto"` | - | Language hint. |
+| `channels` | array of string | `[]` | each an existing channel id | Channels to transcribe. |
+| `url` | string | `""` | **required** for `remote` | Remote engine. |
+
+## `web`
+
+Used only by the standalone binary; a host application authenticates by itself and ignores this block.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `listen` | string | `":8090"` | not empty | Address the standalone server listens on (`-listen` overrides it). |
+| `auth.enabled` | bool | `true` | - | Enforces the built-in admin login. With `false` the API is open: the binary logs a warning when it then listens outside the loopback. |
+| `auth.password_hash` | string (**secret**) | `""` | - | bcrypt hash of the admin password. Written only by `POST auth/setup` and `PUT auth/password`, never by hand or `PUT config`, never sent out. Until it is set, every API route answers `401 setup_required`. |
+
+## Secrets
+
+`outputs[].icecast.password` and `web.auth.password_hash` are the only secrets. In the file they are plain
+strings (the file is mode `0600`); in Go they print as `***`; the API blanks them (`Config.Public`) and
+reports which are set in `secrets_set`; a `PUT` that leaves one empty keeps the stored value.
+
+## Example
+
+```json
+{
+  "version": 1,
+  "audio": {"rate_hz": 8000, "stream_codec": "adpcm"},
+  "devices": [
+    {"id": "rtl-00000001", "driver": "rtlsdr", "serial": "00000001", "enabled": true,
+     "sample_rate": 2048000, "gain": "auto", "ppm": 0, "bias_tee": false}
+  ],
+  "channels": [
+    {"id": "twr", "label": "Tower", "freq_hz": 118050000, "spacing": "25k", "mode": "am",
+     "priority": true, "enabled": true, "squelch": {"mode": "auto"}},
+    {"id": "app", "label": "Approach", "freq_hz": 119500000, "mode": "am", "enabled": true,
+     "squelch": {"mode": "snr", "level_db": 8}, "advanced": {"nr": "light", "limiter": true}}
+  ],
+  "scan": {"dwell_ms": 120, "max_hold_s": 30, "priority_revisit_ms": 1000},
+  "mixers": [
+    {"id": "both", "label": "TWR + APP", "duck_db": 12,
+     "inputs": [{"ch": "twr", "gain_db": 0, "pan": -0.3}, {"ch": "app", "gain_db": -3, "pan": 0.3}]}
+  ],
+  "outputs": [
+    {"id": "rec", "label": "Local recording", "type": "file", "enabled": true, "sources": ["twr", "app"],
+     "file": {"dir": "recordings", "per_transmission": true, "format": "wav", "max_age_days": 7, "max_gb": 2}},
+    {"id": "ice", "type": "icecast", "enabled": true, "sources": ["mix:both"],
+     "icecast": {"url": "http://icecast.example:8000/both", "user": "source", "password": "...", "bitrate_kbps": 32}}
+  ],
+  "transcription": {"mode": "off", "model": "auto", "language": "auto", "channels": []},
+  "web": {"listen": ":8090", "auth": {"enabled": true}}
+}
+```

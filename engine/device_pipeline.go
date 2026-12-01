@@ -1,0 +1,617 @@
+package engine
+
+import (
+	"fmt"
+	"math"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"git.jonis.com.br/jmaurin/fd-airband/demod"
+	"git.jonis.com.br/jmaurin/fd-airband/enhance"
+	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"git.jonis.com.br/jmaurin/fd-airband/squelch"
+	"git.jonis.com.br/jmaurin/fd-sdr/channelizer"
+	"git.jonis.com.br/jmaurin/fd-sdr/driver"
+	"git.jonis.com.br/jmaurin/fd-sdr/dsp"
+)
+
+// Time constants of the IQ corrector: the offset follows gain changes within a fraction of a second (and
+// is re-seeded after each retune); the gain/phase mismatch is a property of the front end and moves slowly.
+const (
+	iqDCTau        = 0.05 // s
+	iqImbalanceTau = 1.0  // s
+)
+
+// ringItem is one block in the ring with the wall time it was pushed.
+type ringItem struct {
+	b  *driver.Block
+	at int64 // Unix ns
+}
+
+// ender is the end-of-stream report of drivers and leases (Done + Err).
+type ender interface {
+	Done() <-chan struct{}
+	Err() error
+}
+
+// chanState is one channel's voice chain inside a pipeline. It is touched by
+// the pipeline goroutine, or by one worker while the pipeline waits for it.
+type chanState struct {
+	id      string
+	fp      string // config fingerprint: a changed channel gets a new chain
+	freqHz  int64
+	chain   *demod.Chain
+	bankCh  *channelizer.Channel
+	iq      []complex64 // baseband of the current block
+	out     []float32
+	ev      []squelch.Event
+	at      time.Time
+	first   bool
+	closed  bool // a close event in this block (delivered with the audio)
+	short   bool
+	covered bool
+	skip    int // hops to drop (bank warm-up after a reset)
+	warm    int // channel samples until the chain's filters are filled
+
+	transmissions uint64
+	audioSamples  uint64
+}
+
+// job is one chain run handed to the worker pool.
+type job struct {
+	p  *pipeline
+	cs *chanState
+}
+
+func (e *Engine) worker() {
+	defer e.wg.Done()
+	for j := range e.jobs {
+		j.p.runChain(j.cs)
+		j.p.jobsWG.Done()
+	}
+}
+
+// pipeline is one dongle: the driver pushes into ring, one goroutine converts,
+// channelizes, runs the chains (fanned out to the worker pool) and drives the
+// scan.
+type pipeline struct {
+	e    *Engine
+	id   string
+	dev  driver.Device
+	rate int
+	// fixedCentre is the centre of a source that cannot retune (IQ file):
+	// windows are received around it as far as they fit.
+	fixedCentre int64
+	bank        *channelizer.Bank
+	chRate      float64
+	// iq removes the DC offset and the I/Q imbalance before the channelizer and the spectrum;
+	// nil for drivers that correct in hardware/driver (Airspy).
+	iq *dsp.IQCorrector
+
+	ring    chan ringItem
+	assignC chan *assignment
+	stop    chan struct{}
+	done    chan struct{}
+	once    sync.Once
+	jobsWG  sync.WaitGroup
+
+	// pipeline goroutine only
+	started   bool
+	asg       *assignment
+	devCfg    config.Device
+	chains    map[string]*chanState
+	active    []*chanState
+	scanner   *planner.Scanner
+	window    int
+	tuned     int64
+	mismatch  int
+	samples   int64
+	lastSeq   uint64
+	haveSeq   bool
+	cx        []complex64
+	specDB    []float32
+	scratch   []float32
+	dueBuf    []*specWatch
+	nextLevel time.Time
+
+	m counters
+}
+
+// openPipeline opens and configures d and starts its processing goroutine;
+// the stream starts with the first assignment.
+func (e *Engine) openPipeline(d config.Device) (*pipeline, error) {
+	dev, err := e.o.Opener.Open(e.ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	rate := d.SampleRate
+	if rate == 0 {
+		rate = planner.DefaultSampleRate
+	}
+	caps := dev.Capabilities()
+	if err := dev.SetSampleRate(rate); err != nil {
+		if len(caps.SampleRates) != 1 {
+			dev.Close()
+			return nil, fmt.Errorf("sample rate %d: %w", rate, err)
+		}
+		rate = caps.SampleRates[0] // a fixed-rate source (IQ file, single-rate device)
+	}
+	p := &pipeline{e: e, id: d.ID, dev: dev, rate: rate, window: -1,
+		ring: make(chan ringItem, e.o.QueueBlocks), assignC: make(chan *assignment, 1),
+		stop: make(chan struct{}), done: make(chan struct{}), chains: map[string]*chanState{}}
+	if caps.FreqMinHz > 0 && caps.FreqMinHz == caps.FreqMaxHz {
+		p.fixedCentre = caps.FreqMinHz
+	}
+	p.m.caps = deviceCaps(dev, caps)
+	p.m.capsSet = true
+	if d.Driver != "airspy" {
+		if p.iq, err = dsp.NewIQCorrector(float64(rate), iqDCTau, iqImbalanceTau); err != nil {
+			dev.Close()
+			return nil, err
+		}
+	}
+	p.applyDeviceSettings(d, true)
+	if p.bank, err = channelizer.New(channelizer.DefaultConfig(float64(rate))); err != nil {
+		dev.Close()
+		return nil, err
+	}
+	p.chRate = p.bank.Config().ChannelRate()
+	p.m.queueCap = cap(p.ring)
+	go p.run()
+	return p, nil
+}
+
+// applyDeviceSettings sets gain, ppm and the antenna feed when they changed
+// (errors are logged: a dongle that rejects a gain still receives).
+func (p *pipeline) applyDeviceSettings(d config.Device, first bool) {
+	old := p.devCfg
+	p.devCfg = d
+	if p.iq != nil {
+		p.iq.SetEnabled(d.IQCorrectionOn())
+	}
+	if first || old.Gain != d.Gain {
+		if g, err := parseGain(d.Gain); err != nil {
+			p.e.logf("airband: device %s: %v", p.id, err)
+		} else if err := p.dev.SetGain(g); err != nil {
+			p.e.logf("airband: device %s gain: %v", p.id, err)
+		}
+	}
+	if (first && d.PPM != 0) || (!first && old.PPM != d.PPM) {
+		if err := p.dev.SetPPM(d.PPM); err != nil {
+			p.e.logf("airband: device %s ppm: %v", p.id, err)
+		}
+	}
+	if (first && d.BiasTee) || (!first && old.BiasTee != d.BiasTee) {
+		if err := p.dev.SetBiasTee(d.BiasTee); err != nil {
+			p.e.logf("airband: device %s bias-tee: %v", p.id, err)
+		}
+	}
+	p.readBackBiasTee()
+}
+
+// deviceCaps keeps what the UI shows. A lease (the device manager's reconnecting wrapper) says by itself
+// whether the device behind it can be read back.
+func deviceCaps(dev driver.Device, c driver.Capabilities) DeviceCaps {
+	_, can := biasReader(dev)
+	return DeviceCaps{BiasTee: c.BiasTee, BiasTeeLocked: c.BiasTeeLocked, BiasTeeRead: can, AutoGain: c.AutoGain,
+		GainsDB: c.GainsDB, PPM: c.PPM, SampleRates: c.SampleRates}
+}
+
+// biasReader returns the device's antenna-feed read-back, when it has one.
+func biasReader(dev driver.Device) (driver.BiasTeeReader, bool) {
+	if c, ok := dev.(interface{ CanReadBiasTee() bool }); ok && !c.CanReadBiasTee() {
+		return nil, false
+	}
+	r, ok := dev.(driver.BiasTeeReader)
+	return r, ok
+}
+
+// readBackBiasTee asks the hardware for the antenna-feed state (drivers that can) so the UI shows the
+// confirmed state, not the requested one. A failed read leaves the state unknown.
+func (p *pipeline) readBackBiasTee() {
+	r, ok := biasReader(p.dev)
+	if !ok {
+		return
+	}
+	on, err := r.BiasTee()
+	p.m.mu.Lock()
+	p.m.biasOn, p.m.biasKnown = on, err == nil
+	p.m.mu.Unlock()
+}
+
+// Push is the driver.Sink: it never blocks (unless Options.Lossless).
+func (p *pipeline) Push(b *driver.Block) {
+	it := ringItem{b: b, at: time.Now().UnixNano()}
+	if p.e.o.Lossless {
+		select {
+		case p.ring <- it:
+		case <-p.stop:
+			b.Release()
+		}
+		return
+	}
+	select {
+	case p.ring <- it:
+	default:
+		b.Release()
+		p.m.dropped.Add(1)
+	}
+}
+
+// assign hands a new share of the plan to the pipeline goroutine ("latest wins").
+func (p *pipeline) assign(a *assignment) {
+	for {
+		select {
+		case p.assignC <- a:
+			return
+		default:
+		}
+		select {
+		case <-p.assignC:
+		default:
+		}
+	}
+}
+
+// close stops the goroutine, then the device, and releases queued blocks.
+func (p *pipeline) close() {
+	p.once.Do(func() {
+		close(p.stop)
+		<-p.done
+		p.dev.Close()
+		for {
+			select {
+			case it := <-p.ring:
+				it.b.Release()
+			default:
+				return
+			}
+		}
+	})
+}
+
+func (p *pipeline) run() {
+	defer close(p.done)
+	defer p.leaveWindow(true)
+	for {
+		select {
+		case <-p.stop:
+			return
+		case a := <-p.assignC:
+			p.applyAssignment(a)
+		case it := <-p.ring:
+			select { // a pending assignment first: it may retune
+			case a := <-p.assignC:
+				p.applyAssignment(a)
+			default:
+			}
+			p.process(it)
+		}
+	}
+}
+
+// startStream starts the device once the first window is tuned.
+func (p *pipeline) startStream() {
+	if p.started {
+		return
+	}
+	if err := p.dev.Start(p.e.ctx, p); err != nil {
+		p.e.logf("airband: device %s start: %v", p.id, err)
+		p.e.bg.Add(1)
+		go func() { defer p.e.bg.Done(); p.e.deviceEnded(p, err) }()
+		return
+	}
+	p.started = true
+	if en, ok := p.dev.(ender); ok {
+		if done := en.Done(); done != nil {
+			p.e.bg.Add(1)
+			go func() {
+				defer p.e.bg.Done()
+				select {
+				case <-done:
+				case <-p.stop:
+					return
+				}
+				select {
+				case <-p.stop:
+					return
+				default:
+				}
+				p.e.deviceEnded(p, en.Err())
+			}()
+		}
+	}
+}
+
+// streamTime is the stream time received. The seconds are split from the remainder before scaling: samples*1e9
+// overflows int64 after 9.22e9 samples (75 minutes at 2.048 Msps), which turned the time negative - the CPU load
+// read 0 and a scanner measuring its dwell against it stood still for hours.
+func (p *pipeline) streamTime() time.Duration {
+	rate := int64(p.rate)
+	sec, rem := p.samples/rate, p.samples%rate
+	return time.Duration(sec)*time.Second + time.Duration(rem*int64(time.Second)/rate)
+}
+
+// process handles one block: settle/mismatch discard, convert, channelize,
+// chains, spectrum and level leases, scan step.
+func (p *pipeline) process(it ringItem) {
+	b := it.b
+	n := b.Len()
+	if p.haveSeq && b.Seq > p.lastSeq+1 {
+		p.m.gaps.Add(b.Seq - p.lastSeq - 1)
+	}
+	p.lastSeq, p.haveSeq = b.Seq, true
+	p.m.blocks.Add(1)
+	p.samples += int64(n)
+	at := time.Now()
+	if b.CaptureNs != 0 {
+		at = time.Unix(0, b.CaptureNs)
+	}
+
+	discard := len(p.active) == 0
+	if !discard && p.fixedCentre == 0 && b.Center != 0 && b.Center != p.tuned {
+		// Still from the previous window. A driver that reports a slightly
+		// different centre must not stall the pipeline: adopt it after a while.
+		p.mismatch++
+		if p.mismatch <= cap(p.ring)+8 {
+			discard = true
+		} else {
+			p.e.logf("airband: device %s reports %d Hz for %d Hz, adopting it", p.id, b.Center, p.tuned)
+			p.tuned = b.Center
+		}
+	} else if !discard && b.Retuned {
+		discard = true // settling samples after a retune
+	}
+	if !discard {
+		p.mismatch = 0
+	}
+	if discard {
+		if b.Retuned && p.iq != nil {
+			p.iq.RetuneDC() // the offset moves with the tuning: re-seed it from the first kept block
+		}
+		b.Release()
+		p.m.discarded.Add(1)
+		p.scanStep(false)
+		p.blockDone()
+		return
+	}
+
+	t0 := time.Now()
+	if cap(p.cx) < n {
+		p.cx = make([]complex64, n)
+	}
+	cx := p.cx[:n]
+	dsp.Convert(cx, b.Format, b.Samples)
+	b.Release()
+	if p.iq != nil {
+		p.iq.Process(cx, cx) // disabled: measures only, samples untouched
+	}
+	t1 := time.Now()
+	for _, cs := range p.active {
+		cs.iq = cs.iq[:0]
+		cs.at = at
+	}
+	p.bank.Process(cx)
+	t2 := time.Now()
+	p.runChains()
+	t3 := time.Now()
+	if p.e.hub.specN.Load() > 0 {
+		p.spectrum(t3)
+	}
+	if p.e.hub.levelN.Load() > 0 && !t3.Before(p.nextLevel) {
+		p.nextLevel = t3.Add(levelInterval)
+		p.publishLevels(t3)
+	}
+	open := false
+	for _, cs := range p.active {
+		if cs.chain.Squelch().Open() {
+			open = true
+			break
+		}
+	}
+	p.m.record(p, t1.Sub(t0), t2.Sub(t1), t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
+	p.scanStep(open)
+	p.blockDone()
+}
+
+func (p *pipeline) blockDone() {
+	if h := p.e.o.onBlock; h != nil {
+		h(p.id, p.streamTime())
+	}
+}
+
+// runChains runs every active channel that got samples, on the worker pool
+// when there is more than one.
+func (p *pipeline) runChains() {
+	ready := 0
+	for _, cs := range p.active {
+		if len(cs.iq) > 0 {
+			ready++
+		}
+	}
+	if ready == 0 {
+		return
+	}
+	if ready == 1 || p.e.o.Workers == 1 {
+		for _, cs := range p.active {
+			if len(cs.iq) > 0 {
+				p.runChain(cs)
+			}
+		}
+		return
+	}
+	p.jobsWG.Add(ready)
+	for _, cs := range p.active {
+		if len(cs.iq) > 0 {
+			p.e.jobs <- job{p: p, cs: cs}
+		}
+	}
+	p.jobsWG.Wait()
+}
+
+// runChain demodulates one channel's block and delivers events and audio.
+func (p *pipeline) runChain(cs *chanState) {
+	need := cs.chain.OutputsFor(len(cs.iq))
+	if cap(cs.out) < need {
+		cs.out = make([]float32, need+64)
+	}
+	k := cs.chain.Process(cs.out[:need], cs.iq)
+	sq := cs.chain.Squelch()
+	if cs.warm > 0 {
+		// A new chain starts with empty filters: the first milliseconds have
+		// too little power and would anchor the minimum-statistics noise
+		// floor several dB low for its whole 3 s window, so the squelch
+		// would not close on noise. Start the squelch once they are full.
+		if cs.warm -= len(cs.iq); cs.warm <= 0 {
+			sq.Reset()
+		}
+	}
+	cs.ev = sq.Events(cs.ev[:0])
+	for _, ev := range cs.ev {
+		p.squelchEvent(cs, ev)
+	}
+	cs.audioSamples += uint64(k)
+	if s := p.e.o.Audio; s != nil && (k > 0 || cs.closed) {
+		s.Audio(AudioBlock{Channel: cs.id, Device: p.id, Samples: cs.out[:k], Rate: cs.chain.Config().AudioRate,
+			Open: sq.Open(), First: cs.first, Closed: cs.closed, Short: cs.short, At: cs.at})
+	}
+	cs.first, cs.closed, cs.short = false, false, false
+}
+
+func (p *pipeline) squelchEvent(cs *chanState, ev squelch.Event) {
+	sq := cs.chain.Squelch()
+	out := Event{Device: p.id, Channel: cs.id, Time: cs.at, StreamAt: ev.At, LevelDB: sq.LevelDBFS(), SNRDB: sq.SNRDB()}
+	switch ev.Kind {
+	case squelch.EventOpen:
+		out.Kind, out.Open = EventSquelch, true
+		cs.first = true
+	case squelch.EventClose:
+		out.Kind, out.Duration, out.Short = EventSquelch, ev.Duration, ev.Short
+		cs.closed, cs.short = true, ev.Short
+		if !ev.Short {
+			cs.transmissions++
+		}
+	case squelch.EventStuckRaised, squelch.EventStuckCleared:
+		out.Kind, out.ValueDB = EventStuck, ev.ValueDB
+	default:
+		return // tuned/learned: visible in the channel metrics
+	}
+	p.e.hub.publish(out)
+}
+
+// chainConfig maps a configured channel to its voice chain.
+func chainConfig(c config.Channel, inRate float64, audioRate int) (demod.Config, error) {
+	cfg := demod.Config{InputRate: inRate, AudioRate: audioRate, Mode: demod.ModeAM}
+	switch c.Mode {
+	case "", "am":
+	case "nfm":
+		cfg.Mode = demod.ModeNFM
+	default:
+		return cfg, fmt.Errorf("channel %s: mode %q", c.ID, c.Mode)
+	}
+	if c.Spacing == "8.33k" {
+		cfg.BandwidthHz = 6000
+	}
+	m, ok := squelch.ParseMode(c.Squelch.Mode)
+	if !ok {
+		return cfg, fmt.Errorf("channel %s: squelch mode %q", c.ID, c.Squelch.Mode)
+	}
+	cfg.Squelch.Mode = m
+	if v := c.Squelch.LevelDB; v != nil {
+		switch m {
+		case squelch.Level:
+			cfg.Squelch.LevelDB = *v
+		case squelch.SNR:
+			cfg.Squelch.SNROpenDB = *v
+		}
+	}
+	if a := c.Advanced; a != nil {
+		if a.BandwidthHz != nil && *a.BandwidthHz > 0 {
+			cfg.BandwidthHz = float64(*a.BandwidthHz)
+		}
+		if a.SyncAM != nil && *a.SyncAM && cfg.Mode == demod.ModeAM {
+			cfg.Mode = demod.ModeSyncAM
+		}
+		if a.Notch != "" {
+			if cfg.Enhance.Notch, ok = enhance.ParseNotch(a.Notch); !ok {
+				return cfg, fmt.Errorf("channel %s: notch %q", c.ID, a.Notch)
+			}
+		}
+		if a.NR != "" {
+			if cfg.Enhance.NR, ok = enhance.ParseNR(a.NR); !ok {
+				return cfg, fmt.Errorf("channel %s: nr %q", c.ID, a.NR)
+			}
+		}
+		cfg.Enhance.Blanker = a.NB != nil && *a.NB
+		cfg.Enhance.NoLimiter = a.Limiter != nil && !*a.Limiter
+		cfg.Enhance.EQ = a.EQ != nil && *a.EQ
+	}
+	return cfg, nil
+}
+
+// counters are written by the pipeline goroutine and read by Metrics.
+type counters struct {
+	blocks, dropped, gaps, discarded, retunes, specFrames atomic.Uint64
+	queueCap                                              int
+
+	mu         sync.Mutex
+	convert    time.Duration
+	channelize time.Duration
+	chains     time.Duration
+	latAvg     float64 // EWMA, seconds
+	latMax     time.Duration
+	caps       DeviceCaps // set once at open
+	capsSet    bool
+	biasOn     bool // read back from the hardware
+	biasKnown  bool
+	iq         *IQMetrics // nil when the pipeline has no corrector
+	streamNs   time.Duration
+	centre     int64
+	window     int
+	mode       string
+	channels   map[string]ChannelMetrics
+}
+
+// record stores the per-block timings and the channel levels.
+func (m *counters) record(p *pipeline, conv, chz, chains, lat time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.convert += conv
+	m.channelize += chz
+	m.chains += chains
+	if m.latAvg == 0 {
+		m.latAvg = lat.Seconds()
+	} else {
+		m.latAvg += (lat.Seconds() - m.latAvg) / 64
+	}
+	m.latMax = max(m.latMax, lat)
+	m.streamNs = p.streamTime()
+	if c := p.iq; c != nil {
+		if m.iq == nil {
+			m.iq = &IQMetrics{}
+		}
+		i, q := c.DC()
+		g, ph := c.Imbalance()
+		*m.iq = IQMetrics{On: c.Enabled(), DCDBFS: 20 * math.Log10(max(math.Hypot(i, q), 1e-10)), GainRatio: g, PhaseDeg: ph}
+	}
+	p.snapshotChannelsLocked()
+}
+
+func (p *pipeline) snapshotChannelsLocked() {
+	m := &p.m
+	if m.channels == nil {
+		m.channels = map[string]ChannelMetrics{}
+	}
+	m.centre, m.window = p.tuned, p.window
+	if p.asg != nil {
+		m.mode = p.asg.mode
+	}
+	for _, cs := range p.active {
+		sq := cs.chain.Squelch()
+		m.channels[cs.id] = ChannelMetrics{ID: cs.id, Device: p.id, Live: true, Open: sq.Open(),
+			LevelDB: sq.LevelDBFS(), SNRDB: sq.SNRDB(), NoiseDB: sq.NoiseDBFS(), ThresholdDB: sq.ThresholdDB(),
+			Transmissions: cs.transmissions, AudioSamples: cs.audioSamples, Covered: true}
+	}
+}

@@ -1,0 +1,221 @@
+// Package config defines airband.json: the schema (version 1), defaults,
+// validation with per-field errors, atomic save, hot-reload watching and
+// schema migration.
+package config
+
+// CurrentVersion is the schema version written by this build.
+const CurrentVersion = 1
+
+// Secret is a string that never prints itself: fmt verbs and logging show a
+// mask, while encoding/json stores the real value (the file is mode 0600).
+// The API layer must blank secrets with Config.Public before sending a config out.
+type Secret string
+
+// String masks the value for fmt and logs.
+func (s Secret) String() string {
+	if s == "" {
+		return ""
+	}
+	return "***"
+}
+
+// GoString masks the value for %#v.
+func (s Secret) GoString() string { return `"` + s.String() + `"` }
+
+// Config is the whole airband.json document.
+type Config struct {
+	Version       int           `json:"version"`
+	Audio         Audio         `json:"audio"`
+	Devices       []Device      `json:"devices"`
+	Channels      []Channel     `json:"channels"`
+	Scan          Scan          `json:"scan"`
+	Mixers        []Mixer       `json:"mixers"`
+	Outputs       []Output      `json:"outputs"`
+	Transcription Transcription `json:"transcription"`
+	Web           Web           `json:"web"`
+}
+
+// Audio holds the global audio settings.
+type Audio struct {
+	RateHz      int    `json:"rate_hz"`      // 8000 or 16000
+	StreamCodec string `json:"stream_codec"` // "adpcm" or "pcm16"
+}
+
+// Device is one receiver (local dongle or remote source).
+type Device struct {
+	ID         string `json:"id"`
+	Driver     string `json:"driver"` // rtlsdr, airspy, soapy, rtltcp, spyserver, sdrpp, iqfile
+	Serial     string `json:"serial,omitempty"`
+	URL        string `json:"url,omitempty"` // remote receivers (rtl_tcp://host:1234) or IQ file path
+	Enabled    bool   `json:"enabled"`
+	SampleRate int    `json:"sample_rate"` // 0 = chosen by the planner
+	Gain       string `json:"gain"`        // "auto" or dB as text ("38.6")
+	PPM        int    `json:"ppm"`
+	BiasTee    bool   `json:"bias_tee"`
+	// IQCorrection removes the DC offset (the line at the centre of the spectrum) and the I/Q gain/phase
+	// mismatch before the channelizer and the spectrum. Absent = on. Airspy corrects in its own
+	// driver, so the switch never applies to it.
+	IQCorrection *bool `json:"iq_correction,omitempty"`
+}
+
+// IQCorrectionOn reports whether the engine corrects this device's IQ.
+func (d Device) IQCorrectionOn() bool {
+	if d.Driver == "airspy" {
+		return false
+	}
+	return d.IQCorrection == nil || *d.IQCorrection
+}
+
+// Channel is one frequency to listen on.
+type Channel struct {
+	ID       string    `json:"id"`
+	Label    string    `json:"label"`
+	FreqHz   int64     `json:"freq_hz"`
+	Spacing  string    `json:"spacing,omitempty"` // "25k" (default), "12.5k", "8.33k", "50k"
+	Mode     string    `json:"mode"`              // "am" or "nfm"
+	Priority bool      `json:"priority"`
+	Enabled  bool      `json:"enabled"`
+	Squelch  Squelch   `json:"squelch"`
+	Advanced *Advanced `json:"advanced,omitempty"` // absent = everything automatic
+}
+
+// Squelch selects the squelch strategy of a channel.
+type Squelch struct {
+	Mode    string   `json:"mode"`               // "auto", "snr", "level", "off"
+	LevelDB *float64 `json:"level_db,omitempty"` // threshold for "level"/"snr" modes
+}
+
+// Advanced overrides the automatic voice chain. Every key is optional: nil or
+// empty means automatic and is never written to the file.
+type Advanced struct {
+	BandwidthHz *int   `json:"bandwidth_hz,omitempty"`
+	SyncAM      *bool  `json:"sync_am,omitempty"`
+	Notch       string `json:"notch,omitempty"` // "auto", "off", "on"
+	NR          string `json:"nr,omitempty"`    // "off", "light", "medium", "strong"
+	NB          *bool  `json:"nb,omitempty"`
+	Limiter     *bool  `json:"limiter,omitempty"`
+	EQ          *bool  `json:"eq,omitempty"`
+}
+
+// Scan tunes the automatic scan controller.
+type Scan struct {
+	DwellMs         int `json:"dwell_ms"`
+	MaxHoldS        int `json:"max_hold_s"`
+	PriorityRevisit int `json:"priority_revisit_ms"`
+}
+
+// Mixer sums several channels into one stereo source routable to outputs as
+// "mix:<id>". While a priority channel among its inputs is
+// heard, the other inputs are lowered by DuckDB.
+type Mixer struct {
+	ID     string       `json:"id"`
+	Label  string       `json:"label"`
+	Inputs []MixerInput `json:"inputs"`
+	// DuckDB is the priority ducking depth in dB: nil = DefaultDuckDB, 0 = off.
+	DuckDB *float64 `json:"duck_db,omitempty"`
+}
+
+// DefaultDuckDB is how much a mixer lowers its other inputs while a priority
+// channel is heard, when the mixer does not say.
+const DefaultDuckDB = 12.0
+
+// Duck returns the effective ducking depth in dB (0 = no ducking).
+func (m Mixer) Duck() float64 {
+	if m.DuckDB == nil {
+		return DefaultDuckDB
+	}
+	return *m.DuckDB
+}
+
+// MixerInput is one channel inside a mixer.
+type MixerInput struct {
+	Ch     string  `json:"ch"`
+	GainDB float64 `json:"gain_db"`
+	Pan    float64 `json:"pan"` // -1 (left) .. 1 (right)
+}
+
+// Output sends audio from its sources (channel ids or "mix:<mixer id>") somewhere.
+// Exactly the sub-object matching Type is used.
+type Output struct {
+	ID        string      `json:"id"`
+	Label     string      `json:"label,omitempty"` // shown on the card; empty = the id
+	Type      string      `json:"type"`            // file, icecast, soundcard, udp, pipe
+	Enabled   bool        `json:"enabled"`
+	Sources   []string    `json:"sources"`
+	File      *FileOut    `json:"file,omitempty"`
+	Icecast   *IcecastOut `json:"icecast,omitempty"`
+	Soundcard *SoundOut   `json:"soundcard,omitempty"`
+	UDP       *UDPOut     `json:"udp,omitempty"`
+	Pipe      *PipeOut    `json:"pipe,omitempty"`
+}
+
+// FileOut records audio to disk.
+type FileOut struct {
+	Dir             string  `json:"dir"`
+	PerTransmission bool    `json:"per_transmission"`
+	Format          string  `json:"format"` // "wav" (default), "opus" (Ogg Opus, libopus), "mp3" (external ffmpeg)
+	MaxAgeDays      int     `json:"max_age_days"`
+	MaxGB           float64 `json:"max_gb"`
+	// MinFreeGB pauses recording while the disk holding dir has less free
+	// space than this (0 = DefaultMinFreeGB); recording resumes by itself.
+	MinFreeGB float64 `json:"min_free_gb,omitempty"`
+}
+
+// DefaultMinFreeGB is the free space a file output leaves on its disk.
+const DefaultMinFreeGB = 1.0
+
+// MinFree returns the effective free-space floor in GB.
+func (f FileOut) MinFree() float64 {
+	if f.MinFreeGB <= 0 {
+		return DefaultMinFreeGB
+	}
+	return f.MinFreeGB
+}
+
+// IcecastOut streams to an Icecast mount.
+type IcecastOut struct {
+	URL         string `json:"url"`
+	User        string `json:"user"`
+	Password    Secret `json:"password,omitempty"`
+	BitrateKbps int    `json:"bitrate_kbps"`
+	Format      string `json:"format,omitempty"` // "opus" (default, native) or "mp3" (external ffmpeg)
+	// SendTags sends the label of the channel that starts transmitting as the
+	// stream title.
+	SendTags bool `json:"send_tags,omitempty"`
+}
+
+// SoundOut plays on a local audio device.
+type SoundOut struct {
+	Device string `json:"device"`
+}
+
+// UDPOut sends raw PCM16 datagrams.
+type UDPOut struct {
+	Addr string `json:"addr"` // host:port
+}
+
+// PipeOut writes PCM16 to the stdin of an external command.
+type PipeOut struct {
+	Command string `json:"command"`
+}
+
+// Transcription configures speech-to-text.
+type Transcription struct {
+	Mode     string   `json:"mode"` // "off", "local", "remote"
+	Model    string   `json:"model"`
+	Language string   `json:"language"`
+	Channels []string `json:"channels"`
+	URL      string   `json:"url,omitempty"` // remote engine
+}
+
+// Web configures the standalone web server (ignored when embedded in the host).
+type Web struct {
+	Listen string  `json:"listen"`
+	Auth   WebAuth `json:"auth"`
+}
+
+// WebAuth is the standalone admin login.
+type WebAuth struct {
+	Enabled      bool   `json:"enabled"`
+	PasswordHash Secret `json:"password_hash,omitempty"`
+}

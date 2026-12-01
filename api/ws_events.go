@@ -1,0 +1,124 @@
+package api
+
+import (
+	"math"
+	"net/http"
+	"time"
+
+	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"git.jonis.com.br/jmaurin/fd-airband/planner"
+)
+
+// eventsQueue is the engine event buffer per client; a client that falls
+// behind loses events (counted by the engine), never slows the receiver.
+const eventsQueue = 256
+
+// Events frames, JSON text messages:
+//
+//	{"t":"lvl","dev":"rtl0","ts":…,"ch":{"twr":[-62.5,14.2,1]}}   dBFS, SNR dB, open — ≤ 10 Hz per dongle
+//	{"t":"sq","ch":"twr","dev":"rtl0","open":true,"ts":…,"lvl":…,"snr":…}
+//	{"t":"sq","ch":"twr","open":false,"ts":…,"dur_ms":…,"short":false,"cut":false}
+//	{"t":"stuck","ch":"twr","dev":"rtl0","ts":…,"thr":…}
+//	{"t":"plan","plan":{…}}   (also sent once on connect)
+//	{"t":"dev","dev":"rtl0","state":"failed","err":"…","ts":…}
+//
+// ts is Unix milliseconds. The level lease (engine.WatchLevels) is held only
+// while the socket is open.
+type eventFrame struct {
+	T     string        `json:"t"`
+	Ch    any           `json:"ch,omitempty"`
+	Dev   string        `json:"dev,omitempty"`
+	TS    int64         `json:"ts,omitempty"`
+	Open  *bool         `json:"open,omitempty"`
+	Lvl   *float64      `json:"lvl,omitempty"`
+	SNR   *float64      `json:"snr,omitempty"`
+	DurMs *int64        `json:"dur_ms,omitempty"`
+	Short bool          `json:"short,omitempty"`
+	Cut   bool          `json:"cut,omitempty"`
+	Thr   *float64      `json:"thr,omitempty"`
+	State string        `json:"state,omitempty"`
+	Err   string        `json:"err,omitempty"`
+	Plan  *planner.Plan `json:"plan,omitempty"`
+}
+
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+func ptr[T any](v T) *T { return &v }
+
+func ts(t time.Time) int64 {
+	if t.IsZero() {
+		return time.Now().UnixMilli()
+	}
+	return t.UnixMilli()
+}
+
+// eventToFrame maps an engine event; ok false for kinds the UI does not get.
+func eventToFrame(ev engine.Event) (eventFrame, bool) {
+	switch ev.Kind {
+	case engine.EventSquelch:
+		f := eventFrame{T: "sq", Ch: ev.Channel, Dev: ev.Device, TS: ts(ev.Time), Open: ptr(ev.Open)}
+		if ev.Open {
+			f.Lvl, f.SNR = ptr(round1(ev.LevelDB)), ptr(round1(ev.SNRDB))
+		} else {
+			f.DurMs, f.Short, f.Cut = ptr(ev.Duration.Milliseconds()), ev.Short, ev.Cut
+		}
+		return f, true
+	case engine.EventStuck:
+		return eventFrame{T: "stuck", Ch: ev.Channel, Dev: ev.Device, TS: ts(ev.Time), Thr: ptr(round1(ev.ValueDB))}, true
+	case engine.EventPlan:
+		if ev.Plan == nil {
+			return eventFrame{}, false
+		}
+		return eventFrame{T: "plan", Plan: ev.Plan}, true
+	case engine.EventDevice:
+		return eventFrame{T: "dev", Dev: ev.Device, TS: ts(ev.Time), State: ev.State, Err: ev.Err}, true
+	}
+	return eventFrame{}, false
+}
+
+func levelsToFrame(lf engine.LevelFrame) eventFrame {
+	ch := make(map[string][3]float64, len(lf.Channels))
+	for _, c := range lf.Channels {
+		open := 0.0
+		if c.Open {
+			open = 1
+		}
+		ch[c.ID] = [3]float64{round1(c.LevelDB), round1(c.SNRDB), open}
+	}
+	return eventFrame{T: "lvl", Dev: lf.Device, TS: ts(lf.At), Ch: ch}
+}
+
+// wsEvents streams squelch, level, stuck-carrier, plan and device events.
+func (h *Handler) wsEvents(w http.ResponseWriter, r *http.Request) {
+	h.serveWS(w, r, func(ws *wsConn) error {
+		evs, unsub := h.o.Engine.Subscribe(eventsQueue)
+		defer unsub()
+		lv := h.o.Engine.WatchLevels()
+		defer lv.Close()
+		plan := h.o.Engine.Plan()
+		if err := ws.writeJSON(eventFrame{T: "plan", Plan: &plan}); err != nil {
+			return err
+		}
+		for {
+			select {
+			case <-ws.ctx.Done():
+				return nil
+			case <-ws.ping.C:
+				if err := ws.sendPing(); err != nil {
+					return err
+				}
+			case <-ws.in: // nothing to configure yet
+			case ev := <-evs:
+				if f, ok := eventToFrame(ev); ok {
+					if err := ws.writeJSON(f); err != nil {
+						return err
+					}
+				}
+			case lf := <-lv.C():
+				if err := ws.writeJSON(levelsToFrame(lf)); err != nil {
+					return err
+				}
+			}
+		}
+	})
+}

@@ -1,0 +1,50 @@
+{
+  "_comment": "Single source of the receiver's external dependencies, read by run.sh, run.ps1 and the install-*.sh scripts. Only objects, arrays and strings; no escapes inside strings (run.sh parses it with awk).",
+  "rtlsdr_blog": {
+    "repo": "https://github.com/rtlsdrblog/rtl-sdr-blog",
+    "tag": "V1.4.0",
+    "commit": "aed0ea19f3a273370a13c9009b96313c75d54c7b",
+    "build_packages": ["build-essential", "cmake", "pkg-config", "git", "libusb-1.0-0-dev"]
+  },
+  "usb": {
+    "rtlsdr": ["0bda:2832", "0bda:2838"],
+    "airspy": ["1d50:60a1"]
+  },
+  "dvb_modules": ["dvb_usb_rtl28xxu", "rtl2832_sdr", "rtl2832", "r820t"],
+  "apt": {
+    "airspy": ["libairspy0"],
+    "soapy": ["libsoapysdr0.8", "soapysdr0.8-module-rtlsdr", "soapysdr0.8-module-airspy"],
+    "opus": ["libopus0"],
+    "ffmpeg": ["ffmpeg"],
+    "aplay": ["alsa-utils"]
+  },
+  "brew": {
+    "rtlsdr": ["librtlsdr"],
+    "airspy": ["airspy"],
+    "soapy": ["soapysdr", "soapyrtlsdr"],
+    "opus": ["opus"],
+    "ffmpeg": ["ffmpeg"]
+  },
+  "windows": {
+    "native_subdir": "FD/native",
+    "libraries": {
+      "rtlsdr": {
+        "label": "librtlsdr V1.4.0 (RTL-SDR Blog Windows build, GPL-2.0, loaded at run time, not part of FD)",
+        "url": "https://github.com/rtlsdrblog/rtl-sdr-blog/releases/download/V1.4.0/Release.zip",
+        "sha256": "7EF33F1304647F65E5E0FDE43637A73D54F076E91E651A3CECC4F55A17FD9815",
+        "folder": "x64",
+        "files": ["rtlsdr.dll"]
+      },
+      "airspy": {
+        "label": "libairspy 1.0.10 (official Windows build, github.com/airspy/airspyone_host)",
+        "url": "https://github.com/airspy/airspyone_host/releases/download/v1.0.10/airspy_host_tools_win32_x86_x64_v1_0_10.zip",
+        "sha256": "FCF1F0E10A8377A342162D0E7E929C1221B013573F80205544D681E1F9D4A551",
+        "folder": "airspy_host_tools_win32_x86_x64_v1_0_10/x64",
+        "files": ["airspy.dll"]
+      }
+    },
+    "zadig_url": "https://zadig.akeo.ie/",
+    "vcredist_url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+    "soapy_note": "SoapySDR on Windows comes with PothosSDR or radioconda; add its bin folder to PATH."
+  }
+}

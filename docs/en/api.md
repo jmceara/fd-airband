@@ -1,0 +1,181 @@
+# HTTP and WebSocket API
+
+[← README](../../README.md) · *[Português](../pt/api.md)*
+
+Served by the package `api`, built on the standard `http.ServeMux`.
+
+## Base URL and authentication
+
+Every route is under `/api/v1/airband/`; the web interface is served at `/`.
+
+| Mode | Base | Authentication |
+|---|---|---|
+| Standalone | `http://host:8090/` | built-in admin login, session cookie `airband_session`, enforced while `web.auth.enabled` is `true` |
+| Embedded | wherever the host mounts the handler | the host's own; the built-in login is off ([embedding](embedding.md)) |
+
+## Conventions
+
+- Bodies are JSON (`Content-Type: application/json` is required on every request with a body, otherwise
+  `415 unsupported_media_type`; a cross-site HTML form cannot send it). Decoding is **strict**: an
+  unknown key is `400 bad_json`. A body is limited to 1 MiB.
+- Every JSON answer carries `Cache-Control: no-store`.
+- Errors are `{"error":"<code>","message":"<text>","fields":[...]}`; `message` and `fields` are omitted
+  when empty. A failed validation is `422 {"error":"invalid","message":"validation failed","fields":[{"path":"outputs[1].sources[0]","msg":"unknown channel \"x\""}]}`
+  (every problem is listed, with the JSON path in `airband.json`).
+- **Polled endpoints** (`status`, `config`, `devices`, `channels`, `outputs`, `plan`) are answered from
+  memory (engine/router snapshots and the config store's atomic pointer), never from disk. `activity`, `activity/summary` and
+  `recordings` read the database or the disk and are **not** polled: the UI loads them on entry and on
+  an operator action, and follows live activity through `ws/events`.
+- Every change (`PUT config`, channel/output CRUD, import with `apply`, password change) goes through one
+  serialised path: copy, mutate, `ApplyDefaults`, `Validate`, atomic save of `airband.json`, publish,
+  apply to the running engine, router, mixers and live hub. If the **apply** step fails after the file
+  was saved the request still succeeds (the file is the source of truth) and the failure is logged.
+- **Secrets are write-only.** The Icecast password and the admin password hash never leave the server;
+  `GET config` lists which are set in `secrets_set`, and an empty secret in a `PUT` keeps the stored one.
+- Ids (`devices[].id`, `channels[].id`, `mixers[].id`, `outputs[].id`) match `^[a-z0-9][a-z0-9_-]{0,31}$`
+  and are not renamed: `PUT /channels/{id}` with another `id` in the body is `400 id_mismatch`.
+
+## Status and plan
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `status` | Polled. `{"engine":{...},"outputs":[...],"live":{...}}`. `engine` = `uptime_s`, `workers`, `plan_mode`, `devices[]` (per dongle: `id`, `state`, `err`, `opens`, `sample_rate`, `centre_hz`, `mode` (`fixed`/`scan`/`idle`), `window`, `blocks`, `dropped`, `gaps`, `discarded`, `retunes`, `queue_depth`, `queue_cap`, `stream_s`, `load{convert,channelize,chains,total}` (share of one core; above 1 the dongle cannot keep up), `latency_ms`, `latency_max_ms`, `spectrum_frames`, `caps`), `channels[]` (`id`, `state` (`live`/`scan`/`uncovered`), `device`, `live`, `covered`, `open`, `level_db`, `snr_db`, `noise_db`, `threshold_db`, `transmissions`, `audio_samples`) and `events_dropped`. `outputs` = the router status of every output (see `outputs`). `live` = `{"codec","listeners","channels":[ids being encoded],"frames"}`, absent without a live hub. |
+| GET | `plan` | Polled. The engine's current plan: `{"mode":"none/fixed/scan/mixed/idle","windows":[{"centre_hz","lo_hz","hi_hz","channels":[ids],"priority"}],"devices":[{"device","sample_rate","mode","windows":[indices],"cycle_ms","reason"}],"channels":[{"id","state","device","window","revisit_ms"}],"summary":"..."}`. `window` is `-1` for an uncovered channel. Also pushed through `ws/events`. |
+
+`devices[].caps` (present while the dongle is open) is what the open driver reported: `{"bias_tee",
+"bias_tee_locked","bias_tee_read","bias_tee_on"?,"auto_gain","gains_db"?,"ppm","sample_rates"?}`.
+`bias_tee_on` is the state read back from the hardware when the dongle opens and after every settings write and is absent when
+the driver cannot read it (librtlsdr).
+
+`devices[].iq` (absent for Airspy and before the first block) is what the IQ corrector measured:
+`{"on","dc_dbfs","gain_ratio","phase_deg"}` — `on` = `iq_correction` in effect, `dc_dbfs` the DC offset (the
+centre line's level), `gain_ratio` the Q/I amplitude ratio, `phase_deg` the I/Q phase error. It keeps measuring
+while the correction is off.
+
+## Configuration
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `config` | Polled. `{"config":{...},"secrets_set":["outputs.ice.icecast.password","web.auth.password"]}`: the whole document with every secret blanked. Schema: [configuration](configuration.md). |
+| PUT | `config` | Replaces the whole document (decoded like the file: migration, strict keys, defaults, validation). Empty secrets keep the stored value; `web.auth.password_hash` always keeps the stored hash (change it with `PUT auth/password`). Answers `200` with the new `GET config` body, `422 invalid`, `400 bad_json`, `415`. |
+| POST | `import/rtl-airband` | Converts an `rtl_airband.conf` (dongles, channels, squelch, mixers, outputs) and **merges** it into the current configuration, never replacing anything: a frequency already configured is reused, outputs with one destination become one output with N sources. Body: JSON `{"conf":"<text>","apply":false}` or the raw `.conf` as `text/plain` with `?apply=true`. Dry run by default (`apply` false). Answers `200 {"applied":bool,"report":{"devices":[],"channels":[],"mixers":[],"outputs":[],"notes":[{"path","msg"}]},"config":{...}}` (`config` with secrets blanked). `400 empty` / `400 bad_conf` for an empty or unparsable file, `409 nothing_to_import` when `apply` finds everything already configured, `422 invalid` when the merged result would not validate. |
+
+## Devices
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `devices` | Polled. `{"configured":[<devices[] of the config>],"metrics":[<engine devices[] as in status>],"detected":[{"key","driver","id","serial","name","tuner","index","state","owner","external","duplicate","err","reconnects"}]}`. `detected` is every unit the device manager knows (claimed, free, or held by an external program the host declared: `external: true`); it is empty without a device manager. |
+| POST | `devices/serial` | Gives a free RTL-SDR its own serial: body `{"key":"rtlsdr:00000001#2","serial":"00000002"}` (`key` from `GET devices` `detected[].key`; serial 1–8 letters/digits). Runs the external `rtl_eeprom` (GPL, a separate process): dumps the whole EEPROM to `<data>/eeprom-backup/eeprom-<time>-dev<index>.bin`, writes only the serial, reads it back. `200 {"old","serial","backup","replug":true}` — the new serial shows after unplugging and plugging the dongle in. `422 bad_serial`/`not_rtlsdr`, `404 not_found`, `409 in_use` (a lease, another program or not in the `detected` state) or `409 serial_taken` (another dongle has it), `503 no_tool` (no `rtl_eeprom` in PATH) / `no_device_manager`, `500 failed` (tool output in `message`, backup kept). |
+| POST | `devices/rescan` | Asks the device manager for a discovery pass (asynchronous). `202 {"rescanning":true}`; `503 no_device_manager` where discovery is not available. |
+
+## Channels
+
+`GET channels` is polled. Channel objects have the schema of `channels[]` in
+[configuration](configuration.md#channels).
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `channels` | `{"items":[<channel>+{"live":<engine channel metrics, as in status>}]}`. `live` is present when the plan covers the channel. |
+| POST | `channels` | Adds a channel. `201` with the stored channel; `409 exists` for a duplicate id; `422 invalid`. |
+| PUT | `channels/{id}` | Replaces the channel. `200` with the stored channel; `404 not_found`; `400 id_mismatch`; `422 invalid`. |
+| DELETE | `channels/{id}` | Removes the channel **and every reference to it**: output `sources`, mixer inputs (a mixer left without inputs is removed with the routes to `mix:<id>`), `transcription.channels`. `204`; `404 not_found`. |
+
+## Outputs
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `outputs` | Polled. `{"items":[<output>+{"password_set":bool,"status":{...}}]}`: the configuration with the Icecast password blanked and the router's live status. `status` = `{"id","type","enabled","sources","state","since","frames","dropped","errors","restarts","last_err","detail"}` with `state` one of `running`, `starting`, `backoff` (failed, waiting to restart), `disabled`, `unsupported` (type not built into this version), `stopped`; `detail` = `{"bytes","listeners"?,"files"?,"active"?,"skipped"?,"removed"?,"disk_low"?,"note"?}`. The optional output `label` (at most 80 characters) is part of the configuration. |
+| POST | `outputs` | Adds an output. `201` with the stored output (`status` absent); `409 exists`; `422 invalid`. |
+| PUT | `outputs/{id}` | Replaces the output. An empty `icecast.password` keeps the stored one. `200`; `404`; `400 id_mismatch`; `422`. |
+| DELETE | `outputs/{id}` | Removes the output. `204`; `404`. |
+
+An output's `sources` name a channel id or `mix:<mixer id>`; the outputs matrix of the UI writes them.
+
+## Activity and recordings
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `activity` | Transmission log, paged, sorted and filtered **server-side**. Query: `channel` (id, comma list or repeated), `from`, `to` (RFC 3339 or Unix ms; a transmission matches when its start is in `[from,to)`), `min_ms`, `with_file=1` (only those with a recording), `sort` = `start` (default), `duration`, `channel`, `level`, `snr`, `order` = `desc` (default) or `asc`, `limit` (default 50, at most 500), `offset`. Answers `{"total","items":[{"id","start","duration_ms","channel","device","level_db","snr_db","cut","file"}],"limit","offset"}`. `400 bad_query` for a malformed parameter; `503 no_activity_log` without a database. |
+| GET | `activity/summary` | The Activity screen's counters and busy-hours map. Query: `channel`, `from`, `to` (as above) and `tz` = minutes east of UTC of the viewer (default 0, -840..840) so the hours are the operator's. Answers `{"total","duration_ms","hours":{"<channel>":[24 counts]}}`. |
+| GET | `recordings/{id}` | Streams the recording of activity row `{id}` (`audio/wav`, `audio/ogg` or `audio/mpeg` by file extension; `Range` requests supported, for seeking). `{id}` is the activity row id, never a path. |
+| DELETE | `recordings/{id}` | Deletes the file and unlinks it from the log (the transmission row stays). `204`. |
+
+Recordings are served or deleted **only** when the file lies inside the directory of a configured `file`
+output: `403 outside_recordings` otherwise. Other errors: `400 bad_id`, `404 not_found` (no such row),
+`404 no_recording` (row without a file, or file already gone: the link is cleared), `503 no_activity_log`.
+
+## Reserved routes
+
+`POST calibrate/ppm` and `GET suggest?lat&lon&km` answer `501 {"error":"not_implemented"}`.
+
+## Standalone login
+
+Used by the standalone binary only; always reachable without a session. When embedded (`Standalone`
+false) or with `web.auth.enabled` false the login routes degrade: `GET auth` and `POST auth/login` answer
+`{"enabled":false,"setup_required":false,"logged_in":true}` / `200`, `POST auth/setup` and
+`PUT auth/password` answer `404`.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `auth` | `{"enabled":bool,"setup_required":bool,"logged_in":bool}`. |
+| POST | `auth/setup` | Body `{"password":"..."}` (8 to 72 bytes, else `422 weak_password`). Sets the first admin password (stored as a bcrypt hash in `web.auth.password_hash`) and logs the caller in. `409 already_set` once it exists. |
+| POST | `auth/login` | Body `{"password":"..."}`. `200` + session cookie; `401 bad_password`, `401 setup_required`; `429 too_many_attempts` after 5 failures from one address within 5 minutes. |
+| POST | `auth/logout` | Ends the session and clears the cookie. `204`. |
+| PUT | `auth/password` | Needs a session. Body `{"current":"...","password":"..."}`. Every other session ends; the caller gets a fresh one. `204`; `401 bad_password` / `401 unauthorized`; `422 weak_password`; `429`. |
+
+Until the password is set every other route answers `401 setup_required`; without a valid session,
+`401 unauthorized`. The session cookie (`airband_session`) is `HttpOnly`, `SameSite=Strict`, `Secure` over
+TLS, lives 7 days and is renewed on use; sessions are in memory, so a restart logs everyone out.
+
+## WebSockets
+
+All three upgrade a plain `GET`. A cross-site browser connection is refused (the default origin check).
+The server pings every 25 s and drops a client that does not answer within 60 s; a client message is
+limited to 4096 bytes. During shutdown a new connection is `503 closing`. When embedded, add the host's token (`?token=...`) if the host requires it.
+
+### `ws/events` (JSON text frames, at most 10 Hz)
+
+Sent on connect: `{"t":"plan","plan":{...}}`. Then, as they happen (`ts` = Unix ms):
+
+| Frame | Meaning |
+|---|---|
+| `{"t":"lvl","dev":"rtl0","ts":..,"ch":{"twr":[-62.5,14.2,1]}}` | Per dongle: `[level dBFS, SNR dB, open 0/1]` per channel. |
+| `{"t":"sq","ch":"twr","dev":"rtl0","open":true,"ts":..,"lvl":..,"snr":..}` | Squelch opened. |
+| `{"t":"sq","ch":"twr","dev":"rtl0","open":false,"ts":..,"dur_ms":..,"short":false,"cut":false}` | Squelch closed (`short` = below the minimum length, `cut` = the scan moved away). |
+| `{"t":"stuck","ch":"twr","dev":"rtl0","ts":..,"thr":..}` | Stuck carrier detected. |
+| `{"t":"plan","plan":{...}}` | The plan changed. |
+| `{"t":"dev","dev":"rtl0","state":"failed","err":"...","ts":..}` | Dongle state change. |
+
+The level lease is held only while the socket is open. A client that falls behind loses events (counted in
+`events_dropped`); it never slows the receiver. Client messages are ignored.
+
+### `ws/spectrum?device=<id>&width=<n>&fps=<n>` (binary)
+
+Streams one dongle's spectrum. `device` may be omitted when exactly one device is configured (unknown:
+`404 unknown_device`). `width` 64..8192 (default 1024; bins are max-pooled down, never interpolated up),
+`fps` 1..30 (default 10). The engine computes the spectrum only while a client watches. The client may
+send `{"fps":n,"width":n}` at any time. When sending a frame takes more than half the frame interval the
+client is sent every 2nd, 4th ... 8th frame, and the stride halves again after about 2 s of fast sends.
+
+Frame, little-endian: `[0]u8 ver=1` · `[1]u8 kind=1` · `[2]u16 deviceIdx` (index in `devices`) ·
+`[4]u32 seq` · `[8]f64 centreHz` · `[16]f64 spanHz` · `[24]u32 bins` · `[28]f32 floorDb (-120)` ·
+`[32]f32 stepDb (0.5)` · `[36]f32 noiseDb` · `[40]u8[bins]`. Bin `i` is at
+`centre + (i - bins/2) * span / bins`; its level is `floorDb + value * stepDb` dBFS.
+While a dongle scans, every frame carries the centre and span of the window it was taken in: that pair (rounded to 1 kHz) is the
+identity of a scan band, and the web UI keeps one waterfall history per band from it, so the frame needs no window index.
+
+### `ws/audio` (live listening)
+
+Binary audio frames plus JSON control. `503 no_live_audio` without a live hub. The client subscribes with
+`{"sub":["twr","app"]}` (at most 16 sources; a channel id or `mix:<mixer id>`, a mixer being heard as its
+mono downmix; `[]` stops the audio and keeps the socket). The server answers
+`{"t":"sub","ch":{"twr":0,"app":1},"unknown":["..."],"codec":"adpcm","max":16}`, mapping each id to the
+`chIdx` its frames carry; `unknown` lists ids that are not configured.
+
+Frame: `[0]u8 ver=1` · `[1]u8 codec` (1 = IMA-ADPCM, 2 = PCM16) · `[2]u16 chIdx` · `[4]u32 seq` ·
+`[8]u16 rate/100` · `[10]u8 flags` (bit 0 squelch open, bit 1 first block of a transmission) ·
+`[11]u8 reserved` · `[12]i16 ADPCM predictor` · `[14]u8 ADPCM index` · `[15]u8 pad` · `[16]` payload.
+The header state is the encoder state before the frame, so every frame decodes on its own; ADPCM frames
+carry an even sample count. A channel is encoded only while somebody follows it; only blocks with the
+squelch open (and the closing block) are sent; a listener that falls behind loses the oldest frames
+(latency over completeness).

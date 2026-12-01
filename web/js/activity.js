@@ -1,0 +1,184 @@
+/* Airband UI: the Activity tab: the paginated transmission log with a player, and the busy-hours map.
+ *
+ * The list is paged by the server (GET activity?channel&from&limit&offset, newest first): one page is held, "Previous" and
+ * "Next" ask for the next one. The counters and the busy-hours map come from GET activity/summary (totals and, per channel,
+ * 24 hourly counts in the viewer's time zone). Nothing here is polled: the tab loads on entry and on an operator action.
+ * A recording is played with an audio element on GET recordings/{id}; one plays at a time.
+ *
+ *   AB.activity.range(period, now)   {from, to} in Unix ms for "hour" | "today" | "week"
+ *   AB.activity.rows(items, ...)     the table rows (time, channel, duration, level, SNR, recording)
+ *   AB.activity.heat(summary, chs)   the cells of the busy-hours map
+ */
+(function (g) {
+  "use strict";
+  var AB = (g.AB = g.AB || {});
+  var d = g.document;
+  var PAGE = 20;
+  var PERIODS = ["hour", "today", "week"];
+
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+  function num1(v) {
+    var s = (Math.round(v * 10) / 10).toFixed(1);
+    return AB.i18n && AB.i18n.lang && AB.i18n.lang() === "en" ? s : s.replace(".", ",");
+  }
+
+  // range gives the period's start (and no end) in Unix ms; "today" starts at the viewer's midnight.
+  function range(period, now) {
+    var t = new Date(now);
+    if (period === "hour") return { from: now - 3600000, to: 0 };
+    if (period === "week") return { from: now - 7 * 86400000, to: 0 };
+    return { from: new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime(), to: 0 };
+  }
+
+  // clock: "14:32:07" (with the day, "29/11 14:32", when the period is longer than today)
+  function clock(ms, withDay) {
+    var t = new Date(ms), s = pad(t.getHours()) + ":" + pad(t.getMinutes()) + ":" + pad(t.getSeconds());
+    return withDay ? pad(t.getDate()) + "/" + pad(t.getMonth() + 1) + " " + s : s;
+  }
+
+  // dur: "1 h 47 min", "12 min", "4,1 s" for a total of milliseconds
+  function dur(ms) {
+    var s = Math.round(ms / 1000);
+    if (s < 60) return num1(ms / 1000) + " s";
+    var m = Math.round(s / 60);
+    if (m < 60) return m + " min";
+    var h = Math.floor(m / 60);
+    return h + " h " + (m % 60) + " min";
+  }
+
+  // waveform: the decorative bars of the design, from the row id (not the audio: it only says "there is a recording")
+  function waveform(id) {
+    var out = [];
+    for (var i = 0; i < 18; i++) out.push(3 + Math.round(Math.abs(Math.sin(i * 1.7 + id)) * 12));
+    return out;
+  }
+
+  function nameOf(id) {
+    var c = AB.channels && AB.channels.get(id);
+    return (c && c.label) || id;
+  }
+
+  // rows turns one page of GET activity into table rows.
+  function rows(items, withDay, playing) {
+    return (items || []).map(function (e) {
+      var at = Date.parse(e.start);
+      return {
+        id: e.id, key: e.id, time: clock(at, withDay), name: nameOf(e.channel), dur: num1((e.duration_ms || 0) / 1000) + " s",
+        level: Math.round(e.level_db) + " dBFS", snr: num1(e.snr_db) + " dB", file: !!e.file, playing: playing === e.id,
+        bars: e.file ? waveform(e.id) : [], cut: !!e.cut
+      };
+    });
+  }
+
+  // heat is the busy-hours map: a label and 24 cells per channel, the opacity following the count (0.08 to 0.98 as the design).
+  function heat(sum, channels) {
+    var hours = (sum && sum.hours) || {}, max = 0, cells = [];
+    channels.forEach(function (c) { (hours[c.id] || []).forEach(function (n) { if (n > max) max = n; }); });
+    channels.forEach(function (c) {
+      cells.push({ k: "l-" + c.id, lbl: true, text: c.name, title: c.name, style: "" });
+      for (var h = 0; h < 24; h++) {
+        var n = (hours[c.id] || [])[h] || 0;
+        cells.push({ k: c.id + "-" + h, lbl: false, text: "", title: c.name + " · " + h + " h · " + n,
+          style: "opacity:" + (0.08 + (max ? n / max : 0) * 0.9).toFixed(2) });
+      }
+    });
+    return cells;
+  }
+
+  /* ---------- player ---------- */
+  var P = { el: null, id: null, hooks: [] };
+  function emit() { P.hooks.forEach(function (fn) { fn(P.id); }); }
+  function stop() {
+    if (P.el) { try { P.el.pause(); } catch (e) { /* already stopped */ } P.el = null; }
+    if (P.id != null) { P.id = null; emit(); }
+  }
+  function play(id) {
+    if (P.id === id) { stop(); return; }
+    stop();
+    var a = new g.Audio(AB.api.url("recordings/" + id));
+    a.onended = a.onerror = function () { if (P.el === a) stop(); };
+    P.el = a;
+    P.id = id;
+    emit();
+    var p = a.play();
+    if (p && p.catch) p.catch(function () { if (P.el === a) stop(); });
+  }
+  function download(id) {
+    var a = d.createElement("a");
+    a.href = AB.api.url("recordings/" + id);
+    a.download = "";
+    d.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  AB.activity = { range: range, rows: rows, heat: heat, dur: dur, clock: clock, waveform: waveform, play: play, stop: stop, download: download,
+    playing: function () { return P.id; }, onPlaying: function (fn) { P.hooks.push(fn); }, PAGE: PAGE, PERIODS: PERIODS };
+
+  /* ---------- Alpine component (local view state) ---------- */
+  d.addEventListener("alpine:init", function () {
+    g.Alpine.data("abActivity", function () {
+      return {
+        channel: "", period: "today", offset: 0, total: 0, items: [], heatCells: [], channels: [], sum: null, heatSum: null, error: "", loaded: false, busy: false,
+        playing: null, seq: 0,
+        init: function () {
+          var self = this;
+          AB.app.onTab(function (name) { if (name === "activity") self.reload(false); else AB.activity.stop(); });
+          AB.activity.onPlaying(function (id) { self.playing = id; self.items.forEach(function (r) { r.playing = r.id === id; }); });
+          AB.channels.onChange(function () { self.syncChannels(); });
+          this.syncChannels();
+        },
+        syncChannels: function () {
+          var next = AB.channels.cards().map(function (c) { return { id: c.id, name: c.name }; });
+          if (JSON.stringify(next) !== JSON.stringify(this.channels)) { this.channels = next; if (this.loaded) this.drawHeat(); }
+        },
+        // reload asks the server for the page at offset (0 when first is true), then the counters
+        reload: function (first) {
+          var self = this, now = Date.now(), r = AB.activity.range(self.period, now), seq = ++self.seq;
+          if (first) self.offset = 0;
+          var q = "limit=" + PAGE + "&offset=" + self.offset + "&from=" + r.from;
+          if (self.channel) q += "&channel=" + encodeURIComponent(self.channel);
+          var tz = -new Date(now).getTimezoneOffset();
+          var today = AB.activity.range("today", now).from;
+          var sq = "activity/summary?from=" + r.from + "&tz=" + tz + (self.channel ? "&channel=" + encodeURIComponent(self.channel) : "");
+          var hq = "activity/summary?from=" + today + "&tz=" + tz;
+          self.busy = true;
+          Promise.all([AB.api.get("activity?" + q), AB.api.get(sq), self.channel || self.period !== "today" ? AB.api.get(hq) : null]).then(function (res) {
+            if (seq !== self.seq) return; // a newer request is on its way
+            self.error = "";
+            self.total = res[0].total;
+            self.items = AB.activity.rows(res[0].items, self.period !== "today", self.playing);
+            self.sum = res[1];
+            self.heatSum = res[2] || res[1];
+            self.loaded = true;
+            self.busy = false;
+            self.drawHeat();
+          }, function (e) {
+            if (seq !== self.seq) return;
+            self.busy = false;
+            self.error = e && e.code === "no_activity_log" ? AB.t("act.no_log") : AB.t("act.err", { msg: (e && e.message) || "" });
+          });
+        },
+        drawHeat: function () { this.heatCells = AB.activity.heat(this.heatSum, this.channels); },
+        next: function () { if (this.offset + PAGE < this.total) { this.offset += PAGE; this.reload(false); } },
+        prev: function () { if (this.offset > 0) { this.offset = Math.max(0, this.offset - PAGE); this.reload(false); } },
+        get hasPrev() { return this.offset > 0; },
+        get hasNext() { return this.offset + PAGE < this.total; },
+        get range() {
+          void this.$store.app.i18n;
+          if (!this.total) return AB.t("act.none");
+          return AB.t("act.range", { a: this.offset + 1, b: Math.min(this.offset + PAGE, this.total), n: this.total });
+        },
+        get summaryText() {
+          void this.$store.app.i18n;
+          var s = this.sum;
+          if (!s) return "";
+          var key = this.period === "hour" ? "act.summary_hour" : this.period === "week" ? "act.summary_week" : "act.summary_today";
+          return AB.t(key, { n: s.total, dur: AB.activity.dur(s.duration_ms) });
+        },
+        play: function (r) { AB.activity.play(r.id); },
+        download: function (r) { AB.activity.download(r.id); }
+      };
+    });
+  });
+})(window);

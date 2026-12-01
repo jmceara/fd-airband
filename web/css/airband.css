@@ -1,0 +1,306 @@
+/* Airband receiver UI. Inter and JetBrains Mono are served from fonts/ (variable
+   fonts, SIL OFL 1.1, licence texts next to them; nothing is fetched from a third party). The @font-face rules use
+   the Google Fonts unicode-range subsets (font-display:swap), pointing at local files. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/Inter-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/Inter-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500 600;font-display:swap;src:url(../fonts/JetBrainsMono-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500 600;font-display:swap;src:url(../fonts/JetBrainsMono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --bg:#f0f6ff;--surface:#ffffff;--surface2:#f6f8fa;--border:#d0d7de;
+  --accent:#3db0bf;--accent2:#2da99b;--danger:#ef4444;--warn:#d98a06;--success:#16a34a;
+  --text:#0d1117;--text2:#57606a;--text3:#8c959f;
+  --spec-bg:#070b16;--spec-grid:#1b2438;--spec-trace:#eef3ff;--spec-label:#8ea0c4;
+  --radius:8px;--radius-lg:12px;--shadow:0 4px 24px rgba(0,0,0,.08);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --header-h:54px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1117;--surface:#161b22;--surface2:#21262d;--border:#30363d;
+  --accent:#3db0bf;--accent2:#2da99b;--danger:#f05252;--warn:#f59e0b;--success:#22c55e;
+  --text:#e6edf3;--text2:#8b949e;--text3:#5b636d;
+  --shadow:0 4px 24px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1117;--surface:#161b22;--surface2:#21262d;--border:#30363d;
+  --accent:#3db0bf;--accent2:#2da99b;--danger:#f05252;--warn:#f59e0b;--success:#22c55e;
+  --text:#e6edf3;--text2:#8b949e;--text3:#5b636d;
+  --shadow:0 4px 24px rgba(0,0,0,.4);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+/* no default 8px body margin: with height:100% it made the page 16px taller than the frame (a scrollbar with nothing to scroll) */
+body{margin:0}
+/* when the page is taller than the frame the scrollbar is thin and in the theme colours, not the wide grey default */
+html{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* header */
+.hdr{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;height:var(--header-h);display:flex;align-items:center;gap:12px;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.2px}
+.brand svg{width:26px;height:26px}
+.hdr .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--surface2);color:var(--text2)}
+.pill.ok{color:var(--success);border-color:color-mix(in srgb,var(--success) 45%,transparent)}
+.pill.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.pill.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04161a;font-weight:600}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn.icon{padding:5px 7px}
+.btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,var(--surface2));border-color:var(--accent)}
+
+/* shell */
+.shell{display:grid;grid-template-columns:minmax(0,1fr);min-height:calc(100% - var(--header-h))}
+main{min-width:0;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.page-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
+.page-head h1{margin:0;font-size:20px;font-weight:700}
+.page-head .sp{flex:1}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:9px 14px;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+.tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+
+/* toggle */
+.toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-weight:500}
+.toggle input{position:absolute;opacity:0;pointer-events:none}
+.toggle .tr{width:36px;height:20px;border-radius:999px;background:var(--border);position:relative;transition:background .18s}
+.toggle .tr::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .18s}
+.toggle input:checked + .tr{background:var(--accent)}
+.toggle input:checked + .tr::after{left:18px}
+.toggle input:focus-visible + .tr{outline:2px solid var(--accent);outline-offset:2px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.card-h{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.card-h h3{margin:0;font-size:14px;font-weight:600}
+.card-b{padding:14px;min-width:0}
+.muted{color:var(--text2)}
+.small{font-size:12px}
+.adv{display:none}
+body.advanced .adv{display:revert}
+body.advanced .adv-hide{display:none}
+.adv-tag{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--accent);text-transform:uppercase;border:1px solid var(--accent);border-radius:4px;padding:0 4px;margin-left:6px}
+
+/* plan banner */
+.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px;margin-bottom:12px}
+.plan .item{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border)}
+.plan .ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--surface2);color:var(--accent)}
+.plan b{display:block;font-size:13px}
+.plan span{font-size:12px;color:var(--text2)}
+
+/* spectrum */
+.spec-wrap{background:var(--spec-bg);border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);position:relative}
+.spec-bar{min-height:41px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#0b1222;color:#c8d4ee;font-size:12px;border-bottom:1px solid #1b2438}
+.spec-bar .seg{display:inline-flex;border:1px solid #2a3756;border-radius:6px;overflow:hidden}
+.spec-bar .seg button{background:none;border:0;color:#9fb0d4;padding:3px 9px;cursor:pointer}
+.spec-bar .seg button[aria-pressed="true"]{background:#1d2a48;color:#fff}
+.spec-bar .sp{flex:1}
+canvas{display:block;width:100%;background:var(--spec-bg)}
+/* one panel per scan band; --spec-h / --wf-h are set on #panels by spectrum.js (170 / 190 px for one or two bands, shorter for more) */
+.panels{--spec-h:170px;--wf-h:190px}
+.bp-spec{height:var(--spec-h);cursor:crosshair}
+.spec-stack{position:relative}
+.bp-trace{position:absolute;left:0;top:0;height:var(--spec-h);background:transparent;cursor:crosshair}
+.spec-level{position:absolute;left:0;top:0;width:46px;height:var(--spec-h);pointer-events:none}
+.spec-level:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bp-wf{height:var(--wf-h);cursor:crosshair}
+/* optional channel bands over the waterfall (Settings > Waterfall): a transparent canvas the size of .bp-wf that never takes the pointer */
+.wf-stack{position:relative}
+.bp-bands{position:absolute;left:0;top:0;width:100%;height:100%;background:transparent;pointer-events:none}
+/* optional level bar under the waterfall: dark like the bar over the spectrum, in both themes, wrapping on a phone */
+/* band selector under the waterfall while the dongle scans (hidden with one band): same dark bar as the spectrum's */
+.bp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;min-height:28px;background:#0b1222;color:#c8d4ee;font-size:12px;border-top:1px solid #1b2438}
+.band-panel:first-of-type .bp-head{border-top:0}
+.band-panel.single .bp-head{display:none}
+.bp-title{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:#e6eeff;font:inherit;font-weight:600;padding:4px 0;cursor:pointer;min-height:28px}
+.bp-title:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bp-chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #8ea0c4;transition:transform .15s}
+.band-panel.collapsed .bp-chev{transform:rotate(-90deg)}
+.band-panel.collapsed .bp-body{display:none}
+.bp-stat{display:inline-flex;align-items:center;gap:6px;color:#8ea0c4;font-variant-numeric:tabular-nums;min-width:72px;justify-content:flex-end}
+.band-panel.is-live .bp-stat{color:#7ef0a6}
+.bp-stat .ldot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.25)}
+.bp-stat .ldot[hidden]{display:none}
+.wf-range{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 10px;background:#0b1222;color:#c8d4ee;font-size:12px;border-top:1px solid #1b2438}
+.wf-range .wr-title{font-weight:600;color:#e6eeff}
+.wf-range .wr-f{display:inline-flex;align-items:center;gap:6px}
+.wf-range input[type=number]{width:72px;min-width:0;padding:3px 6px;background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px;font:inherit}
+.wf-range .u{color:#8ea0c4}
+.wf-range .btn{background:none;border:1px solid #2a3756;color:#9fb0d4}
+.wf-range .wr-hint{flex:1 1 100%;font-size:11.5px;color:#8ea0c4;line-height:1.35}
+.wf-range .wr-err{flex:1 1 100%;font-size:11.5px;color:#ff8a7a}
+.tip{position:absolute;pointer-events:none;background:#0b1222;border:1px solid #3a4a70;color:#e6eeff;font-size:12px;padding:5px 8px;border-radius:6px;white-space:nowrap;display:none;z-index:5}
+.tip b{color:#7fe3ee}
+.tip.pinned{border-color:#7fe3ee;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.spec-menu{position:absolute;z-index:6;min-width:200px;background:#0b1222;border:1px solid #3a4a70;border-radius:6px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.spec-menu[hidden]{display:none}
+.spec-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#e6eeff;font:inherit;font-size:12.5px;padding:7px 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.spec-menu button:hover,.spec-menu button:focus-visible{background:#1d2a48;outline:0}
+.sp-tap{display:none}
+@media (pointer:coarse){.sp-click{display:none}.sp-tap{display:inline}}
+
+/* channel cards */
+.grid-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;margin-top:12px}
+.ch{padding:12px;display:flex;flex-direction:column;gap:8px;border-radius:var(--radius-lg);background:var(--surface);border:1px solid var(--border);transition:border-color .15s,box-shadow .15s}
+.ch.open{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
+.ch-top{display:flex;align-items:center;gap:8px}
+.led{width:10px;height:10px;border-radius:50%;background:var(--border);flex:none}
+.ch.open .led{background:var(--success);box-shadow:0 0 8px var(--success)}
+.ch-name{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-top .star{margin-left:auto;color:var(--warn);font-size:14px}
+.ch-freq{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:.3px}
+.ch-freq small{font-size:11px;color:var(--text3);font-family:var(--font);font-weight:500;margin-left:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-weight:600}
+.chip.live{color:var(--success)}
+.chip.scan{color:var(--warn)}
+.meter{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
+.meter i{display:block;height:100%;width:10%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .12s}
+.ch-row{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.ch-row .sp{flex:1}
+.ch-ctl{display:flex;align-items:center;gap:6px}
+.ch-ctl input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.adv-box{border-top:1px dashed var(--border);padding-top:8px;font-size:12px;color:var(--text2);display:none;gap:4px 10px;grid-template-columns:auto 1fr}
+body.advanced .adv-box{display:grid}
+
+/* forms / tables */
+.form-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12px;font-weight:600;color:var(--text2)}
+.field input[type=text],.field input[type=password],.field select,.field input[type=number]{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);min-width:0;width:100%}
+.field .hint{font-size:11.5px;color:var(--text3)}
+.freq-in{font-family:var(--mono);font-size:18px!important;font-weight:600}
+.parse{font-size:12.5px;padding:6px 10px;border-radius:var(--radius);background:var(--surface2);border:1px solid var(--border)}
+.parse.ok{border-color:color-mix(in srgb,var(--success) 55%,transparent)}
+.parse.err{border-color:color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger)}
+.parse.wrn{border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+.examples{display:flex;flex-wrap:wrap;gap:6px}
+.examples button{font-family:var(--mono);font-size:12px}
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;line-height:normal}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);font-weight:600}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.seg2{display:inline-flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.seg2 button{border:0;background:var(--surface2);padding:6px 10px;cursor:pointer;color:var(--text2)}
+.seg2 button[aria-pressed="true"]{background:var(--accent);color:#04161a;font-weight:600}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sugg li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.sugg ul{list-style:none;margin:0;padding:0}
+.sugg .sp{flex:1}
+
+/* activity */
+.heat{display:grid;grid-template-columns:110px repeat(24,minmax(8px,1fr));gap:2px;font-size:11px;align-items:center}
+.heat .c{height:14px;border-radius:2px;background:var(--accent)}
+.heat .lbl{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wave{display:inline-flex;gap:1px;align-items:center;height:16px;vertical-align:middle}
+.wave i{width:2px;background:var(--accent);border-radius:1px}
+
+/* devices */
+.dev{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px}
+.kv dt{color:var(--text2)}
+.kv dd{margin:0}
+
+/* wizard / phone */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.step{padding:14px}
+.step .n{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#04161a;display:grid;place-items:center;font-weight:700;margin-bottom:8px}
+.phone{width:min(360px,100%);margin:0 auto;border:10px solid #111;border-radius:34px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow)}
+.phone .ph-h{padding:12px 14px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;font-weight:700}
+.phone .big{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.phone .big button{padding:16px 8px;border-radius:14px;border:1px solid var(--border);background:var(--surface);text-align:left;cursor:pointer}
+.phone .big button .f{font-family:var(--mono);font-size:17px;font-weight:600;display:block}
+.phone .big button.open{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
+.phone .now{margin:0 12px 12px;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+.phone .ctrl{display:flex;justify-content:space-around;padding:6px 12px 16px}
+.phone .ctrl button{width:56px;height:56px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);font-size:20px;cursor:pointer}
+
+.hidden{display:none!important}
+.plan:empty,.spec-bar .seg:empty{display:none}
+
+/* standalone shell: login, embedded mode, first paint */
+body.embed .hdr{display:none}
+body.embed .shell{min-height:100%}
+body.embed main{padding-block:12px 16px}
+.login{display:grid;place-items:center;padding:48px 16px}
+.login-card{width:min(420px,100%);box-shadow:var(--shadow)}
+.pw-field{position:relative;display:flex}
+.pw-field input{padding-right:42px!important}
+.pw-toggle{position:absolute;right:3px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;padding:4px 8px;border-radius:var(--radius)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.adv.stack{display:none}
+/* an advanced field is hidden with Advanced off (in the design the .field rule that follows .adv shows it: but it must hide);
+   with Advanced on the existing body.advanced .adv rule applies, exactly as in the design */
+.field.adv{display:none}
+.btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent)}
+.btn.danger:hover{border-color:var(--danger)}
+.empty{padding:18px 4px}
+/* first use (the assistant shows alone) and the phone "Scanner" (Listen tab below 560 px, the design's "Celular" screen) */
+.wizard-box{margin-bottom:12px}
+#p-listen.wizard > :not(.wizard-box){display:none!important}
+.scanner{display:none}
+.phone .big button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.phone .big button.open[aria-pressed="true"]{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
+.toggle input:disabled + .tr{opacity:.6;cursor:not-allowed}
+.toggle:has(input:disabled){cursor:not-allowed}
+/* an option with a short visible hint under it (Settings, channel editor): the hint lines up with the text after the switch */
+.opt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.opt .hint{font-size:11.5px;color:var(--text3);padding-left:44px;line-height:1.35}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px 16px}
+.toggle span:last-child{min-width:0}
+.field .seg2{display:flex;width:100%}
+.seg2 button{flex:1 1 auto;white-space:nowrap}
+/* the form of the Channels tab: scrolled into view and marked while a channel is being edited */
+.edit-card{scroll-margin-top:calc(var(--header-h) + 8px)}
+.card-h.editing{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-bottom-color:var(--accent);border-radius:var(--radius-lg) var(--radius-lg) 0 0}
+/* captions of the channel card controls: written out on every screen, not only where there is no hover */
+.ch-help{display:block;margin:8px 0 0}
+.ch-ctl .btn.icon .cap{margin-left:5px;font-size:12px;font-weight:500}
+.ch-ctl .vol-cap{font-size:11.5px;color:var(--text3)}
+@media (max-width:900px){
+  .two{grid-template-columns:minmax(0,1fr)}
+  /* the advanced block of the editor keeps its vertical rhythm (.adv's display:revert would drop the flex column) */
+  body.advanced .adv.stack{display:flex}
+}
+@media (max-width:560px){
+  .form-grid-2{grid-template-columns:minmax(0,1fr)}
+  .hdr .pill.hide-sm{display:none}
+  main{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+  .seg2 button{padding:6px 6px;font-size:12.5px}
+  .heat{grid-template-columns:64px repeat(24,minmax(0,1fr))}
+  /* Listen: a compact spectrum and waterfall above the Scanner (the toggle in the Scanner header hides them) */
+  #p-listen{display:flex;flex-direction:column;gap:12px}
+  .scanner{display:flex}
+  .scanner.phone{width:100%;border:0;border-radius:var(--radius-lg);box-shadow:none;flex-direction:column;gap:12px;background:transparent}
+  #p-listen .plan,#p-listen .listen-cards{display:none}
+  #p-listen > .spec-wrap{order:-1;margin:0}
+  #p-listen.no-spec > .spec-wrap{display:none}
+  .spec-bar{padding:6px 8px;min-height:0}
+  .spec-bar .adv,.spec-bar .adv-hide,.spec-bar .sp{display:none!important}
+  .panels{--spec-h:96px;--wf-h:104px}
+  .phone .ph-h{flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+  .phone .ph-spec{margin-left:auto}
+  .phone .ph-title{display:none}
+  .phone .now{margin:0;padding:12px}
+  .phone .big{gap:10px;padding:0}
+  .phone .big button{padding:10px}
+  .phone .big button .f{font-size:16px}
+  .phone .ctrl{justify-content:center;gap:24px;padding:0 0 8px}
+  .phone .ctrl button{width:44px;height:44px;font-size:17px}
+  .phone .ph-note{margin:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* the connection line at the bottom of an Icecast card */
+.conn{margin-top:10px;padding-top:8px;border-top:1px solid rgba(127,127,127,.25);font-size:12px;overflow-wrap:anywhere;opacity:.85}
+.conn.ok{color:#22c55e}
+.conn.warn{color:#d97706}
+.conn.bad{color:#ef4444}

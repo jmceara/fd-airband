@@ -1,0 +1,48 @@
+[Unit]
+Description=FD Airband receiver
+After=network.target sound.target
+Wants=network.target
+
+[Service]
+Type=simple
+# A dedicated, unprivileged account. USB dongles are opened through the
+# plugdev group (udev rules for RTL-SDR/Airspy are installed by the packages
+# or by deploy/run.sh); sound-card outputs need "audio".
+User=fd
+Group=fd
+SupplementaryGroups=plugdev audio
+WorkingDirectory=/var/lib/fd/airband
+# -listen is optional: without it the address comes from web.listen in airband.json
+# (default :8090). The first visit to the web UI asks for the admin password.
+ExecStart=/opt/fd/airband/fd-airband \
+    -config /etc/fd/airband/airband.json \
+    -data   /var/lib/fd/airband
+Restart=on-failure
+RestartSec=5s
+# SIGTERM ends the WebSockets, closes the dongles and flushes the recordings.
+TimeoutStopSec=30s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fd-airband
+
+# Environment overrides (lower precedence than the flags above).
+# Environment=AIRBAND_CONFIG=/etc/fd/airband/airband.json
+# Environment=AIRBAND_DATA=/var/lib/fd/airband
+
+# Hardening. PrivateDevices is intentionally absent: the receiver must reach
+# /dev/bus/usb and /dev/snd. The receiver spawns nothing that needs privileges,
+# so NoNewPrivileges is safe here (unlike the host).
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+PrivateTmp=true
+# airband.json is rewritten atomically (temp file + rename): the directory,
+# not only the file, must be writable.
+ReadWritePaths=/etc/fd/airband /var/lib/fd/airband
+
+[Install]
+WantedBy=multi-user.target
