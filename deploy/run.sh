@@ -18,6 +18,8 @@ set -euo pipefail
 export FD_DRY_RUN
 
 OS="${FD_OS:-$(uname -s)}"
+# The app-local library folder: "native" beside the program (the built-in setup says which).
+NATIVE_DIR="${FD_NATIVE_DIR:-$DEPLOY_DIR/native}"
 ARCH="$(uname -m)"
 COMMAND="run"
 CONFIG=""
@@ -96,12 +98,12 @@ need_opus() {
 library_path() {
     local dir file dirs
     if [ "$OS" = "Darwin" ]; then
-        dirs="$DEPLOY_DIR/native /opt/homebrew/lib /usr/local/lib /opt/local/lib"
+        dirs="$NATIVE_DIR /opt/homebrew/lib /usr/local/lib /opt/local/lib"
     else
-        dirs="$DEPLOY_DIR/native /usr/local/lib /usr/local/lib64 /usr/lib/$ARCH-linux-gnu /usr/lib64 /usr/lib /lib/$ARCH-linux-gnu"
+        dirs="$NATIVE_DIR /usr/local/lib /usr/local/lib64 /usr/lib/$ARCH-linux-gnu /usr/lib64 /usr/lib /lib/$ARCH-linux-gnu"
     fi
     for dir in $dirs; do
-        [ "$dir" = "$DEPLOY_DIR/native" ] || dir="$FD_SYSROOT$dir"
+        [ "$dir" = "$NATIVE_DIR" ] || dir="$FD_SYSROOT$dir"
         for file in "$dir"/$1; do
             if [ -e "$file" ]; then printf '%s' "$file"; return 0; fi
         done

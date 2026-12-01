@@ -3,6 +3,7 @@
 // airband.json and its own data directory.
 //
 //	airband -config /etc/fd/airband/airband.json -data /var/lib/fd/airband
+//	airband setup -check          report what this computer is missing
 //
 // The receiver is assembled by git.jonis.com.br/jmaurin/fd-airband/app; this file only adds
 // what a process needs: flags, the listener, panic boundaries and a graceful
@@ -29,6 +30,7 @@ import (
 	"time"
 
 	"git.jonis.com.br/jmaurin/fd-airband/app"
+	"git.jonis.com.br/jmaurin/fd-airband/setup"
 	"git.jonis.com.br/jmaurin/fd-airband/version"
 )
 
@@ -51,6 +53,8 @@ type hooks struct {
 	// Adjust edits the receiver options before the receiver is built (tests
 	// replace the native drivers).
 	Adjust func(*app.Options)
+	// Setup edits the options of the setup command (tests simulate the computer).
+	Setup func(*setup.Options)
 }
 
 func main() {
@@ -61,6 +65,8 @@ func main() {
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, hooks{})
 	switch {
 	case err == nil:
+	case errors.Is(err, errSetupIncomplete):
+		os.Exit(1)
 	case errors.Is(err, flag.ErrHelp):
 	case errors.As(err, new(usageError)):
 		os.Exit(2)
@@ -77,6 +83,9 @@ type usageError struct{ error }
 // run parses args, starts the receiver and serves until ctx ends, then shuts
 // everything down. It returns nil after a clean shutdown.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) error {
+	if len(args) > 0 && args[0] == "setup" {
+		return runSetup(ctx, args[1:], stdout, stderr, h)
+	}
 	fs := flag.NewFlagSet("airband", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	configPath := fs.String("config", firstNonEmpty(os.Getenv(envConfig), defaultConfig),
