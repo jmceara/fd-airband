@@ -3,7 +3,8 @@
 // airband.json and its own data directory.
 //
 //	airband -config /etc/fd/airband/airband.json -data /var/lib/fd/airband
-//	airband setup -check          report what this computer is missing
+//	airband setup                 check this computer and offer to install what is missing
+//	airband setup -check          report only
 //
 // The receiver is assembled by git.jonis.com.br/jmaurin/fd-airband/app; this file only adds
 // what a process needs: flags, the listener, panic boundaries and a graceful

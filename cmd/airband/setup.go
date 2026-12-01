@@ -16,7 +16,8 @@ import (
 var errSetupIncomplete = errors.New("something required is missing")
 
 func setupOptions(configPath string, stdout, stderr io.Writer, h hooks) setup.Options {
-	o := setup.Options{ConfigPath: configPath, In: os.Stdin, Out: stdout, Err: stderr, System: setup.Host()}
+	o := setup.Options{ConfigPath: configPath, In: os.Stdin, Out: stdout, Err: stderr, System: setup.Host(),
+		Interactive: setup.IsTerminal(os.Stdin) && setup.IsTerminal(os.Stdout)}
 	if h.Setup != nil {
 		h.Setup(&o)
 	}
@@ -29,6 +30,7 @@ func runSetup(ctx context.Context, args []string, stdout, stderr io.Writer, h ho
 	configPath := fs.String("config", firstNonEmpty(os.Getenv(envConfig), defaultConfig),
 		"path of airband.json, to check only what it uses; env "+envConfig)
 	check := fs.Bool("check", false, "report only; change nothing")
+	dryRun := fs.Bool("dry-run", false, "show every step and change nothing")
 	with := fs.String("with", "", "also check these, comma separated: rtlsdr, airspy, soapy, opus, ffmpeg")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -44,14 +46,13 @@ func runSetup(ctx context.Context, args []string, stdout, stderr io.Writer, h ho
 		fmt.Fprintln(stderr, err)
 		return usageError{err}
 	}
-	if !*check {
-		err := errors.New("only -check is available")
-		fmt.Fprintln(stderr, err)
-		return usageError{err}
-	}
 	o := setupOptions(*configPath, stdout, stderr, h)
-	o.With = names
-	complete, err := setup.Check(ctx, o)
+	o.With, o.DryRun = names, *dryRun
+	action := setup.Install
+	if *check {
+		action = setup.Check
+	}
+	complete, err := action(ctx, o)
 	if err != nil {
 		return err
 	}
