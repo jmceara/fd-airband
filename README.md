@@ -64,6 +64,84 @@ go build -o bin\fd-airband-windows-amd64.exe .\cmd\airband
 
 Open `http://localhost:8090` and create the admin password.
 
+## Running a ready-made binary
+
+You received a program such as `fd-airband-windows-amd64.exe` and do not want to compile anything.
+Prepare the computer once, then just run it. Only 64-bit systems are supported.
+
+### Windows
+
+Put the `.exe` in a folder of its own. The receiver stores `airband.json`, the activity log and, by
+default, the recordings in the folder you start it from.
+
+**1. RTL-SDR library** (required for RTL-SDR dongles)
+
+1. Download `Release.zip` of **V1.4.0** from the
+   [RTL-SDR Blog releases](https://github.com/rtlsdrblog/rtl-sdr-blog/releases/tag/V1.4.0).
+2. Press `Win+R`, type `%LOCALAPPDATA%` and press Enter. Create the folders `FD\native` there.
+3. Copy **all the files** of the `x64` folder of the zip into `FD\native` (`rtlsdr.dll` needs the
+   other DLLs beside it).
+
+For an Airspy, do the same with the `x64` folder of the
+[airspy host tools 1.0.10](https://github.com/airspy/airspyone_host/releases/tag/v1.0.10) and install
+the [Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+**2. USB driver with Zadig** (required once per dongle)
+
+> [!CAUTION]
+> Zadig replaces Windows drivers. Choosing the wrong device can disable a keyboard, mouse or other
+> equipment. Check the USB ID before you press the button.
+
+1. Plug in the dongle and close every program that may be using it.
+2. Download [Zadig](https://zadig.akeo.ie/) and run it as administrator.
+3. Open **Options > List All Devices**.
+4. Pick **Bulk-In, Interface (Interface 0)**. Some systems show the name `RTL2838UHIDIR` instead.
+   The USB ID must be `0BDA 2838` or `0BDA 2832` for an RTL-SDR (`1D50 60A1` for an Airspy).
+5. Choose **WinUSB** on the right and press **Replace Driver** (or **Install Driver**).
+6. Unplug the dongle and plug it back in. A different USB port may need the same steps again.
+
+**3. libopus** (optional: only for Opus recordings and Opus Icecast streams)
+
+The program looks for `opus.dll` or `libopus-0.dll` next to the `.exe` or in
+`%LOCALAPPDATA%\FD\native`. If the package you received includes the file, keep it next to the
+`.exe`. Otherwise install [MSYS2](https://www.msys2.org/), run
+`pacman -S mingw-w64-x86_64-opus` in its terminal and copy `C:\msys64\mingw64\bin\libopus-0.dll`.
+
+**4. ffmpeg** (optional: only for MP3)
+
+```powershell
+winget install --id Gyan.FFmpeg --exact
+```
+
+Open a new terminal afterwards so that it is found.
+
+**5. Start it**
+
+Double-click the `.exe`, or run it in PowerShell to keep its messages visible:
+
+```powershell
+.\fd-airband-windows-amd64.exe
+```
+
+Then open `http://localhost:8090` and create the admin password. Press `Ctrl+C` to stop.
+
+- The program is **not signed yet**, so SmartScreen may warn about it: **More info > Run anyway**.
+  Do this only for a file from a source you trust, and compare its SHA-256 when one is published:
+  `Get-FileHash .\fd-airband-windows-amd64.exe`.
+- If Windows Firewall asks, allow **private networks** only if other devices must open the page. To use
+  it on this computer alone, start it with `-listen 127.0.0.1:8090`.
+
+### Linux and Raspberry Pi OS (64-bit)
+
+Use the `linux-amd64` binary on a PC and `linux-arm64` on a Raspberry Pi. The libraries, udev rules and
+DVB-T blacklist are set up by the scripts in `deploy/`, so clone this repository and point the script at
+your binary (it asks before every change):
+
+```bash
+chmod +x ~/Downloads/fd-airband-linux-arm64
+AIRBAND_BIN=~/Downloads/fd-airband-linux-arm64 ./deploy/run.sh
+```
+
 ## Documentation
 
 | Topic | |
