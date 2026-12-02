@@ -15,8 +15,8 @@ JSON de cada problema. Segredos só podem ser escritos.
 
 | Método e rota | Função |
 |---|---|
-| `GET status` | estado do motor, canais, saídas e ouvintes (consultada periodicamente); `watch` = estado das vigias (`emergency`, `aircraft`, `aircraft_source`, `radius_km`, `iq_snippets`) |
-| `GET plan` | plano de recepção: janelas e canais por dispositivo |
+| `GET status` | estado do motor, canais, saídas e ouvintes (consultada periodicamente); `watch` = estado das vigias (`emergency`, `aircraft`, `aircraft_source`, `radius_km`, `iq_snippets`); num canal com diversidade, `branch` (dongle ouvido agora) e `branches[]` |
+| `GET plan` | plano de recepção: janelas e canais por dispositivo; um dongle sobrando dado a canais com diversidade tem `diversity: true` e esses canais listam os dongles em `branches` (o principal primeiro) |
 | `GET config` · `PUT config` | ler ou substituir a configuração inteira |
 | `POST import/rtl-airband` | converter e mesclar um `rtl_airband.conf` (simulação por padrão; `apply` para gravar) |
 | `GET devices` | dispositivos configurados e detectados |
@@ -36,6 +36,6 @@ JSON de cada problema. Segredos só podem ser escritos.
 
 | Rota | Conteúdo |
 |---|---|
-| `ws/events` | JSON: níveis, abertura e fechamento do squelch, plano, estado dos dispositivos, passos do ganho inteligente (`gain`), ajustes da correção pela deriva (`ppm`) e, com alta prioridade, abertura e fechamento de um canal de vigia de emergência (`emg`, com `freq`) |
+| `ws/events` | JSON: níveis, abertura e fechamento do squelch, plano, estado dos dispositivos, passos do ganho inteligente (`gain`), ajustes da correção pela deriva (`ppm`) e, com alta prioridade, abertura e fechamento de um canal de vigia de emergência (`emg`, com `freq`) e, num canal com diversidade, a troca do dongle ouvido (`div`, com `dev`, `lvl`, `snr`) |
 | `ws/spectrum?device=&width=&fps=` | quadros binários de espectro de um dispositivo |
 | `ws/audio` | escuta ao vivo: envie `{"sub":["canal"]}` (até 16) e receba quadros binários em ADPCM ou PCM16 |

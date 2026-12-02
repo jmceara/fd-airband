@@ -66,6 +66,7 @@
 | `advanced` | ausente = tudo automático: `bandwidth_hz`, `sync_am`, `notch`, `nr`, `nb`, `limiter`, `eq` |
 | `watch` | canal de vigia de emergência; ausente = pela frequência (ligado em 121,500 e 243,000 MHz) |
 | `area` | `{"lat","lon","radius_km"}` em graus decimais: onde está o tráfego do canal, para as aeronaves próximas; ausente = posição da estação dada pelo hospedeiro |
+| `diversity` | recepção em diversidade (ausente = `false`): se sobrar um dongle depois de cada janela ter o seu, ele também recebe a janela do canal (outra antena), só para os canais com diversidade; a cada 20 ms ouve-se o ramo de melhor SNR (histerese de 2 dB, crossfade de 5 ms). Um fluxo de áudio, um de IQ e uma sequência de eventos por canal. Sem dongle sobrando, não tem efeito |
 
 ## `mixers[]`
 

@@ -214,6 +214,9 @@ type Engine struct {
 	start time.Time
 
 	emergency atomic.Bool // watch.emergency of the configuration in force
+
+	divs    map[string]*combiner // diversity channels of the plan in force (under ctl)
+	divView atomic.Pointer[map[string]*combiner]
 }
 
 // New returns an engine with no configuration; call Apply.
@@ -235,7 +238,7 @@ func New(o Options) (*Engine, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	e := &Engine{o: o, ctx: ctx, cancel: cancel, jobs: make(chan job), kick: make(chan struct{}, 1),
-		slots: map[string]*slot{}, absent: map[string]bool{}, start: time.Now()}
+		slots: map[string]*slot{}, absent: map[string]bool{}, start: time.Now(), divs: map[string]*combiner{}}
 	e.hub.init()
 	empty := planner.Build(nil, nil, planner.Options{})
 	e.plan.Store(&empty)
@@ -314,6 +317,9 @@ func (e *Engine) Close() error {
 	e.closed = true
 	for _, s := range e.slots {
 		e.closeSlotLocked(s)
+	}
+	for _, d := range e.divs {
+		d.close()
 	}
 	e.publishViewLocked()
 	e.ctl.Unlock()
@@ -490,7 +496,7 @@ func (e *Engine) reconcileLocked() {
 	for _, c := range cfg.Channels {
 		if c.Enabled {
 			chs[c.ID] = c
-			pch = append(pch, planner.Channel{ID: c.ID, FreqHz: c.FreqHz, Priority: c.Priority})
+			pch = append(pch, planner.Channel{ID: c.ID, FreqHz: c.FreqHz, Priority: c.Priority, Diversity: c.Diversity})
 		}
 	}
 	scan := planner.ScanConfig{
@@ -503,12 +509,13 @@ func (e *Engine) reconcileLocked() {
 	if audioRate == 0 {
 		audioRate = 8000
 	}
+	e.syncDiversityLocked(plan, chs, audioRate)
 	for _, dp := range plan.Devices {
 		s := e.slots[dp.Device]
 		if s == nil || s.p == nil {
 			continue
 		}
-		a := newAssignment(plan, dp, chs, scan, audioRate, s.cfg)
+		a := newAssignment(plan, dp, chs, scan, audioRate, s.cfg, e.divs)
 		if a.key != s.asgKey {
 			s.asgKey = a.key
 			s.p.assign(a)

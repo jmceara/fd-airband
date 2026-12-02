@@ -62,7 +62,9 @@ type DevicePlan struct {
 	Mode       string `json:"mode"` // fixed, scan or idle
 	Windows    []int  `json:"windows"`
 	CycleMs    int    `json:"cycle_ms,omitempty"` // scan: time to visit every window once, no activity
-	Reason     string `json:"reason"`
+	// Diversity: a spare dongle receiving a window that already has one, for its diversity channels only.
+	Diversity bool   `json:"diversity,omitempty"`
+	Reason    string `json:"reason"`
 }
 
 // ChannelPlan is how one channel is received.
@@ -74,6 +76,8 @@ type ChannelPlan struct {
 	// RevisitMs is the mean time between visits of its window with no
 	// activity (scan only).
 	RevisitMs int `json:"revisit_ms,omitempty"`
+	// Branches are the dongles receiving a diversity channel, its primary dongle first (absent: one dongle).
+	Branches []string `json:"branches,omitempty"`
 }
 
 // Plan is the whole decision, as served by GET /plan and drawn by the UI.
@@ -151,6 +155,7 @@ func Build(chs []Channel, devs []Device, o Options) Plan {
 		}
 		p.Devices = append(p.Devices, dp)
 	}
+	div := spreadDiversity(&p, chs)
 	switch {
 	case fixed > 0 && scanning > 0:
 		p.Mode = ModeMixed
@@ -172,6 +177,9 @@ func Build(chs []Channel, devs []Device, o Options) Plan {
 	}
 	p.Summary = fmt.Sprintf("%d channel(s) in %d window(s) on %d dongle(s): %d live, %d scanned, %d uncovered",
 		len(chs), len(p.Windows), len(ds), live, scan, unc)
+	if div > 0 {
+		p.Summary += fmt.Sprintf(", %d with diversity", div)
+	}
 	return p
 }
 

@@ -98,6 +98,7 @@
     if (draft.watch != null && !!draft.watch !== isGuard(p.hz)) ch.watch = !!draft.watch;
     var area = areaOf(draft);
     if (area) ch.area = area;
+    if (draft.div) ch.diversity = true; // a spare dongle (another antenna) also receives it; written only when on
     return ch;
   }
 
@@ -126,7 +127,7 @@
       sq: sq.mode || "auto", sqLevel: sq.level_db != null ? String(sq.level_db) : "",
       bw: !bw ? "auto" : (BW_CHOICES.indexOf(bw) >= 0 ? String(bw) : "custom"), bwCustom: bw && BW_CHOICES.indexOf(bw) < 0 ? bw : 0,
       notch: a.notch || "auto", nr: a.nr || "light", nb: !!a.nb, limiter: a.limiter !== false, eq: !!a.eq,
-      watch: c.watch != null ? !!c.watch : isGuard(c.freq_hz),
+      watch: c.watch != null ? !!c.watch : isGuard(c.freq_hz), div: !!c.diversity,
       lat: c.area ? String(c.area.lat) : "", lon: c.area ? String(c.area.lon) : "", radius: c.area && c.area.radius_km ? String(c.area.radius_km) : ""
     };
   }
@@ -191,6 +192,7 @@
     if (m.device !== undefined) l.device = m.device;
     if (m.noise_db !== undefined) l.noise = m.noise_db;
     if (m.threshold_db !== undefined) l.thr = m.threshold_db;
+    if (fromStatus) l.branch = m.branch || ""; // diversity: the dongle heard now
     if (!fromStatus || !S.eventsUp) { // the polled copy of these is older than the socket's
       if (m.open !== undefined) setOpen(id, !!m.open);
       if (m.level_db !== undefined) l.level = m.level_db;
@@ -230,6 +232,9 @@
       if (f.open) { lv.level = f.lvl != null ? f.lvl : lv.level; lv.snr = f.snr != null ? f.snr : lv.snr; }
       setOpen(f.ch, !!f.open);
       notify();
+    } else if (f.t === "div" && f.ch) {
+      (S.live[f.ch] || (S.live[f.ch] = {})).branch = f.dev || "";
+      notify();
     } else if (f.t === "plan") {
       if (f.plan) S.plan = f.plan;
       S.loadedAt = 0;
@@ -255,6 +260,7 @@
     if (l.thr != null && (sq.mode || "auto") !== "off") squelchTxt += " · " + num1(l.thr) + " dB";
     return {
       id: c.id, name: c.label || c.id, prio: !!c.priority, hz: c.freq_hz, emg: !!c.emergency,
+      branch: l.branch && st !== "off" ? AB.t("card.branch", { n: S.devNum[l.branch] || l.branch }) : "",
       freq: is833 ? is833 : AB.freq.mhz(c.freq_hz, 3), unit: is833 ? "MHz · 8.33" : "MHz",
       state: st, enabled: c.enabled !== false, open: open,
       chip: st === "live" ? AB.t("card.live") : st === "scan" ? AB.t("card.scan") : st === "off" ? AB.t("card.off") :
@@ -286,7 +292,10 @@
     p.devices.forEach(function (dp, i) {
       var n = S.devNum[dp.device] || i + 1, wins = (dp.windows || []).map(function (w) { return p.windows[w]; }).filter(Boolean);
       var chs = wins.reduce(function (a, w) { return a + (w.channels || []).length; }, 0);
-      if (dp.mode === "fixed" && wins.length) {
+      if (dp.mode === "fixed" && wins.length && dp.diversity) {
+        out.push({ key: dp.device, kind: "live", title: AB.t("plan.div_title", { n: n }),
+          text: AB.t("plan.div_text", { lo: AB.freq.mhz(wins[0].lo_hz, 2), hi: AB.freq.mhz(wins[0].hi_hz, 2) }) });
+      } else if (dp.mode === "fixed" && wins.length) {
         out.push({ key: dp.device, kind: "live", title: AB.t("plan.live_title", { n: n }),
           text: AB.t(chs === 1 ? "plan.live_text_one" : "plan.live_text", { lo: AB.freq.mhz(wins[0].lo_hz, 2), hi: AB.freq.mhz(wins[0].hi_hz, 2), n: chs }) });
       } else if (dp.mode === "scan" && wins.length) {
@@ -448,7 +457,7 @@
       return {
         rows: [], editing: null, busy: false, err: "", msg: "", confirmDel: false, ex: EXAMPLES,
         f: { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
-          notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, lat: "", lon: "", radius: "" },
+          notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, lat: "", lon: "", radius: "" },
         init: function () {
           var self = this;
           AB.channels.onChange(function () { self.syncRows(); });
@@ -482,7 +491,7 @@
         reset: function () {
           this.editing = null; this.err = ""; this.msg = ""; this.confirmDel = false;
           this.f = { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
-            notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, lat: "", lon: "", radius: "" };
+            notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, lat: "", lon: "", radius: "" };
           if (AB.i18n.lang() === "en") this.f.freq = "118.1";
         },
         edit: function (id) {
@@ -504,7 +513,7 @@
         restoreAdvanced: function () {
           var f = this.f;
           f.sq = "auto"; f.sqLevel = ""; f.bw = "auto"; f.bwCustom = 0; f.notch = "auto"; f.nr = "light";
-          f.nb = false; f.limiter = true; f.eq = false; f.watch = null;
+          f.nb = false; f.limiter = true; f.eq = false; f.watch = null; f.div = false;
           if (f.mode === "sync") f.mode = "am";
         },
         pick: function (text) { this.f.freq = text; this.msg = ""; },

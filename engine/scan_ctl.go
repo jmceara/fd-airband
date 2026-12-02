@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"time"
@@ -29,17 +30,34 @@ type assignment struct {
 	scan      planner.ScanConfig
 	audioRate int
 	device    config.Device
+	div       map[string]*combiner // diversity channels this device is a branch of
 }
 
 func newAssignment(plan planner.Plan, dp planner.DevicePlan, chs map[string]config.Channel,
-	scan planner.ScanConfig, audioRate int, dev config.Device) *assignment {
+	scan planner.ScanConfig, audioRate int, dev config.Device, divs map[string]*combiner) *assignment {
 	a := &assignment{mode: dp.Mode, order: slices.Clone(dp.Windows), windows: map[int]planner.Window{},
-		channels: map[string]config.Channel{}, fps: map[string]string{}, scan: scan, audioRate: audioRate, device: dev}
+		channels: map[string]config.Channel{}, fps: map[string]string{}, scan: scan, audioRate: audioRate, device: dev,
+		div: map[string]*combiner{}}
+	branches := map[string][]string{}
+	for _, cp := range plan.Channels {
+		if len(cp.Branches) > 1 {
+			branches[cp.ID] = cp.Branches
+		}
+	}
+	divKey := map[string]string{}
 	for _, wi := range dp.Windows {
 		w := plan.Windows[wi]
 		a.windows[wi] = w
 		a.prio = append(a.prio, w.Priority)
 		for _, id := range w.Channels {
+			isBranch := slices.Contains(branches[id], dp.Device) && divs[id] != nil
+			if dp.Diversity && !isBranch {
+				continue // a diversity dongle runs only the channels it is a branch of
+			}
+			if isBranch {
+				a.div[id] = divs[id]
+				divKey[id] = fmt.Sprintf("%p", divs[id])
+			}
 			c := chs[id]
 			a.channels[id] = c
 			b, _ := json.Marshal(c)
@@ -54,7 +72,8 @@ func newAssignment(plan planner.Plan, dp planner.DevicePlan, chs map[string]conf
 		Scan    planner.ScanConfig
 		Rate    int
 		Dev     config.Device
-	}{a.mode, a.order, a.windows, a.fps, scan, audioRate, dev})
+		Div     map[string]string
+	}{a.mode, a.order, a.windows, a.fps, scan, audioRate, dev, divKey})
 	a.key = string(key)
 	return a
 }
@@ -70,6 +89,12 @@ func (p *pipeline) applyAssignment(a *assignment) {
 		if a.fps[id] != cs.fp || (old != nil && old.audioRate != a.audioRate) {
 			p.closeChain(cs)
 			delete(p.chains, id)
+		}
+	}
+	for id, cs := range p.chains {
+		if d := a.div[id]; d != cs.div {
+			p.cutOpen(cs) // the transmission in progress ends where its output changes
+			cs.div = d
 		}
 	}
 	p.scanner = nil
@@ -207,7 +232,8 @@ func (p *pipeline) newChain(c config.Channel, fp string) (*chanState, error) {
 	if err != nil {
 		return nil, err
 	}
-	cs := &chanState{id: c.ID, fp: fp, freqHz: c.FreqHz, watch: c.WatchOn(), chain: ch, warm: p.warmSamples()}
+	cs := &chanState{id: c.ID, fp: fp, freqHz: c.FreqHz, watch: c.WatchOn(), chain: ch, warm: p.warmSamples(),
+		div: p.asg.div[c.ID]}
 	// Room for the hops of one block; append grows it once if a driver
 	// delivers bigger blocks.
 	cs.iq = make([]complex64, 0, 4096)
@@ -256,6 +282,15 @@ func (p *pipeline) leaveWindow(cut bool) {
 // cutOpen closes an open transmission of cs (the dongle moves away).
 func (p *pipeline) cutOpen(cs *chanState) {
 	sq := cs.chain.Squelch()
+	if cs.div != nil {
+		// A diversity branch: the combiner closes the channel when no branch is left.
+		cs.div.cut(p.id)
+		if sq.Open() && sq.Mode() != squelch.Off {
+			cs.chain.Reset()
+			cs.warm = p.warmSamples()
+		}
+		return
+	}
 	if !sq.Open() || sq.Mode() == squelch.Off {
 		return
 	}

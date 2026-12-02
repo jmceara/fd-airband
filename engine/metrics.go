@@ -88,6 +88,9 @@ type ChannelMetrics struct {
 	ThresholdDB   float64 `json:"threshold_db"`
 	Transmissions uint64  `json:"transmissions"`
 	AudioSamples  uint64  `json:"audio_samples"`
+	// Branch is the dongle heard now on a diversity channel; Branches every dongle receiving it (absent: one).
+	Branch   string          `json:"branch,omitempty"`
+	Branches []BranchMetrics `json:"branches,omitempty"`
 }
 
 // Metrics is the engine's state for GET status (in memory, cheap to poll).
@@ -159,6 +162,14 @@ func (e *Engine) Metrics() Metrics {
 		if got, ok := byDev[cp.Device][cp.ID]; ok {
 			got.State = cp.State
 			c = got
+		}
+		if d := e.divOf(cp.ID); d != nil && len(cp.Branches) > 1 {
+			act, brs, tx := d.metrics()
+			if got, ok := byDev[act][cp.ID]; ok { // levels and squelch of the branch heard
+				got.State = cp.State
+				c = got
+			}
+			c.Branch, c.Branches, c.Transmissions = act, brs, tx
 		}
 		if cp.State == planner.StateUncovered {
 			c.Live, c.Covered, c.Open = false, false, false

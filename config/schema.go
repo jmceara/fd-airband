@@ -99,6 +99,9 @@ type Channel struct {
 	// are stored with every transmission ("who was on the air"). Absent = the host's station position, when
 	// the host gives one.
 	Area *Area `json:"area,omitempty"`
+	// Diversity: when a dongle is left over after every window has one, it receives this channel too (another
+	// antenna) and the engine keeps, every 20 ms, the branch with the best signal-to-noise ratio. Off by default.
+	Diversity bool `json:"diversity,omitempty"`
 }
 
 // EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:

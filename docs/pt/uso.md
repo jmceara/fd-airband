@@ -58,7 +58,11 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
   navegador; *Solo* deixa só ele. Um canal prioritário (★) abaixa os outros enquanto fala. Clique no
   espectro para ver detalhes; clique com o botão direito para criar um canal ali.
 - **Canais:** criar, editar e remover. O **modo avançado** mostra as opções de squelch e de voz; por
-  padrão tudo é automático.
+  padrão tudo é automático. "Diversidade (duas antenas)", desligada por padrão, pede um segundo receptor
+  para o canal: se sobrar um dongle depois de cada grupo de canais ter o seu, ele também recebe o canal, pela
+  própria antena, e a cada 20 ms você ouve o que tiver o melhor sinal (a troca de antena se faz em 5 ms e
+  exige um sinal 2 dB melhor, então não se ouve). O canal continua um canal só: uma gravação, um alerta, uma
+  linha na Atividade. O cartão mostra o dongle ouvido agora ("Antena: dongle 2").
 - **Atividade:** transmissões anteriores, com reprodução e download. Quando o receptor roda dentro de um
   aplicativo que rastreia aeronaves (ADS-B), cada transmissão mostra também as aeronaves que estavam perto do
   canal quando ela começou, e a lista pode ser filtrada por indicativo ou endereço ICAO. É uma indicação de

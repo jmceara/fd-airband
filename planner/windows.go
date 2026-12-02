@@ -19,6 +19,8 @@ type Channel struct {
 	ID       string `json:"id"`
 	FreqHz   int64  `json:"freq_hz"`
 	Priority bool   `json:"priority"`
+	// Diversity asks for a second dongle (another antenna) on the channel's window when one is left over.
+	Diversity bool `json:"diversity,omitempty"`
 }
 
 // Window is one tuner setting and the channels it receives at once.

@@ -34,6 +34,8 @@ const (
 	// on an emergency watch channel (FreqHz) while the emergency watch is on. It
 	// follows the channel's EventSquelch.
 	EventEmergency
+	// EventBranch: a diversity channel switched to the branch of Device (its SNRDB, LevelDB).
+	EventBranch
 )
 
 // Event is something the activity log, the UI or an output reacts to.
@@ -342,6 +344,9 @@ func (p *pipeline) publishLevels(now time.Time) {
 	}
 	f := LevelFrame{Device: p.id, At: now, Channels: make([]ChannelLevel, 0, len(p.active))}
 	for _, cs := range p.active {
+		if cs.div != nil && cs.div.activeDev() != p.id {
+			continue // a diversity channel shows the branch heard
+		}
 		sq := cs.chain.Squelch()
 		f.Channels = append(f.Channels, ChannelLevel{ID: cs.id, LevelDB: sq.LevelDBFS(), SNRDB: sq.SNRDB(), Open: sq.Open()})
 	}

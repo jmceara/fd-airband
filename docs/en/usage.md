@@ -58,7 +58,11 @@ once, and switching it on opens it again. The other dongles keep working and not
   *Solo* keeps only that one. A priority channel (★) lowers the others while it talks. Click the spectrum
   for details; right-click to add a channel there.
 - **Channels:** add, edit and remove. **Advanced mode** shows squelch and voice options; everything is
-  automatic by default.
+  automatic by default. "Diversity (two antennas)", off by default, asks for a second receiver on the
+  channel: when a dongle is left over after every group of channels has one, it receives the channel too,
+  on its own antenna, and every 20 ms you hear the one with the better signal (a change of antenna fades
+  over 5 ms and needs a 2 dB better signal, so it is not heard). The channel stays one channel: one
+  recording, one alert, one row in Activity. Its card shows the dongle heard now ("Antenna: dongle 2").
 - **Activity:** past transmissions, with playback and download. When the receiver runs inside an application
   that tracks aircraft (ADS-B), each transmission also shows the aircraft that were near the channel when it
   began, and the list can be filtered by a callsign or an ICAO address. It is an indication of who may have

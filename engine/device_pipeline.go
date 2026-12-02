@@ -56,10 +56,13 @@ type ender interface {
 // chanState is one channel's voice chain inside a pipeline. It is touched by
 // the pipeline goroutine, or by one worker while the pipeline waits for it.
 type chanState struct {
-	id      string
-	fp      string // config fingerprint: a changed channel gets a new chain
-	freqHz  int64
-	watch   bool // an emergency watch channel (config.Channel.WatchOn)
+	id     string
+	fp     string // config fingerprint: a changed channel gets a new chain
+	freqHz int64
+	watch  bool // an emergency watch channel (config.Channel.WatchOn)
+	// div: the channel is received by several dongles and this chain is one branch; its audio, IQ and
+	// squelch openings go to the combiner, which emits the channel's single stream (nil: this chain is it).
+	div     *combiner
 	chain   *demod.Chain
 	bankCh  *channelizer.Channel
 	iq      []complex64 // baseband of the current block
@@ -574,6 +577,10 @@ func (p *pipeline) runChain(cs *chanState) {
 		}
 	}
 	cs.ev = sq.Events(cs.ev[:0])
+	if cs.div != nil {
+		p.branchChain(cs, k)
+		return
+	}
 	for _, ev := range cs.ev {
 		p.squelchEvent(cs, ev)
 	}
