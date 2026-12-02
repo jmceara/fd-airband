@@ -86,5 +86,16 @@ once, and switching it on opens it again. The other dongles keep working and not
   even when no output records the channel. In Advanced mode, Settings → Alerts switches the automatic
   watches: emergency alerts and recording (on by default), aircraft nearby (on, 50 km) and "Keep the IQ of
   each opening" (off; 2 s before to 2 s after every opening, for debugging, listed by `GET iq-snippets`).
+  Three more automatic features have their switch there:
+  - "Suggest active frequencies" (on): frequencies inside the band the dongles already receive that no
+    channel has, and that are heard again and again, show up under the channel table in the Channels tab
+    ("118.875 MHz heard 12× today"), with Add (opens the channel form with the frequency) and Dismiss.
+  - "Keep only openings with a voice" (off): an opening without a voice — an empty carrier, noise, a steady
+    tone — is neither recorded nor listed in Activity. Each channel can say otherwise in its advanced
+    settings ("Voice detection"); emergency channels are never filtered.
+  - "Watch the noise floor (RF health)" (on, 6 dB within 10 minutes): when the noise of a dongle or a
+    channel rises suddenly — new interference, a broken antenna, a dead amplifier — the status line says
+    so and the dongle's card shows the rise next to its noise floor. Gain steps and new corrections are
+    not mistaken for a fault.
 
 If the channels spread wider than the receivers can see at once, the receiver scans between groups.

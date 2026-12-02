@@ -49,6 +49,9 @@ type DeviceMetrics struct {
 	// force and the drift tracking (absent when the driver has no correction).
 	Gain *GainMetrics `json:"gain,omitempty"`
 	PPM  *PPMMetrics  `json:"ppm,omitempty"`
+	// RF is the noise-floor watch of the window tuned now (absent with watch.rf_health off or before its first
+	// complete bucket).
+	RF *RFState `json:"rf,omitempty"`
 }
 
 // IQMetrics is the IQ corrector's state. It keeps measuring while switched off, so the offset it would
@@ -88,6 +91,11 @@ type ChannelMetrics struct {
 	ThresholdDB   float64 `json:"threshold_db"`
 	Transmissions uint64  `json:"transmissions"`
 	AudioSamples  uint64  `json:"audio_samples"`
+	// VAD: voice-activity detection judges the openings; NoVoice counts the ones it dropped.
+	VAD     bool   `json:"vad,omitempty"`
+	NoVoice uint64 `json:"no_voice,omitempty"`
+	// RF is the channel's noise-floor watch (fixed windows only; absent with watch.rf_health off).
+	RF *RFState `json:"rf,omitempty"`
 	// Branch is the dongle heard now on a diversity channel; Branches every dongle receiving it (absent: one).
 	Branch   string          `json:"branch,omitempty"`
 	Branches []BranchMetrics `json:"branches,omitempty"`
@@ -148,6 +156,10 @@ func (e *Engine) Metrics() Metrics {
 				q := m.ppm
 				d.PPM = &q
 			}
+			if m.rf != nil {
+				q := *m.rf
+				d.RF = &q
+			}
 			chs := make(map[string]ChannelMetrics, len(m.channels))
 			for k, c := range m.channels {
 				chs[k] = c
@@ -164,12 +176,12 @@ func (e *Engine) Metrics() Metrics {
 			c = got
 		}
 		if d := e.divOf(cp.ID); d != nil && len(cp.Branches) > 1 {
-			act, brs, tx := d.metrics()
+			act, brs, tx, nv := d.metrics()
 			if got, ok := byDev[act][cp.ID]; ok { // levels and squelch of the branch heard
 				got.State = cp.State
 				c = got
 			}
-			c.Branch, c.Branches, c.Transmissions = act, brs, tx
+			c.Branch, c.Branches, c.Transmissions, c.NoVoice, c.VAD = act, brs, tx, nv, d.vadOn()
 		}
 		if cp.State == planner.StateUncovered {
 			c.Live, c.Covered, c.Open = false, false, false

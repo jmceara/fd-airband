@@ -200,6 +200,7 @@ func (p *pipeline) setPPM(ppm int) {
 		p.e.logf("airband: device %s ppm: %v", p.id, err)
 	}
 	p.ppmApplied = ppm
+	p.rfRebase()
 }
 
 // PPMMetrics is a dongle's frequency correction.

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
 	"git.jonis.com.br/jmaurin/fd-sdr/driver"
 )
 
@@ -26,6 +27,9 @@ type carrier struct {
 	from, to     float64
 	periodS      float64
 	alwaysOnline bool
+	// speech modulates the carrier with siggen.SpeechAt (80 %) instead of the tone; toneHz 0 and no speech is an
+	// empty carrier.
+	speech bool
 }
 
 func (c carrier) on(t float64) bool {
@@ -42,14 +46,16 @@ func (c carrier) on(t float64) bool {
 // carriers that fall inside its band. It stops producing after maxSamples
 // (and waits), so a lossless test sees every block processed.
 type synthDev struct {
-	id         string
-	rate       int
-	block      int
-	noise      float64
-	dc         complex128 // constant offset added to every sample (an RTL2832U's ADC)
-	carriers   []carrier
-	maxSamples int64
-	fixedHz    int64 // > 0: a source that cannot retune (IQ file) centred here
+	id    string
+	rate  int
+	block int
+	noise float64
+	// noiseStep multiplies the noise from stream second noiseStepAt on (0: never): new interference, a dead LNA.
+	noiseStep, noiseStepAt float64
+	dc                     complex128 // constant offset added to every sample (an RTL2832U's ADC)
+	carriers               []carrier
+	maxSamples             int64
+	fixedHz                int64 // > 0: a source that cannot retune (IQ file) centred here
 	// cu8: 8-bit blocks (an RTL-SDR) clipped at full scale, with a gain table: the noise and the carriers
 	// scale with the gain set (0 dB = as configured).
 	cu8   bool
@@ -178,14 +184,21 @@ func (d *synthDev) run(ctx context.Context, sink driver.Sink) {
 		seq++
 		for i := 0; i < d.block; i++ {
 			t := float64(n+int64(i)) / float64(d.rate)
-			re := rng.NormFloat64()*d.noise + real(d.dc)
-			im := rng.NormFloat64()*d.noise + imag(d.dc)
+			sigma := d.noise
+			if d.noiseStep > 0 && t >= d.noiseStepAt {
+				sigma *= d.noiseStep
+			}
+			re := rng.NormFloat64()*sigma + real(d.dc)
+			im := rng.NormFloat64()*sigma + imag(d.dc)
 			for _, c := range d.carriers {
 				off := float64(c.freqHz)*xtal - float64(centre)
 				if math.Abs(off) >= float64(d.rate)/2 || !c.on(t) {
 					continue
 				}
 				env := c.amp * (1 + 0.5*math.Cos(2*math.Pi*c.toneHz*t))
+				if c.speech {
+					env = c.amp * (1 + 0.8*siggen.SpeechAt(t))
+				}
 				s, co := math.Sincos(2 * math.Pi * off * t)
 				re += env * co
 				im += env * s

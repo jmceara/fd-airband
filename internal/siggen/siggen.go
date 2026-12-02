@@ -106,6 +106,36 @@ func (g *Gen) Impulses(dst []complex64, first, every, width int, amp float64) {
 	}
 }
 
+// SpeechAt is a deterministic speech-like waveform at time t seconds, peak
+// about 1: a voiced buzz (a 130 Hz pitch with a slow vibrato and twelve
+// harmonics falling 6 dB per octave) shaped by syllables (about 4 per second)
+// grouped in words of 0.7 s with 0.3 s pauses between them. What matters for
+// a voice-activity test is what speech has and noise or a steady carrier has
+// not: an envelope that comes and goes at the syllable rate, with silences.
+func SpeechAt(t float64) float64 {
+	word := math.Mod(t, 1.0)
+	if word >= 0.7 {
+		return 0
+	}
+	syl := math.Sin(math.Pi * math.Mod(word, 0.7/3) / (0.7 / 3)) // three syllables per word
+	env := syl * syl
+	f0 := 130 * (1 + 0.05*math.Sin(2*math.Pi*1.3*t))
+	var v float64
+	for k := 1; k <= 12; k++ {
+		v += math.Sin(2*math.Pi*f0*float64(k)*t+float64(k)) / float64(k)
+	}
+	return env * v / 2.2
+}
+
+// Speech adds SpeechAt of amplitude amp, starting at stream time t0 seconds,
+// plus a little breath noise (2 % of amp) while the envelope is up.
+func (g *Gen) Speech(dst []float32, t0, amp float64) {
+	for i := range dst {
+		s := SpeechAt(t0 + float64(i)/g.Rate)
+		dst[i] += float32(amp * (s + 0.02*g.rng.NormFloat64()*math.Abs(s)))
+	}
+}
+
 // Power returns the mean |x|² of x.
 func Power(x []complex64) float64 {
 	var p float64

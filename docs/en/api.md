@@ -58,11 +58,19 @@ table), `tuner` (the tuner's own AGC) or `fixed` (the configured dB, in `db`). F
 `clip_pct` and `floor_dbfs` what the last 10 s window measured (share of converter samples at full scale, quietest block's
 power) and `steps` the steps taken so far.
 
-`watch` is the state of the automatic watches: `{"emergency","aircraft","aircraft_source","radius_km","iq_snippets"?}` —
+`watch` is the state of the automatic watches: `{"emergency","aircraft","aircraft_source","radius_km","iq_snippets"?,"discovery","vad","rf_health","rf_health_rise_db","rf_health_minutes"}` —
 `emergency` the emergency watch is on, `aircraft_source` the host application supplies aircraft positions (always `false`
 in the standalone receiver), `aircraft` the "aircraft nearby" correlation runs (source present and switch on), `radius_km`
 the default radius, `iq_snippets` = `{"enabled","files","bytes","skipped","disk_low"?}` (snippets written and skipped since
-start).
+start), then the switches of discovery, voice-activity detection (`vad` = `watch.vad`, the channels' default) and RF health
+with its threshold.
+
+`devices[].rf` and `channels[].rf` (absent with `rf_health` off, before the first 10 s average, and for channels of a
+scanning dongle) are the noise-floor watch: `{"floor_db","baseline_db","rise_db","alarm","ready"}` — the last 10 s
+average (dBFS: per FFT bin for a dongle, the squelch's noise estimate for a channel), the quietest average of the window
+(the floor before the rise while alarmed), their difference, whether the warning is on, and whether there is enough
+history to judge. `channels[].vad` says voice-activity detection judges the channel; `no_voice` counts the openings it
+dropped (they are not in `transmissions`).
 
 `devices[].ppm` (absent when the driver takes no frequency correction) is the correction:
 `{"applied","tracking","drift_ppm","measured_ppm","offset","observations"}` — `applied` the ppm in force (configured
@@ -132,6 +140,8 @@ output or the emergency watch's own directory (`<data>/emergency`): `403 outside
 
 | Method | Path | Description |
 |---|---|---|
+| GET | `discovery` | Polled (from memory). Active-frequency discovery: `{"on","min_hits","items":[...],"heard"?:[...]}`. `items` are the suggestions — heard at least `min_hits` times today, not within 10 kHz of a configured channel, not continuous, not dismissed — most heard first: `{"freq_hz","hits_today","hits","first","last","peak_snr_db","devices":[ids],"on_now"}`. With `?all=1`, `heard` lists every frequency discovery knows (configured or not). Kept in memory only. |
+| DELETE | `discovery/{freq_hz}` | Hides a suggestion until the receiver restarts (it is still counted): `204`, `400 bad_freq`, `404 not_found` (never heard). |
 | GET | `iq-snippets` | Not polled. The snippets on disk, newest first, and the counters: `{"items":[{"path","channel","start","bytes"}],"stats":{...as in status}}`. `path` is relative to the snippets directory (`2026-12-02/twr_20261202T101500.000Z.cs16`). |
 | GET | `iq-snippets/file?path=<path>` | Downloads a snippet (`application/octet-stream`) or, with `.json` instead of `.cs16`, its sidecar. Only files inside the snippets directory: `400 bad_path` otherwise, `404 not_found`. |
 
@@ -177,13 +187,14 @@ Sent on connect: `{"t":"plan","plan":{...}}`. Then, as they happen (`ts` = Unix 
 |---|---|
 | `{"t":"lvl","dev":"rtl0","ts":..,"ch":{"twr":[-62.5,14.2,1]}}` | Per dongle: `[level dBFS, SNR dB, open 0/1]` per channel. |
 | `{"t":"sq","ch":"twr","dev":"rtl0","open":true,"ts":..,"lvl":..,"snr":..}` | Squelch opened. |
-| `{"t":"sq","ch":"twr","dev":"rtl0","open":false,"ts":..,"dur_ms":..,"short":false,"cut":false}` | Squelch closed (`short` = below the minimum length, `cut` = the scan moved away). |
+| `{"t":"sq","ch":"twr","dev":"rtl0","open":false,"ts":..,"dur_ms":..,"short":false,"cut":false}` | Squelch closed (`short` = below the minimum length, `cut` = the scan moved away). With voice-activity detection, an opening without a voice closes with `short:true` and `novoice:true`: not recorded, not logged. |
 | `{"t":"stuck","ch":"twr","dev":"rtl0","ts":..,"thr":..}` | Stuck carrier detected. |
 | `{"t":"plan","plan":{...}}` | The plan changed. |
 | `{"t":"dev","dev":"rtl0","state":"failed","err":"...","ts":..}` | Dongle state change. |
 | `{"t":"gain","dev":"rtl0","ts":..,"db":28.0,"why":"clip"}` | Smart gain took a step: `clip` = down (the converter clipped more than 0.1 % of the samples), `floor` = up (the noise sat under the converter's own noise). |
 | `{"t":"ppm","dev":"rtl0","ts":..,"ppm":3,"drift":0.01}` | Drift tracking moved the correction in force to `ppm`; `drift` is the residual error it estimates afterwards. |
 | `{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":..,"lvl":..,"snr":..}` | High priority: an emergency watch channel opened (sent after its `sq` frame). The close has `open:false`, `dur_ms`, `short`, `cut` like `sq`. |
+| `{"t":"rf","dev":"rtl0","ch"?:"twr","ts":..,"state":"rise","db":8.1,"lvl":-62.0}` | RF health of dongle `dev`'s tuned window (no `ch`) or of channel `ch`: `rise` = the noise floor rose `db` dB within the configured window (now `lvl` dBFS), `ok` = it fell back, `reset` = its history started over by design (a gain step, a new correction) while the warning was on. |
 | `{"t":"div","ch":"twr","dev":"rtl1","ts":..,"lvl":..,"snr":..}` | A diversity channel is now heard through dongle `dev` (its level and SNR). Its `sq`/`emg` frames are the channel's, one per opening, whatever the number of dongles. |
 
 The level lease is held only while the socket is open. A client that falls behind loses events (counted in

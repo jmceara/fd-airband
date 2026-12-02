@@ -99,6 +99,9 @@
     var area = areaOf(draft);
     if (area) ch.area = area;
     if (draft.div) ch.diversity = true; // a spare dongle (another antenna) also receives it; written only when on
+    // voice-activity detection: "default" follows Settings (watch.vad) and writes nothing
+    if (draft.vad === "on") ch.vad = true;
+    else if (draft.vad === "off") ch.vad = false;
     return ch;
   }
 
@@ -128,6 +131,7 @@
       bw: !bw ? "auto" : (BW_CHOICES.indexOf(bw) >= 0 ? String(bw) : "custom"), bwCustom: bw && BW_CHOICES.indexOf(bw) < 0 ? bw : 0,
       notch: a.notch || "auto", nr: a.nr || "light", nb: !!a.nb, limiter: a.limiter !== false, eq: !!a.eq,
       watch: c.watch != null ? !!c.watch : isGuard(c.freq_hz), div: !!c.diversity,
+      vad: c.vad == null ? "default" : (c.vad ? "on" : "off"),
       lat: c.area ? String(c.area.lat) : "", lon: c.area ? String(c.area.lon) : "", radius: c.area && c.area.radius_km ? String(c.area.radius_km) : ""
     };
   }
@@ -358,7 +362,24 @@
     });
   }
 
+  // draft opens the channel form with hz filled in (a discovery suggestion's Add), on the Channels tab.
+  var draftHooks = [];
+  function draft(hz) {
+    AB.channelDraft = { hz: hz, dev: null, channel: null };
+    if (AB.app.tab() !== "channels") { AB.app.show("channels"); return; } // the tab change consumes it
+    draftHooks.forEach(function (fn) { fn(); });
+  }
+
+  // discoveryRows: the suggestions of GET discovery as the card's rows (8.33 kHz channels with four decimals).
+  function discoveryRows(items) {
+    return (items || []).map(function (x) {
+      return { hz: x.freq_hz, mhz: AB.freq.mhz(x.freq_hz, x.freq_hz % 25000 ? 4 : 3), n: x.hits_today,
+        text: AB.t("disc.heard", { n: x.hits_today }) };
+    });
+  }
+
   AB.channels = {
+    draft: draft, onDraft: function (fn) { draftHooks.push(fn); }, discoveryRows: discoveryRows,
     cards: cards, planItems: planItems, get: function (id) { return S.byId[id] || null; }, onChange: function (fn) { S.hooks.push(fn); },
     reload: reload, save: save, remove: remove, recording: function (id) { return !!S.rec[id]; },
     buildChannel: buildChannel, draftOf: draftOf, slugId: slugId, relTime: relTime, EXAMPLES: EXAMPLES, BW_CHOICES: BW_CHOICES,
@@ -437,6 +458,37 @@
       };
     });
 
+    // abDiscover: the "Heard here, not in your list" part of the Channels card (GET discovery, from memory, every 15 s
+    // while the tab is shown).
+    Alpine.data("abDiscover", function () {
+      return {
+        on: false, items: [], busy: 0, timer: 0,
+        init: function () {
+          var self = this;
+          AB.app.onTab(function (name) { if (name === "channels") self.load(); else self.stop(); });
+          if (AB.app.tab() === "channels") this.load();
+        },
+        stop: function () { if (this.timer) g.clearTimeout(this.timer); this.timer = 0; },
+        load: function () {
+          var self = this;
+          self.stop();
+          return AB.api.get("discovery").then(function (b) {
+            void self.$store.app.i18n;
+            self.on = !!(b && b.on);
+            self.items = discoveryRows(b && b.items);
+          }, function () { /* offline: the pill says so */ }).then(function () {
+            if (AB.app.tab() === "channels" && !self.timer) self.timer = g.setTimeout(function () { self.timer = 0; self.load(); }, 15000);
+          });
+        },
+        add: function (r) { AB.channels.draft(r.hz); },
+        dismiss: function (r) {
+          var self = this;
+          self.busy = r.hz;
+          AB.api.del("discovery/" + r.hz).then(function () { self.busy = 0; return self.load(); }, function () { self.busy = 0; });
+        }
+      };
+    });
+
     Alpine.data("abPlan", function () {
       return {
         items: [],
@@ -457,10 +509,11 @@
       return {
         rows: [], editing: null, busy: false, err: "", msg: "", confirmDel: false, ex: EXAMPLES,
         f: { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
-          notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, lat: "", lon: "", radius: "" },
+          notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, vad: "default", lat: "", lon: "", radius: "" },
         init: function () {
           var self = this;
           AB.channels.onChange(function () { self.syncRows(); });
+          AB.channels.onDraft(function () { self.consume(); });
           // leaving the tab drops the "Saved" line and any error: coming back shows a clean form, not a finished save
           AB.app.onTab(function (name) { if (name === "channels") self.consume(); else { self.msg = ""; self.err = ""; } });
           this.syncRows();
@@ -491,7 +544,7 @@
         reset: function () {
           this.editing = null; this.err = ""; this.msg = ""; this.confirmDel = false;
           this.f = { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
-            notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, lat: "", lon: "", radius: "" };
+            notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, vad: "default", lat: "", lon: "", radius: "" };
           if (AB.i18n.lang() === "en") this.f.freq = "118.1";
         },
         edit: function (id) {
@@ -513,7 +566,7 @@
         restoreAdvanced: function () {
           var f = this.f;
           f.sq = "auto"; f.sqLevel = ""; f.bw = "auto"; f.bwCustom = 0; f.notch = "auto"; f.nr = "light";
-          f.nb = false; f.limiter = true; f.eq = false; f.watch = null; f.div = false;
+          f.nb = false; f.limiter = true; f.eq = false; f.watch = null; f.div = false; f.vad = "default";
           if (f.mode === "sync") f.mode = "am";
         },
         pick: function (text) { this.f.freq = text; this.msg = ""; },

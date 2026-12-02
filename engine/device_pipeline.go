@@ -10,9 +10,12 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/calib"
 	"git.jonis.com.br/jmaurin/fd-airband/config"
 	"git.jonis.com.br/jmaurin/fd-airband/demod"
+	"git.jonis.com.br/jmaurin/fd-airband/discover"
 	"git.jonis.com.br/jmaurin/fd-airband/enhance"
 	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"git.jonis.com.br/jmaurin/fd-airband/rfhealth"
 	"git.jonis.com.br/jmaurin/fd-airband/squelch"
+	"git.jonis.com.br/jmaurin/fd-airband/vad"
 	"git.jonis.com.br/jmaurin/fd-sdr/channelizer"
 	"git.jonis.com.br/jmaurin/fd-sdr/driver"
 	"git.jonis.com.br/jmaurin/fd-sdr/dsp"
@@ -81,7 +84,12 @@ type chanState struct {
 	ppSNR float64
 	obs   []driftObs
 
+	// vad judges each transmission (nil: the channel keeps every opening); rf follows its noise floor.
+	vad *vad.Detector
+	rf  *rfhealth.Trend
+
 	transmissions uint64
+	noVoice       uint64 // openings dropped for want of a voice
 	audioSamples  uint64
 }
 
@@ -157,6 +165,17 @@ type pipeline struct {
 	ppmApplied int // in force on the device
 	cal        *calRun
 
+	// active-frequency discovery and RF health (smart.go)
+	lastAt     time.Time // capture time of the last block
+	disc       *discover.Tracker
+	discCentre int64 // the centre the tracker is placed on (0: none)
+	smartNext  time.Time
+	smartHops  uint64
+	smartWarm  int
+	rfCfg      rfhealth.Config
+	rfWin      map[int64]*rfhealth.Trend // the dongle's floor, per tuned centre
+	rfDev      RFState                   // the trend of the window tuned now
+
 	m counters
 }
 
@@ -225,7 +244,11 @@ func (p *pipeline) applyDeviceSettings(d config.Device, first bool) {
 			if err := p.dev.SetGain(g); err != nil {
 				p.e.logf("airband: device %s gain: %v", p.id, err)
 			}
+			p.rfRebase()
 		}
+	}
+	if !first && old.BiasTee != d.BiasTee {
+		p.rfRebase()
 	}
 	p.applyPPM(old, d, first)
 	if (first && d.BiasTee) || (!first && old.BiasTee != d.BiasTee) {
@@ -434,6 +457,7 @@ func (p *pipeline) process(it ringItem) {
 	if !discard {
 		p.mismatch = 0
 	}
+	p.lastAt = at
 	if discard {
 		if b.Retuned && p.iq != nil {
 			p.iq.RetuneDC() // the offset moves with the tuning: re-seed it from the first kept block
@@ -502,6 +526,7 @@ func (p *pipeline) process(it ringItem) {
 	if p.gc != nil {
 		p.gainStep(open, at)
 	}
+	p.smartTick(at)
 	p.m.record(p, conv, chz, t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
 	p.scanStep(open)
 	p.blockDone()
@@ -581,6 +606,9 @@ func (p *pipeline) runChain(cs *chanState) {
 		p.branchChain(cs, k)
 		return
 	}
+	if cs.vad != nil {
+		cs.vad.Feed(cs.out[:k]) // ignored until an opening starts it
+	}
 	for _, ev := range cs.ev {
 		p.squelchEvent(cs, ev)
 	}
@@ -606,10 +634,18 @@ func (p *pipeline) squelchEvent(cs *chanState, ev squelch.Event) {
 	case squelch.EventOpen:
 		out.Kind, out.Open = EventSquelch, true
 		cs.first = true
+		if cs.vad != nil {
+			cs.vad.Start()
+		}
 	case squelch.EventClose:
 		out.Kind, out.Duration, out.Short = EventSquelch, ev.Duration, ev.Short
-		cs.closed, cs.short = true, ev.Short
-		if !ev.Short {
+		if cs.vad != nil && !cs.vad.Stop() && !ev.Short {
+			// No voice in it: not recorded, not logged (an emergency watch channel never has a detector).
+			out.Short, out.NoVoice = true, true
+			cs.noVoice++
+		}
+		cs.closed, cs.short = true, out.Short
+		if !out.Short {
 			cs.transmissions++
 		}
 	case squelch.EventStuckRaised, squelch.EventStuckCleared:
@@ -693,6 +729,7 @@ type counters struct {
 	gain       GainMetrics
 	ppm        PPMMetrics
 	ppmSet     bool
+	rf         *RFState
 	streamNs   time.Duration
 	centre     int64
 	window     int
@@ -724,6 +761,10 @@ func (m *counters) record(p *pipeline, conv, chz, chains, lat time.Duration) {
 	}
 	m.gain = p.gainMetrics()
 	m.ppm, m.ppmSet = p.ppmMetrics()
+	m.rf = nil
+	if p.smartRF() {
+		m.rf = p.rfMetrics()
+	}
 	p.snapshotChannelsLocked()
 }
 
@@ -738,8 +779,15 @@ func (p *pipeline) snapshotChannelsLocked() {
 	}
 	for _, cs := range p.active {
 		sq := cs.chain.Squelch()
-		m.channels[cs.id] = ChannelMetrics{ID: cs.id, Device: p.id, Live: true, Open: sq.Open(),
+		cm := ChannelMetrics{ID: cs.id, Device: p.id, Live: true, Open: sq.Open(),
 			LevelDB: sq.LevelDBFS(), SNRDB: sq.SNRDB(), NoiseDB: sq.NoiseDBFS(), ThresholdDB: sq.ThresholdDB(),
-			Transmissions: cs.transmissions, AudioSamples: cs.audioSamples, Covered: true}
+			Transmissions: cs.transmissions, NoVoice: cs.noVoice, AudioSamples: cs.audioSamples, Covered: true,
+			VAD: cs.vad != nil}
+		if cs.rf != nil && p.smartRF() {
+			if st := cs.rf.State(); st != (RFState{}) {
+				cm.RF = &st
+			}
+		}
+		m.channels[cs.id] = cm
 	}
 }

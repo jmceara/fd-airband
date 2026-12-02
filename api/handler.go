@@ -150,6 +150,8 @@ func (h *Handler) routes() {
 	r("GET iq-snippets", h.getSnippets)
 	r("GET iq-snippets/file", h.getSnippetFile)
 	r("GET suggest", notYet)
+	r("GET discovery", h.getDiscovery)
+	r("DELETE discovery/{freq}", h.deleteDiscovery)
 	r("POST import/rtl-airband", h.postImportRTLAirband)
 
 	r("GET ws/spectrum", h.wsSpectrum)

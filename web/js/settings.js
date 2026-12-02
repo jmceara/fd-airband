@@ -80,7 +80,8 @@
         cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
         rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
-        watch: { emergency: true, aircraft: true, radius: 50, snippet: false }, radii: AB.config.RADII, acSource: false,
+        watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, rf: true, rise: 6, minutes: 10 },
+        radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
         tr: { mode: "off", model: "auto", url: "", scope: "all", channels: [] }, models: MODELS,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
@@ -112,6 +113,8 @@
           this.emg = AB.config.emergencyOn(cfg);
           this.watch = AB.config.watchState(cfg);
           this.radii = options(AB.config.RADII, this.watch.radius);
+          this.rises = options(AB.config.RISES, this.watch.rise);
+          this.minutesList = options(AB.config.MINUTES, this.watch.minutes);
           var t = AB.config.transcription(cfg);
           if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
           this.tr = t;
@@ -159,7 +162,9 @@
           this.write(function (cfg) { AB.config.setEmergency(cfg, on, AB.t("set.emg_label")); });
         },
         saveWatch: function () {
-          var v = { emergency: this.watch.emergency, aircraft: this.watch.aircraft, radius: this.watch.radius, snippet: this.watch.snippet };
+          var w = this.watch;
+          var v = { emergency: w.emergency, aircraft: w.aircraft, radius: w.radius, snippet: w.snippet, discovery: w.discovery, vad: w.vad,
+            rf: w.rf, rise: w.rise, minutes: w.minutes };
           this.write(function (cfg) { AB.config.applyWatch(cfg, v); });
         },
         saveTranscription: function () {

@@ -10,6 +10,7 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/config"
 	"git.jonis.com.br/jmaurin/fd-airband/planner"
 	"git.jonis.com.br/jmaurin/fd-airband/squelch"
+	"git.jonis.com.br/jmaurin/fd-airband/vad"
 )
 
 // Diversity reception: one channel received by two or more dongles, each on
@@ -175,7 +176,10 @@ type combiner struct {
 	xs, ys   []float64
 	closed   bool
 
+	vad *vad.Detector // nil: every opening is kept
+
 	transmissions uint64
+	noVoice       uint64
 	switches      uint64
 	active        atomic.Pointer[string]
 
@@ -236,10 +240,17 @@ func (c *combiner) setBranches(devs []string) {
 	}
 }
 
-// update follows a configuration change that keeps the branches.
-func (c *combiner) update(freqHz int64, watch bool) {
+// update follows a configuration change that keeps the branches. vadOn: the
+// channel's openings are judged by voice-activity detection (on the combined
+// stream: one decision per transmission, never one per branch).
+func (c *combiner) update(freqHz int64, watch, vadOn bool) {
 	c.mu.Lock()
 	c.freqHz, c.watch = freqHz, watch
+	if vadOn && c.vad == nil {
+		c.vad = vad.New(c.rate)
+	} else if !vadOn {
+		c.vad = nil
+	}
 	c.mu.Unlock()
 }
 
@@ -450,11 +461,18 @@ func (c *combiner) emitFrame() {
 			}
 		}
 	}
-	first, closed, short := false, false, false
+	first, closed, short, noVoice := false, false, false, false
+	if c.vad != nil && c.open {
+		c.vad.Feed(out)
+	}
 	if present > 0 {
 		switch {
 		case anyOpen && !c.open:
 			c.open, c.openPos, c.durMax, first, c.iqFirst = true, c.pos, 0, true, true
+			if c.vad != nil {
+				c.vad.Start()
+				c.vad.Feed(out)
+			}
 			sel := c.branches[c.cur]
 			c.publishSquelch(Event{Kind: EventSquelch, Device: dev, Channel: c.id, Time: at, StreamAt: c.streamAt(c.pos),
 				Open: true, LevelDB: sel.lvl, SNRDB: sel.snr})
@@ -464,11 +482,15 @@ func (c *combiner) emitFrame() {
 				d = c.streamAt(c.pos) - c.streamAt(c.openPos)
 			}
 			c.open, closed, short = false, true, d < c.minTx
+			if !short && c.vad != nil && !c.vad.Stop() {
+				short, noVoice = true, true
+				c.noVoice++
+			}
 			if !short {
 				c.transmissions++
 			}
 			c.publishSquelch(Event{Kind: EventSquelch, Device: dev, Channel: c.id, Time: at, StreamAt: c.streamAt(c.pos),
-				Duration: d, Short: short, LevelDB: c.branches[c.cur].lvl, SNRDB: c.branches[c.cur].snr})
+				Duration: d, Short: short, NoVoice: noVoice, LevelDB: c.branches[c.cur].lvl, SNRDB: c.branches[c.cur].snr})
 		}
 	}
 	if s := c.e.o.Audio; s != nil {
@@ -538,12 +560,17 @@ func (c *combiner) closeOpen(cut bool) {
 	at := c.lastAt
 	d := c.streamAt(c.pos) - c.streamAt(c.openPos)
 	c.open = false
-	c.transmissions++
+	noVoice := c.vad != nil && !c.vad.Stop()
+	if noVoice {
+		c.noVoice++
+	} else {
+		c.transmissions++
+	}
 	dev := c.activeDev()
 	c.publishSquelch(Event{Kind: EventSquelch, Device: dev, Channel: c.id, Time: at, StreamAt: c.streamAt(c.pos),
-		Duration: d, Cut: cut, LevelDB: divNoSignal})
+		Duration: d, Cut: cut, Short: noVoice, NoVoice: noVoice, LevelDB: divNoSignal})
 	if s := c.e.o.Audio; s != nil {
-		s.Audio(AudioBlock{Channel: c.id, Device: dev, Rate: c.rate, Closed: true, At: at})
+		s.Audio(AudioBlock{Channel: c.id, Device: dev, Rate: c.rate, Closed: true, Short: noVoice, At: at})
 	}
 }
 
@@ -696,8 +723,9 @@ type BranchMetrics struct {
 	SNRDB  float64 `json:"snr_db"`
 }
 
-// metrics returns the selected branch, the branches and the transmissions.
-func (c *combiner) metrics() (string, []BranchMetrics, uint64) {
+// metrics returns the selected branch, the branches, the transmissions and the
+// openings voice-activity detection dropped.
+func (c *combiner) metrics() (string, []BranchMetrics, uint64, uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := make([]BranchMetrics, len(c.branches))
@@ -708,7 +736,7 @@ func (c *combiner) metrics() (string, []BranchMetrics, uint64) {
 			act = b.dev
 		}
 	}
-	return act, out, c.transmissions
+	return act, out, c.transmissions, c.noVoice
 }
 
 // syncDiversityLocked keeps one combiner per diversity channel of plan: an
@@ -721,12 +749,14 @@ func (e *Engine) syncDiversityLocked(plan planner.Plan, chs map[string]config.Ch
 			continue
 		}
 		c := chs[cp.ID]
+		vadOn := c.VAD != nil && *c.VAD
 		if old := e.divs[cp.ID]; old != nil && old.same(rate, cp.Branches) {
-			old.update(c.FreqHz, c.WatchOn())
+			old.update(c.FreqHz, c.WatchOn(), vadOn)
 			next[cp.ID] = old
 			continue
 		}
 		next[cp.ID] = newCombiner(e, cp.ID, c.FreqHz, c.WatchOn(), rate, cp.Branches)
+		next[cp.ID].update(c.FreqHz, c.WatchOn(), vadOn)
 	}
 	for id, old := range e.divs {
 		if next[id] != old {
@@ -770,4 +800,11 @@ func (e *Engine) divOf(id string) *combiner {
 		return (*m)[id]
 	}
 	return nil
+}
+
+// vadOn reports whether the channel's openings are judged by voice-activity detection.
+func (c *combiner) vadOn() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.vad != nil
 }

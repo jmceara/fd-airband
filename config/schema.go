@@ -102,6 +102,9 @@ type Channel struct {
 	// Diversity: when a dongle is left over after every window has one, it receives this channel too (another
 	// antenna) and the engine keeps, every 20 ms, the branch with the best signal-to-noise ratio. Off by default.
 	Diversity bool `json:"diversity,omitempty"`
+	// VAD overrides watch.vad for this channel: true keeps only openings that carried a voice, false keeps every
+	// opening. Absent = watch.vad. Ignored on emergency watch channels.
+	VAD *bool `json:"vad,omitempty"`
 }
 
 // EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:
@@ -273,13 +276,74 @@ type WatchSettings struct {
 	IQSnippet bool `json:"iq_snippet,omitempty"`
 	// IQSnippetMaxMB bounds the disk the IQ snippets use (0 = DefaultIQSnippetMaxMB); the oldest go first.
 	IQSnippetMaxMB int `json:"iq_snippet_max_mb,omitempty"`
+	// Discovery watches the windows already tuned for carriers on frequencies no channel has and suggests the
+	// ones heard again and again ("118.875 MHz heard 12 times today"). Absent = on.
+	Discovery *bool `json:"discovery,omitempty"`
+	// DiscoveryMinHits is how many times a day a frequency must be heard to be suggested (0 = DefaultDiscoveryMinHits).
+	DiscoveryMinHits int `json:"discovery_min_hits,omitempty"`
+	// VAD (voice-activity detection): an opening without a voice (an empty carrier, noise, a steady tone) is
+	// neither recorded nor written to the activity log. Off by default; a channel's own "vad" overrides it.
+	// Emergency watch channels are never filtered.
+	VAD bool `json:"vad,omitempty"`
+	// RFHealth follows the noise floor of every dongle and channel and raises an alarm when it rises by
+	// RFHealthRiseDB within RFHealthMinutes (interference, a broken antenna, a dead preamplifier). Absent = on.
+	RFHealth *bool `json:"rf_health,omitempty"`
+	// RFHealthRiseDB is the rise that alarms (0 = DefaultRFHealthRiseDB).
+	RFHealthRiseDB float64 `json:"rf_health_rise_db,omitempty"`
+	// RFHealthMinutes is the window the rise is measured over (0 = DefaultRFHealthMinutes).
+	RFHealthMinutes int `json:"rf_health_minutes,omitempty"`
 }
 
 // Watch defaults.
 const (
-	DefaultRadiusKm       = 50.0
-	DefaultIQSnippetMaxMB = 512
+	DefaultRadiusKm         = 50.0
+	DefaultIQSnippetMaxMB   = 512
+	DefaultDiscoveryMinHits = 3
+	DefaultRFHealthRiseDB   = 6.0
+	DefaultRFHealthMinutes  = 10
 )
+
+// DiscoveryOn reports whether active-frequency discovery is on (absent = on).
+func (w WatchSettings) DiscoveryOn() bool { return w.Discovery == nil || *w.Discovery }
+
+// MinHits returns the effective number of daily hits that makes a suggestion.
+func (w WatchSettings) MinHits() int {
+	if w.DiscoveryMinHits <= 0 {
+		return DefaultDiscoveryMinHits
+	}
+	return w.DiscoveryMinHits
+}
+
+// RFHealthOn reports whether the noise-floor watch is on (absent = on).
+func (w WatchSettings) RFHealthOn() bool { return w.RFHealth == nil || *w.RFHealth }
+
+// RiseDB returns the effective noise-floor rise that raises the RF-health alarm.
+func (w WatchSettings) RiseDB() float64 {
+	if w.RFHealthRiseDB <= 0 {
+		return DefaultRFHealthRiseDB
+	}
+	return w.RFHealthRiseDB
+}
+
+// RiseMinutes returns the effective window of the RF-health rise, in minutes.
+func (w WatchSettings) RiseMinutes() int {
+	if w.RFHealthMinutes <= 0 {
+		return DefaultRFHealthMinutes
+	}
+	return w.RFHealthMinutes
+}
+
+// VADOn reports whether voice-activity detection filters ch's openings: the channel's own switch, else watch.vad.
+// An emergency watch channel is never filtered (a beacon on 121.5 MHz is a swept tone, not a voice).
+func (c *Config) VADOn(ch Channel) bool {
+	if ch.WatchOn() {
+		return false
+	}
+	if ch.VAD != nil {
+		return *ch.VAD
+	}
+	return c.Watch.VAD
+}
 
 // EmergencyOn reports whether the emergency watch is on (absent = on).
 func (w WatchSettings) EmergencyOn() bool { return w.Emergency == nil || *w.Emergency }

@@ -15,7 +15,7 @@ JSON de cada problema. Segredos só podem ser escritos.
 
 | Método e rota | Função |
 |---|---|
-| `GET status` | estado do motor, canais, saídas e ouvintes (consultada periodicamente); `watch` = estado das vigias (`emergency`, `aircraft`, `aircraft_source`, `radius_km`, `iq_snippets`); num canal com diversidade, `branch` (dongle ouvido agora) e `branches[]` |
+| `GET status` | estado do motor, canais, saídas e ouvintes (consultada periodicamente); `watch` = estado das vigias (`emergency`, `aircraft`, `aircraft_source`, `radius_km`, `iq_snippets`, `discovery`, `vad`, `rf_health`, `rf_health_rise_db`, `rf_health_minutes`); num canal com diversidade, `branch` (dongle ouvido agora) e `branches[]`; `devices[].rf` e `channels[].rf` = saúde de RF (`floor_db`, `baseline_db`, `rise_db`, `alarm`, `ready`; ausente com `rf_health` desligado, antes da primeira média de 10 s e nos canais de um dongle em varredura); `channels[].vad` e `no_voice` (aberturas descartadas pela detecção de voz, fora de `transmissions`) |
 | `GET plan` | plano de recepção: janelas e canais por dispositivo; um dongle sobrando dado a canais com diversidade tem `diversity: true` e esses canais listam os dongles em `branches` (o principal primeiro) |
 | `GET config` · `PUT config` | ler ou substituir a configuração inteira |
 | `POST import/rtl-airband` | converter e mesclar um `rtl_airband.conf` (simulação por padrão; `apply` para gravar) |
@@ -27,6 +27,8 @@ JSON de cada problema. Segredos só podem ser escritos.
 | `GET activity` | registro paginado: `channel`, `from`, `to`, `min_ms`, `with_file`, `aircraft` (endereço ICAO inteiro ou início do indicativo), `sort`, `order`, `limit`, `offset`; cada item traz `aircraft` (até 10 aeronaves próximas na abertura, a mais baixa primeiro: indicação, nunca afirmação) quando o hospedeiro fornece posições |
 | `GET activity/summary` | contadores e mapa por hora (`tz` em minutos) |
 | `GET/DELETE recordings/{id}` | ouvir ou apagar uma gravação (só dentro das pastas configuradas ou da pasta da vigia de emergência, `<dados>/emergency`) |
+| `GET discovery` | descoberta de frequências ativas, da memória: `{"on","min_hits","items":[...]}`; cada item `freq_hz`, `hits_today`, `hits`, `first`, `last`, `peak_snr_db`, `devices`, `on_now`; só as ouvidas ao menos `min_hits` vezes hoje, a mais de 10 kHz de um canal, não contínuas e não dispensadas, as mais ouvidas primeiro; `?all=1` acrescenta `heard` com tudo o que foi ouvido |
+| `DELETE discovery/{freq_hz}` | esconde uma sugestão até o receptor reiniciar (continua contando): `204`, `400 bad_freq`, `404 not_found` |
 | `GET iq-snippets` · `GET iq-snippets/file?path=` | lista e baixa os snippets de IQ (`.cs16` + sidecar `.json` do formato de arquivo IQ do fd-sdr; `503` sem capturador) |
 | `GET auth` · `POST auth/setup` · `POST auth/login` · `POST auth/logout` · `PUT auth/password` | login do programa independente (senha de 8 a 72 bytes; 5 erros em 5 minutos bloqueiam novas tentativas por um tempo) |
 | `POST calibrate/ppm` | mede o erro de frequência de um dispositivo numa portadora conhecida (`nominal_hz`; opcionais `device`, `near_hz` = onde ela aparece, até 50 kHz de distância, `span_hz` até 20000, `apply`); responde o erro em ppm e a correção que o anula, e com `apply` grava o `ppm` do dispositivo |
@@ -36,6 +38,6 @@ JSON de cada problema. Segredos só podem ser escritos.
 
 | Rota | Conteúdo |
 |---|---|
-| `ws/events` | JSON: níveis, abertura e fechamento do squelch, plano, estado dos dispositivos, passos do ganho inteligente (`gain`), ajustes da correção pela deriva (`ppm`) e, com alta prioridade, abertura e fechamento de um canal de vigia de emergência (`emg`, com `freq`) e, num canal com diversidade, a troca do dongle ouvido (`div`, com `dev`, `lvl`, `snr`) |
+| `ws/events` | JSON: níveis, abertura e fechamento do squelch, plano, estado dos dispositivos, passos do ganho inteligente (`gain`), ajustes da correção pela deriva (`ppm`) e, com alta prioridade, abertura e fechamento de um canal de vigia de emergência (`emg`, com `freq`) e, num canal com diversidade, a troca do dongle ouvido (`div`, com `dev`, `lvl`, `snr`); saúde de RF (`rf`, com `dev`, `ch` quando é de um canal, `state` = `rise`/`ok`/`reset`, `db` = subida, `lvl` = piso em dBFS); com detecção de voz, o fechamento de uma abertura sem voz traz `short: true` e `novoice: true` |
 | `ws/spectrum?device=&width=&fps=` | quadros binários de espectro de um dispositivo |
 | `ws/audio` | escuta ao vivo: envie `{"sub":["canal"]}` (até 16) e receba quadros binários em ADPCM ou PCM16 |

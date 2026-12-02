@@ -37,6 +37,12 @@
   var RECOMMENDED = 2048000;
   var BIAS_NOTE = { locked: "dev.bias_locked", confirmed: "dev.bias_confirmed", mismatch: "dev.bias_mismatch", unconfirmed: "dev.bias_unconfirmed", unverified: "dev.bias_unverified" };
 
+  // rfText: the RF-health line of a dongle (its noise floor, and the rise while the alarm is on).
+  function rfText(rf) {
+    var floor = Math.round(rf.floor_db);
+    return rf.alarm ? AB.t("dev.rf_alarm", { floor: floor, db: Math.round(rf.rise_db) }) : AB.t("dev.rf_ok", { floor: floor });
+  }
+
   function num(v, dec) {
     var s = (Math.round(v * Math.pow(10, dec)) / Math.pow(10, dec)).toFixed(dec);
     return AB.i18n && AB.i18n.lang && AB.i18n.lang() === "en" ? s : s.replace(".", ",");
@@ -175,6 +181,7 @@
       if (m && m.ppm && (m.ppm.offset || m.ppm.observations)) {
         kv.push({ k: AB.t("dev.kv_ppm_now"), v: AB.t("dev.ppm_now", { ppm: m.ppm.applied, drift: num(m.ppm.measured_ppm || 0, 2) }), mono: true });
       }
+      if (m && m.rf && m.rf.ready) kv.push({ k: AB.t("dev.kv_rf"), v: rfText(m.rf), mono: true });
       if (m && m.err && dc.enabled !== false) kv.push({ k: AB.t("dev.kv_error"), v: m.err, mono: false });
       var gains = caps && caps.gains_db && caps.gains_db.length ? caps.gains_db : null;
       cards.push({

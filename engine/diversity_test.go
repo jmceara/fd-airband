@@ -155,7 +155,7 @@ func TestCombiner_BestSNRAndOneStream(t *testing.T) {
 	if kinds[EventSquelch] != 2 || kinds[EventEmergency] != 2 || kinds[0] != 1 || kinds[EventBranch] > 4 {
 		t.Fatalf("events %v", kinds)
 	}
-	if act, brs, tx := r.c.metrics(); act == "" || len(brs) != 2 || tx != 1 {
+	if act, brs, tx, _ := r.c.metrics(); act == "" || len(brs) != 2 || tx != 1 {
 		t.Errorf("metrics %q %+v %d", act, brs, tx)
 	}
 }

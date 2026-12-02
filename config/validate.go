@@ -156,6 +156,15 @@ func (c *Config) Validate() error {
 	if c.Watch.IQSnippetMaxMB < 0 || c.Watch.IQSnippetMaxMB > 100_000 {
 		v.add("watch.iq_snippet_max_mb", "must be within 0..100000")
 	}
+	if c.Watch.DiscoveryMinHits < 0 || c.Watch.DiscoveryMinHits > 10_000 {
+		v.add("watch.discovery_min_hits", "must be within 0..10000")
+	}
+	if c.Watch.RFHealthRiseDB < 0 || c.Watch.RFHealthRiseDB > 40 {
+		v.add("watch.rf_health_rise_db", "must be within 0..40")
+	}
+	if c.Watch.RFHealthMinutes < 0 || c.Watch.RFHealthMinutes > 1440 {
+		v.add("watch.rf_health_minutes", "must be within 0..1440")
+	}
 
 	if c.Scan.DwellMs < 20 || c.Scan.DwellMs > 10000 {
 		v.add("scan.dwell_ms", "must be within 20..10000")

@@ -19,7 +19,7 @@
 | `scan` | `dwell_ms` (20–10000), `max_hold_s` (0–600), `priority_revisit_ms` (100–60000) | `120`, `30`, `1000` |
 | `web` | `listen`, `auth.enabled`, `auth.password_hash` (gravado só pela API) | `:8090`, ligado |
 | `transcription` | `mode`, `model`, `language`, `channels`, `url`; a transcrição ainda não existe | `off` |
-| `watch` | `emergency` (ausente = ligado), `aircraft` (ausente = ligado), `radius_km` (0–500), `iq_snippet` (ausente = desligado), `iq_snippet_max_mb` (0–100000) | ligado, ligado, `50`, desligado, `512` |
+| `watch` | `emergency` (ausente = ligado), `aircraft` (ausente = ligado), `radius_km` (0–500), `iq_snippet` (ausente = desligado), `iq_snippet_max_mb` (0–100000), `discovery` (ausente = ligado), `discovery_min_hits` (0–10000), `vad` (ausente = desligado), `rf_health` (ausente = ligado), `rf_health_rise_db` (0–40), `rf_health_minutes` (0–1440) | ligado, ligado, `50`, desligado, `512`, ligado, `3`, desligado, ligado, `6`, `10` |
 
 ### `watch`
 
@@ -34,6 +34,28 @@
   depuração. Memória: cerca de 128 KB por canal (até 64 canais) e no máximo 4 capturas em andamento (as demais são
   contadas como puladas). Disco: os mais antigos saem acima de `iq_snippet_max_mb` ou após 7 dias; nada é gravado com
   menos de 1 GB livre.
+- `discovery`: descoberta de frequências ativas. Dentro das janelas que os dongles já recebem, portadoras no raster do
+  airband (8,33 kHz, 108–137 MHz) que aparecem e somem em frequências sem canal são contadas por dia e sugeridas na aba
+  Canais e por `GET discovery` ("118,875 MHz ouvida 12× hoje"). Lê a FFT do channelizer, que já existe, no máximo 10
+  vezes por segundo por dongle (cerca de 8 µs por leitura num núcleo de desktop a 2,048 MS/s): nenhuma FFT a mais e
+  nenhuma concessão de espectro. Não são sugeridas: frequências a menos de 10 kHz de um canal, portadoras ouvidas menos
+  de `discovery_min_hits` vezes hoje, sinais contínuos (trechos de 2 minutos ou mais em média: um birdie, uma
+  radiodifusão) e os ±10 kHz em volta do centro da janela. Uma portadora vista por dois dongles (diversidade) conta uma
+  vez. Só em memória (reiniciar começa de novo).
+- `vad`: detecção de voz, o padrão de todos os canais (`channels[].vad` vale mais). Uma abertura sem voz — portadora
+  vazia, rajada de ruído, tom contínuo — não é gravada nem vai para o registro de atividade (o fechamento sai como
+  curto, com `novoice`). A decisão é tomada no fim da transmissão a partir do áudio que sai da cadeia de voz: a fala
+  faz o nível de quadros de 20 ms saltar para longe da média recente (sílabas, pausas entre palavras) e é audível;
+  ruído e portadora vazia mantêm o nível. Transmissões curtas demais para julgar são mantidas. Num canal com
+  diversidade julga o fluxo combinado, uma vez. **Canais de vigia de emergência nunca são filtrados** (um radiofarol
+  de socorro em 121,5 MHz é um tom varrido, não voz). Escuta ao vivo, saídas que não são arquivo e os snippets de IQ
+  continuam recebendo a abertura. Ao mudar, a cadeia do canal recomeça.
+- `rf_health`: saúde de RF. Acompanha o piso de ruído de cada dongle (por janela sintonizada, da mesma FFT da
+  descoberta) e de cada canal de janela fixa (a estimativa de ruído do squelch), em médias de 10 s, e gera o evento
+  `{"t":"rf"}` e o aviso no status quando ele sobe `rf_health_rise_db` dentro de `rf_health_minutes` (interferência
+  nova, antena com defeito, pré-amplificador queimado). Um passo de ganho (ganho inteligente ou ajuste novo), uma
+  correção de frequência nova ou uma janela que mudou recomeçam o histórico: as leituras são ignoradas por um minuto e
+  uma nova referência é montada, então um degrau proposital nunca alarma.
 
 ## `devices[]`
 
@@ -66,6 +88,7 @@
 | `advanced` | ausente = tudo automático: `bandwidth_hz`, `sync_am`, `notch`, `nr`, `nb`, `limiter`, `eq` |
 | `watch` | canal de vigia de emergência; ausente = pela frequência (ligado em 121,500 e 243,000 MHz) |
 | `area` | `{"lat","lon","radius_km"}` em graus decimais: onde está o tráfego do canal, para as aeronaves próximas; ausente = posição da estação dada pelo hospedeiro |
+| `vad` | detecção de voz neste canal (ausente = `watch.vad`): `true` mantém só as aberturas com voz, `false` mantém todas; ignorado num canal de vigia de emergência |
 | `diversity` | recepção em diversidade (ausente = `false`): se sobrar um dongle depois de cada janela ter o seu, ele também recebe a janela do canal (outra antena), só para os canais com diversidade; a cada 20 ms ouve-se o ramo de melhor SNR (histerese de 2 dB, crossfade de 5 ms). Um fluxo de áudio, um de IQ e uma sequência de eventos por canal. Sem dongle sobrando, não tem efeito |
 
 ## `mixers[]`

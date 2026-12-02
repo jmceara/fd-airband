@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"git.jonis.com.br/jmaurin/fd-airband/discover"
 	"git.jonis.com.br/jmaurin/fd-airband/planner"
 	"git.jonis.com.br/jmaurin/fd-sdr/device"
 	"git.jonis.com.br/jmaurin/fd-sdr/driver"
@@ -161,6 +162,8 @@ type Options struct {
 	onRetune func(dev string, window int, at time.Duration) // tests
 	onBlock  func(dev string, at time.Duration)             // tests: after every block
 	onActive func(dev string, active []string)              // tests: channels of the window just set
+	rfBucket time.Duration                                  // tests: RF-health bucket (0 = rfhealth default)
+	rfSettle time.Duration                                  // tests: RF-health settle time (0 = rfhealth default)
 }
 
 // Device states shown by Metrics.
@@ -217,6 +220,9 @@ type Engine struct {
 
 	divs    map[string]*combiner // diversity channels of the plan in force (under ctl)
 	divView atomic.Pointer[map[string]*combiner]
+
+	book  *discover.Book           // active-frequency discovery, shared by every dongle
+	smart atomic.Pointer[smartCfg] // discovery and RF-health switches in force
 }
 
 // New returns an engine with no configuration; call Apply.
@@ -238,7 +244,8 @@ func New(o Options) (*Engine, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	e := &Engine{o: o, ctx: ctx, cancel: cancel, jobs: make(chan job), kick: make(chan struct{}, 1),
-		slots: map[string]*slot{}, absent: map[string]bool{}, start: time.Now(), divs: map[string]*combiner{}}
+		slots: map[string]*slot{}, absent: map[string]bool{}, start: time.Now(), divs: map[string]*combiner{},
+		book: discover.NewBook(nil)}
 	e.hub.init()
 	empty := planner.Build(nil, nil, planner.Options{})
 	e.plan.Store(&empty)
@@ -274,6 +281,7 @@ func (e *Engine) Apply(cfg *config.Config) error {
 	}
 	e.cfg = cp
 	e.emergency.Store(cp.Watch.EmergencyOn())
+	e.applySmart(cp)
 	e.reconcileLocked()
 	return nil
 }
@@ -495,6 +503,10 @@ func (e *Engine) reconcileLocked() {
 	var pch []planner.Channel
 	for _, c := range cfg.Channels {
 		if c.Enabled {
+			// The effective voice-activity switch (the channel's own or watch.vad) is part of the chain's
+			// fingerprint, so a change reaches the chain.
+			on := cfg.VADOn(c)
+			c.VAD = &on
 			chs[c.ID] = c
 			pch = append(pch, planner.Channel{ID: c.ID, FreqHz: c.FreqHz, Priority: c.Priority, Diversity: c.Diversity})
 		}

@@ -36,6 +36,10 @@ const (
 	EventEmergency
 	// EventBranch: a diversity channel switched to the branch of Device (its SNRDB, LevelDB).
 	EventBranch
+	// EventRFHealth: the noise floor of Device's tuned window (Channel empty) or of one of its channels rose
+	// (State "rise", ValueDB the rise in dB within the configured window, LevelDB the floor in dBFS), fell back
+	// ("ok") or its history started over by design while alarmed ("reset": a gain step, a new correction).
+	EventRFHealth
 )
 
 // Event is something the activity log, the UI or an output reacts to.
@@ -49,7 +53,8 @@ type Event struct {
 	StreamAt time.Duration // channel stream time
 	Open     bool
 	Duration time.Duration // close: transmission length without hang
-	Short    bool          // close: shorter than min_tx (not worth recording)
+	Short    bool          // close: shorter than min_tx, or no voice (NoVoice): not worth recording
+	NoVoice  bool          // close: voice-activity detection heard no voice (Short is set too)
 	Cut      bool          // close: forced because the scan moved away
 	LevelDB  float64
 	SNRDB    float64

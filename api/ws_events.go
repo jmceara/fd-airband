@@ -26,29 +26,34 @@ const eventsQueue = 256
 //	{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":…,"lvl":…,"snr":…}   emergency watch channel
 //	{"t":"emg","ch":"emg","freq":121500000,"open":false,"ts":…,"dur_ms":…,"short":false,"cut":false}
 //	{"t":"div","ch":"twr","dev":"rtl1","ts":…,"lvl":…,"snr":…}   a diversity channel now heard through dongle rtl1
+//	{"t":"rf","dev":"rtl0","ts":…,"state":"rise","db":8.1,"lvl":-62.0}           RF health: the dongle's floor rose 8.1 dB
+//	{"t":"rf","ch":"twr","dev":"rtl0","ts":…,"state":"ok","db":1.0,"lvl":-70.2}  a channel's floor is back ("reset": history restarted)
+//
+// A close of a channel with voice-activity detection that heard no voice has "short":true and "novoice":true.
 //
 // ts is Unix milliseconds. The level lease (engine.WatchLevels) is held only
 // while the socket is open.
 type eventFrame struct {
-	T     string        `json:"t"`
-	Ch    any           `json:"ch,omitempty"`
-	Dev   string        `json:"dev,omitempty"`
-	TS    int64         `json:"ts,omitempty"`
-	Open  *bool         `json:"open,omitempty"`
-	Lvl   *float64      `json:"lvl,omitempty"`
-	SNR   *float64      `json:"snr,omitempty"`
-	DurMs *int64        `json:"dur_ms,omitempty"`
-	Short bool          `json:"short,omitempty"`
-	Cut   bool          `json:"cut,omitempty"`
-	Thr   *float64      `json:"thr,omitempty"`
-	State string        `json:"state,omitempty"`
-	DB    *float64      `json:"db,omitempty"`
-	Why   string        `json:"why,omitempty"`
-	PPM   *int          `json:"ppm,omitempty"`
-	Drift *float64      `json:"drift,omitempty"`
-	Freq  int64         `json:"freq,omitempty"`
-	Err   string        `json:"err,omitempty"`
-	Plan  *planner.Plan `json:"plan,omitempty"`
+	T       string        `json:"t"`
+	Ch      any           `json:"ch,omitempty"`
+	Dev     string        `json:"dev,omitempty"`
+	TS      int64         `json:"ts,omitempty"`
+	Open    *bool         `json:"open,omitempty"`
+	Lvl     *float64      `json:"lvl,omitempty"`
+	SNR     *float64      `json:"snr,omitempty"`
+	DurMs   *int64        `json:"dur_ms,omitempty"`
+	Short   bool          `json:"short,omitempty"`
+	NoVoice bool          `json:"novoice,omitempty"`
+	Cut     bool          `json:"cut,omitempty"`
+	Thr     *float64      `json:"thr,omitempty"`
+	State   string        `json:"state,omitempty"`
+	DB      *float64      `json:"db,omitempty"`
+	Why     string        `json:"why,omitempty"`
+	PPM     *int          `json:"ppm,omitempty"`
+	Drift   *float64      `json:"drift,omitempty"`
+	Freq    int64         `json:"freq,omitempty"`
+	Err     string        `json:"err,omitempty"`
+	Plan    *planner.Plan `json:"plan,omitempty"`
 }
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
@@ -73,7 +78,7 @@ func eventToFrame(ev engine.Event) (eventFrame, bool) {
 		if ev.Open {
 			f.Lvl, f.SNR = ptr(round1(ev.LevelDB)), ptr(round1(ev.SNRDB))
 		} else {
-			f.DurMs, f.Short, f.Cut = ptr(ev.Duration.Milliseconds()), ev.Short, ev.Cut
+			f.DurMs, f.Short, f.Cut, f.NoVoice = ptr(ev.Duration.Milliseconds()), ev.Short, ev.Cut, ev.NoVoice
 		}
 		return f, true
 	case engine.EventStuck:
@@ -90,6 +95,13 @@ func eventToFrame(ev engine.Event) (eventFrame, bool) {
 	case engine.EventBranch:
 		return eventFrame{T: "div", Ch: ev.Channel, Dev: ev.Device, TS: ts(ev.Time), Lvl: ptr(round1(ev.LevelDB)),
 			SNR: ptr(round1(ev.SNRDB))}, true
+	case engine.EventRFHealth:
+		f := eventFrame{T: "rf", Dev: ev.Device, TS: ts(ev.Time), State: ev.State, DB: ptr(round1(ev.ValueDB)),
+			Lvl: ptr(round1(ev.LevelDB))}
+		if ev.Channel != "" {
+			f.Ch = ev.Channel
+		}
+		return f, true
 	case engine.EventPPM:
 		return eventFrame{T: "ppm", Dev: ev.Device, TS: ts(ev.Time), PPM: ptr(ev.PPM), Drift: ptr(math.Round(ev.ValueDB*100) / 100)}, true
 	}

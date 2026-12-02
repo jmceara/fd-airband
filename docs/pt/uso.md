@@ -87,7 +87,17 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
   mesmo que nenhuma saída grave o canal. No modo Avançado, Ajustes → Alertas liga e desliga as vigias
   automáticas: alertas e gravação de emergência (ligado por padrão), aeronaves próximas (ligado, 50 km) e
   "Guardar o IQ de cada abertura" (desligado; 2 s antes a 2 s depois de cada abertura, para depuração,
-  listados por `GET iq-snippets`).
+  listados por `GET iq-snippets`). Outros três recursos automáticos têm a chave ali:
+  - "Sugerir frequências ativas" (ligado): frequências dentro da faixa que os dongles já recebem, sem canal,
+    ouvidas de novo e de novo, aparecem embaixo da tabela de canais na aba Canais ("118,875 MHz ouvida 12×
+    hoje"), com Adicionar (abre o formulário do canal com a frequência) e Dispensar.
+  - "Só aberturas com voz" (desligado): uma abertura sem voz — portadora vazia, ruído, tom contínuo — não é
+    gravada nem aparece na Atividade. Cada canal pode dizer o contrário nas configurações avançadas dele
+    ("Detecção de voz"); canais de emergência nunca são filtrados.
+  - "Vigiar o piso de ruído (saúde de RF)" (ligado, 6 dB em 10 minutos): quando o ruído de um dongle ou de um
+    canal sobe de repente — interferência nova, antena com defeito, amplificador queimado — a linha de status
+    avisa e o cartão do dongle mostra a subida ao lado do piso de ruído. Passos de ganho e correções novas não
+    são confundidos com defeito.
 
 Se os canais ocuparem uma faixa maior do que os receptores enxergam de uma vez, o receptor faz varredura
 entre grupos.

@@ -134,13 +134,18 @@
   }
 
   /* ---------- automatic watches (watch.*) ---------- */
-  // Every switch keeps its documented default when absent: emergency and aircraft on, IQ snippets off, radius 50 km.
+  // Every switch keeps its documented default when absent: emergency and aircraft on, IQ snippets off, radius 50 km;
+  // discovery and RF health on, voice-activity detection off, an RF alarm on a 6 dB rise within 10 minutes.
   // Only a value that differs from the default is written.
   var RADII = [10, 25, 50, 100];
+  var RISES = [3, 6, 10, 15];
+  var MINUTES = [5, 10, 30, 60];
   var GUARDS = [121500000, 243000000];
   function watchState(cfg) {
     var w = cfg.watch || {};
-    return { emergency: w.emergency !== false, aircraft: w.aircraft !== false, radius: w.radius_km || 50, snippet: !!w.iq_snippet };
+    return { emergency: w.emergency !== false, aircraft: w.aircraft !== false, radius: w.radius_km || 50, snippet: !!w.iq_snippet,
+      discovery: w.discovery !== false, vad: !!w.vad, rf: w.rf_health !== false, rise: w.rf_health_rise_db || 6,
+      minutes: w.rf_health_minutes || 10 };
   }
   function applyWatch(cfg, v) {
     var w = cfg.watch || (cfg.watch = {});
@@ -149,6 +154,12 @@
     var r = Number(v.radius);
     if (r > 0 && r !== 50) w.radius_km = r; else delete w.radius_km;
     if (v.snippet) w.iq_snippet = true; else delete w.iq_snippet;
+    if (v.discovery === false) w.discovery = false; else delete w.discovery;
+    if (v.vad) w.vad = true; else delete w.vad;
+    if (v.rf === false) w.rf_health = false; else delete w.rf_health;
+    var db = Number(v.rise), mn = Number(v.minutes);
+    if (db > 0 && db !== 6) w.rf_health_rise_db = db; else delete w.rf_health_rise_db;
+    if (mn > 0 && mn !== 10) w.rf_health_minutes = mn; else delete w.rf_health_minutes;
   }
   // isGuard: a frequency that is an emergency watch channel unless the channel says otherwise
   function isGuard(hz) { return GUARDS.indexOf(Number(hz)) >= 0; }
@@ -179,7 +190,7 @@
     remoteDevice: remoteDevice, claimDevice: claimDevice, sameUnit: sameUnit,
     fileOutputs: fileOutputs, recordings: recordings, applyRecordings: applyRecordings, setRecorded: setRecorded,
     emergencyOn: emergencyOn, setEmergency: setEmergency, EMERGENCY_HZ: EMERGENCY_HZ,
-    watchState: watchState, applyWatch: applyWatch, isGuard: isGuard, RADII: RADII,
+    watchState: watchState, applyWatch: applyWatch, isGuard: isGuard, RADII: RADII, RISES: RISES, MINUTES: MINUTES,
     transcription: transcription, applyTranscription: applyTranscription,
     sliderOfGain: sliderOfGain, gainOfSlider: gainOfSlider, uniqueId: uniqueId
   };

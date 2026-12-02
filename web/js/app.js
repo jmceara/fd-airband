@@ -120,12 +120,21 @@
     st.statusCls = cls;
     st.statusText = text;
   }
+  // rfAlarm names the first dongle or channel whose noise floor rose (RF health), or "".
+  function rfAlarm(devs, chs) {
+    var i;
+    for (i = 0; i < devs.length; i++) if (devs[i].rf && devs[i].rf.alarm) return devs[i].id;
+    for (i = 0; i < chs.length; i++) if (chs[i].rf && chs[i].rf.alarm) return chs[i].id;
+    return "";
+  }
   function renderStatus(s) {
     var eng = (s && s.engine) || {};
     var devs = eng.devices || [], chs = eng.channels || [];
     var running = devs.some(function (x) { return x.state === "running"; });
     if (running) setPill("ok", chs.length === 1 ? AB.t("status.receiving_one") : AB.t("status.receiving", { n: chs.length }));
     else setPill("warn", AB.t(devs.length ? "status.waiting" : "status.no_device"));
+    var noisy = rfAlarm(devs, chs);
+    if (running && noisy) setPill("warn", AB.t("status.rf_alarm", { name: noisy }));
     var load = 0;
     devs.forEach(function (x) { load += (x.load && x.load.total) || 0; });
     st.cpuShown = running;

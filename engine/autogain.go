@@ -195,6 +195,7 @@ func (p *pipeline) gainStep(open bool, at time.Time) {
 		p.e.logf("airband: device %s gain: %v", p.id, err)
 	}
 	p.gainSettle = cap(p.ring) + 2
+	p.rfRebase() // the floor moves with the gain by design
 	p.e.hub.publish(Event{Kind: EventGain, Device: p.id, Time: at, ValueDB: db, State: why})
 }
 

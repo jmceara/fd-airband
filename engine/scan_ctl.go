@@ -11,6 +11,7 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/demod"
 	"git.jonis.com.br/jmaurin/fd-airband/planner"
 	"git.jonis.com.br/jmaurin/fd-airband/squelch"
+	"git.jonis.com.br/jmaurin/fd-airband/vad"
 	"git.jonis.com.br/jmaurin/fd-sdr/channelizer"
 )
 
@@ -234,6 +235,9 @@ func (p *pipeline) newChain(c config.Channel, fp string) (*chanState, error) {
 	}
 	cs := &chanState{id: c.ID, fp: fp, freqHz: c.FreqHz, watch: c.WatchOn(), chain: ch, warm: p.warmSamples(),
 		div: p.asg.div[c.ID]}
+	if c.VAD != nil && *c.VAD && cs.div == nil { // a diversity channel is judged once, in its combiner
+		cs.vad = vad.New(p.asg.audioRate)
+	}
 	// Room for the hops of one block; append grows it once if a driver
 	// delivers bigger blocks.
 	cs.iq = make([]complex64, 0, 4096)
@@ -258,6 +262,9 @@ func (cs *chanState) sink(_ *channelizer.Channel, bb []complex64) {
 // not resume half-open on the next visit.
 func (p *pipeline) leaveWindow(cut bool) {
 	p.abortCal(ErrNotTuned)
+	if cut {
+		p.leaveDiscovery()
+	}
 	for _, cs := range p.active {
 		cs.pp.Reset()
 		cs.ppSNR = 0
@@ -294,12 +301,18 @@ func (p *pipeline) cutOpen(cs *chanState) {
 	if !sq.Open() || sq.Mode() == squelch.Off {
 		return
 	}
+	noVoice := cs.vad != nil && !cs.vad.Stop()
 	p.e.hub.publish(Event{Kind: EventSquelch, Device: p.id, Channel: cs.id, Time: cs.at,
-		StreamAt: sq.Now(), LevelDB: sq.LevelDBFS(), SNRDB: sq.SNRDB(), Cut: true})
+		StreamAt: sq.Now(), LevelDB: sq.LevelDBFS(), SNRDB: sq.SNRDB(), Cut: true, Short: noVoice, NoVoice: noVoice})
 	if s := p.e.o.Audio; s != nil {
-		s.Audio(AudioBlock{Channel: cs.id, Device: p.id, Rate: cs.chain.Config().AudioRate, Closed: true, At: cs.at})
+		s.Audio(AudioBlock{Channel: cs.id, Device: p.id, Rate: cs.chain.Config().AudioRate, Closed: true, Short: noVoice,
+			At: cs.at})
 	}
-	cs.transmissions++
+	if noVoice {
+		cs.noVoice++
+	} else {
+		cs.transmissions++
+	}
 	cs.chain.Reset()
 	cs.warm = p.warmSamples()
 }
