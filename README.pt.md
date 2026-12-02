@@ -164,6 +164,34 @@ Em desenvolvimento inicial. Já verificado: testes automáticos, uso com RTL-SDR
 **Ainda não verificado:** instalação pelos scripts em um Debian limpo, o pacote em um sistema real e o
 macOS em hardware.
 
+## Desempenho
+
+Uso de CPU comparado ao rtl_airband 7.0.1 no mesmo dongle (RTL-SDR, 2,048 MS/s), mesmos canais e
+ganho, um programa de cada vez, 5 minutos medidos depois de 2 minutos de aquecimento, % de um núcleo
+(todas as threads). Versão 0.1.0.22, dezembro de 2026.
+
+| Placa | Cenário | FD Airband | rtl_airband |
+|---|---|---|---|
+| Raspberry Pi 4, clock fixo em 1,5 GHz | 1 canal | 6,2 % | 5,9 % |
+| | 8 canais em 1,6 MHz | 16,1 % | 6,8 % |
+| | varredura de 6 canais | **5,5 %** | 6,2 % |
+| Raspberry Pi 4, governador padrão | 1 canal | 12,9 % | 9,8 % |
+| | 8 canais em 1,6 MHz | 30,0 % | 14,0 % |
+| | varredura de 6 canais | 13,2 % | 10,0 % |
+| Raspberry Pi 3B+, governador padrão | 1 canal | 19,4 % | 18,4 % |
+| | 8 canais em 1,6 MHz | 48,5 % | 22,4 % |
+| | varredura de 6 canais | 19,5 % | 18,9 % |
+
+Nenhuma amostra foi perdida em nenhuma execução, nem em uma hora seguida com 8 canais no Pi 4.
+Memória: cerca de 25 MB no Pi 4 e 50 MB no Pi 3 (rtl_airband: 14–16 MB). Em relação à versão anterior,
+a CPU caiu cerca de um terço (Pi 4 com o clock fixo; 8 canais no Pi 3 com o governador padrão:
+78 % → 48 %).
+
+Muitos canais ainda custam cerca do dobro do rtl_airband: cada canal nosso passa por um filtro de canal
+de 70 dB, enquanto o rtl_airband usa um bin da sua FFT como filtro. Baratear esse filtro sem perder
+seletividade é o próximo passo. O governador padrão (`ondemand`) baixa o clock quando a carga cai, então
+nessa configuração a porcentagem cai menos do que o trabalho.
+
 ## Sobre o nome
 
 O **fd** (mãe-da-lua, *Nyctibius griseus*) é uma ave noturna encontrada no Brasil e em boa parte das

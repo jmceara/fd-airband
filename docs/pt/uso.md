@@ -16,6 +16,26 @@ fd-airband -config airband.json -data ./dados -listen :8090
 | `-cpuprofile` | grava um perfil de CPU da execução neste arquivo (`go tool pprof`), concluído ao encerrar |
 | `-version` | mostra a versão |
 
+### Perfil da placa e uso de CPU
+
+Ao iniciar, o receptor lê o modelo da placa (`/proc/device-tree/model`) e escolhe um perfil:
+
+| Placa | Processadores Go (`GOMAXPROCS`) | Resolução do espectro | Limite de quadros do espectro |
+|---|---|---|---|
+| Raspberry Pi 3 / Zero 2 | começa em 1 | 250 Hz | 10 por segundo |
+| Raspberry Pi 4 / 400 / CM4 | começa em 1 | 125 Hz | 20 por segundo |
+| Raspberry Pi 5 / CM5 | começa em 1 | 125 Hz | 30 por segundo |
+| qualquer outra | padrão do Go (um por CPU) | 125 Hz | 30 por segundo |
+
+No Raspberry Pi o receptor roda com um processador Go e acrescenta outro enquanto o processamento de
+sinal usa mais de 60 % deles (e devolve abaixo de 30 %): com processadores ociosos, o agendador do Go
+gasta mais CPU acordando-os do que muitos canais custam. Definir `GOMAXPROCS` no ambiente desliga isso
+e usa o seu valor. Um programa que embute o receptor mantém a configuração dele.
+
+Outras coisas que mantêm a CPU baixa e que você vê em **Dispositivos**: um canal com o squelch fechado
+há um segundo pula o realce de voz até abrir de novo (o áudio que sai é o mesmo), e o espectro só é
+calculado enquanto alguém está olhando.
+
 ## Primeiro uso
 
 1. Abra `http://localhost:8090` e crie a senha de administrador.

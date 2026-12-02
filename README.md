@@ -164,6 +164,34 @@ Early development. Verified so far: the automated tests, use with RTL-SDR and wi
 **Not yet verified:** installation through the scripts on a clean Debian, the package on a real system,
 and macOS on hardware.
 
+## Performance
+
+CPU use against rtl_airband 7.0.1 on the same dongle (RTL-SDR, 2.048 MS/s), same channels and gain,
+programs run one at a time, 5 minutes measured after 2 minutes of warm-up, % of one core (all threads).
+Version 0.1.0.22, December 2026.
+
+| Board | Scenario | FD Airband | rtl_airband |
+|---|---|---|---|
+| Raspberry Pi 4, clock fixed at 1.5 GHz | 1 channel | 6.2 % | 5.9 % |
+| | 8 channels in 1.6 MHz | 16.1 % | 6.8 % |
+| | scan of 6 channels | **5.5 %** | 6.2 % |
+| Raspberry Pi 4, default governor | 1 channel | 12.9 % | 9.8 % |
+| | 8 channels in 1.6 MHz | 30.0 % | 14.0 % |
+| | scan of 6 channels | 13.2 % | 10.0 % |
+| Raspberry Pi 3B+, default governor | 1 channel | 19.4 % | 18.4 % |
+| | 8 channels in 1.6 MHz | 48.5 % | 22.4 % |
+| | scan of 6 channels | 19.5 % | 18.9 % |
+
+No samples were dropped in any run, nor in a one-hour run with 8 channels on the Pi 4. Memory: about
+25 MB on the Pi 4 and 50 MB on the Pi 3 (rtl_airband: 14–16 MB). Against the previous version the CPU
+fell by about a third (Pi 4 with the clock fixed; 8 channels on the Pi 3 with the default governor:
+78 % → 48 %).
+
+Many channels still cost about twice as much as rtl_airband: each of our channels goes through a
+70 dB channel filter, while rtl_airband uses one bin of its FFT as the filter. Making that filter
+cheaper without losing selectivity is the next step. The default (`ondemand`) governor lowers the
+clock when the load falls, so on that setting the percentage drops less than the work does.
+
 ## About the name
 
 The **fd** (common potoo, *Nyctibius griseus*) is a nocturnal bird found in Brazil and across much of
