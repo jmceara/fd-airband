@@ -300,13 +300,6 @@ func TestHTTP_Recordings(t *testing.T) {
 
 func TestHTTP_LaterTaskRoutesAndMethods(t *testing.T) {
 	r := newRig(t, rigOpts{})
-	for _, p := range []struct{ m, path string }{{"GET", "suggest?lat=1&lon=2&km=50"}} {
-		var eb errorBody
-		r.expect(p.m, p.path, nil, http.StatusNotImplemented).json(t, &eb)
-		if eb.Error != "not_implemented" || eb.Message == "" {
-			t.Errorf("%s: %+v", p.path, eb)
-		}
-	}
 	if got := r.do("DELETE", "status", nil); got.code != http.StatusMethodNotAllowed {
 		t.Errorf("DELETE status: %d", got.code)
 	}

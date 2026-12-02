@@ -165,6 +165,17 @@ func (c *Config) Validate() error {
 	if c.Watch.RFHealthMinutes < 0 || c.Watch.RFHealthMinutes > 1440 {
 		v.add("watch.rf_health_minutes", "must be within 0..1440")
 	}
+	if st := c.Station; st != nil {
+		if st.Lat < -90 || st.Lat > 90 {
+			v.add("station.lat", "must be within -90..90")
+		}
+		if st.Lon < -180 || st.Lon > 180 {
+			v.add("station.lon", "must be within -180..180")
+		}
+		if st.RadiusKm < 0 || st.RadiusKm > 300 {
+			v.add("station.radius_km", "must be within 0..300")
+		}
+	}
 	validateDisplay(v, c.Display)
 
 	if c.Scan.DwellMs < 20 || c.Scan.DwellMs > 10000 {

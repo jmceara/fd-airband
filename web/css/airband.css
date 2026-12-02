@@ -335,3 +335,9 @@ body.embed main{padding-block:12px 16px}
 .conn.ok{color:#22c55e}
 .conn.warn{color:#d97706}
 .conn.bad{color:#ef4444}
+/* nearby-airport suggestions (Channels tab) */
+.sugg-ap{border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.sugg-row{gap:6px;cursor:pointer}
+.sugg #sugPos{min-width:14em}
+.sugg .wr-hint{font-size:12px;color:var(--success)}
+.sugg .wr-err{font-size:12px;color:var(--danger)}

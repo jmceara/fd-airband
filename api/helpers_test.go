@@ -81,6 +81,7 @@ type rigOpts struct {
 	initial    *config.Config
 	devices    *device.Manager // nil = no device manager
 	serials    SerialWriter
+	station    func() (lat, lon float64, ok bool) // the host's station (GET suggest)
 }
 
 func newRig(t *testing.T, o rigOpts) *rig {
@@ -125,7 +126,8 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		t.Fatal(err)
 	}
 	r.h, err = New(Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
-		Devices: o.devices, Serials: o.serials, BaseDir: r.dir, Standalone: o.standalone, BcryptCost: bcrypt.MinCost})
+		Devices: o.devices, Serials: o.serials, BaseDir: r.dir, Standalone: o.standalone, BcryptCost: bcrypt.MinCost,
+		Station: o.station})
 	if err != nil {
 		t.Fatal(err)
 	}

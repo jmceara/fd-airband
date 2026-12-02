@@ -40,7 +40,10 @@ the same), and the spectrum is computed only while someone watches it.
 
 1. Open `http://localhost:8090` and create the admin password.
 2. The assistant lists the receivers found; accept them.
-3. Add channels on the **Channels** tab. You can import an `rtl_airband.conf` instead.
+3. "Suggest nearby airports" lists the airports around the station with their tower, ground, ATIS and approach
+   frequencies; the nearest one comes checked, so "Add" configures it at once. Without a known position, type it
+   (latitude, longitude) once: it is saved as `station`. You can also add channels by hand on the **Channels** tab or
+   import an `rtl_airband.conf`.
 
 ### Which dongles are used
 

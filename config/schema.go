@@ -34,7 +34,17 @@ type Config struct {
 	Transcription Transcription `json:"transcription"`
 	Watch         WatchSettings `json:"watch"`
 	Display       Display       `json:"display,omitzero"`
-	Web           Web           `json:"web"`
+	// Station is where the antenna is: the centre of the nearby-airport suggestions (GET suggest). Absent = the
+	// host's station position, when the host gives one (the standalone receiver asks for it in the assistant).
+	Station *Station `json:"station,omitempty"`
+	Web     Web      `json:"web"`
+}
+
+// Station is the antenna position in decimal degrees and the radius of the nearby-airport suggestions.
+type Station struct {
+	Lat      float64 `json:"lat"`
+	Lon      float64 `json:"lon"`
+	RadiusKm float64 `json:"radius_km,omitempty"` // 0 = 50 km
 }
 
 // Audio holds the global audio settings.

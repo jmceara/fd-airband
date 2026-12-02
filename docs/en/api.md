@@ -150,9 +150,29 @@ Both answer `503 no_snippets` where the receiver has no snippet capturer. A snip
 16-bit I/Q (`.cs16`) with an IQ-file sidecar (`center_hz` = the channel's frequency, `rate`, `captured_at`, `samples`,
 `source`): it replays through the fd-sdr `iqfile` driver.
 
-## Reserved routes
+## Nearby airports
 
-`GET suggest?lat&lon&km` answers `501 {"error":"not_implemented"}`.
+`GET suggest?km&max&lat&lon` lists the airports near the station with their airband frequencies, from an embedded
+copy of the OurAirports data (public domain; date in `date`). The centre is `lat`/`lon` when given, else the
+configuration's `station`, else the host application's station position; without any, `located` is `false` and
+`airports` is empty. `km` (1–300) defaults to `station.radius_km` or 50; `max` (1–50) to 15. Heliports come only when
+nothing else is in range.
+
+```json
+{"located": true, "from": "station", "lat": -23.43, "lon": -46.47, "km": 50,
+ "source": "OurAirports", "date": "2026-12-02",
+ "groups": ["twr","gnd","del","atis","app","ctr","info","wx","trf","other"],
+ "default_groups": ["twr","gnd","del","atis","app","info"],
+ "airports": [{"ident": "SBGR", "name": "…", "type": "large_airport", "country": "BR", "lat": -23.43127,
+   "lon": -46.46995, "dist_km": 0.4,
+   "freqs": [{"kind": "TWR", "group": "twr", "label": "GUARULHOS TWR", "mhz": "132.750",
+     "freq_hz": 132750000, "spacing": "25k", "channel": "gru"}]}]}
+```
+
+`from` is `query`, `station` or `host`; `kind` is the source's type and `group` sorts it; `mhz` is the published value
+(an 8.33 kHz channel by its designator, `spacing` `8.33k`) and `freq_hz` the real frequency; `channel` is the id of a
+configured channel within 1 kHz. Errors: `400 bad_position`, `bad_km`, `bad_max`. The data is parsed once and kept in
+memory; nothing is fetched from the network.
 
 ## Standalone login
 

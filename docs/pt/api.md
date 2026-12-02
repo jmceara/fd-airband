@@ -32,7 +32,7 @@ JSON de cada problema. Segredos só podem ser escritos.
 | `GET iq-snippets` · `GET iq-snippets/file?path=` | lista e baixa os snippets de IQ (`.cs16` + sidecar `.json` do formato de arquivo IQ do fd-sdr; `503` sem capturador) |
 | `GET auth` · `POST auth/setup` · `POST auth/login` · `POST auth/logout` · `PUT auth/password` | login do programa independente (senha de 8 a 72 bytes; 5 erros em 5 minutos bloqueiam novas tentativas por um tempo) |
 | `POST calibrate/ppm` | mede o erro de frequência de um dispositivo numa portadora conhecida (`nominal_hz`; opcionais `device`, `near_hz` = onde ela aparece, até 50 kHz de distância, `span_hz` até 20000, `apply`); responde o erro em ppm e a correção que o anula, e com `apply` grava o `ppm` do dispositivo |
-| `GET suggest` | reservada: responde `501` |
+| `GET suggest` | aeroportos perto da estação com as frequências de banda aérea (cópia embutida do OurAirports, domínio público): `?km` (1–300; padrão `station.radius_km` ou 50), `?max` (1–50; padrão 15), `?lat&lon` opcionais. Centro: `lat`/`lon` da consulta, senão `station` da configuração, senão a posição da estação do hospedeiro; sem nenhuma, `located: false` e lista vazia. Cada aeroporto traz `ident`, `name`, `type`, `country`, `lat`, `lon`, `dist_km` e `freqs` (`kind`, `group`, `label`, `mhz` como publicado, `freq_hz` real, `spacing`, `channel` = canal já configurado a menos de 1 kHz). Erros `400 bad_position`, `bad_km`, `bad_max` |
 
 ## WebSockets
 

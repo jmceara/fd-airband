@@ -23,6 +23,7 @@
 <script src="js/outputs.js" defer></script>
 <script src="js/settings.js" defer></script>
 <script src="js/wizard.js" defer></script>
+<script src="js/suggest.js" defer></script>
 <script src="js/scanner.js" defer></script>
 <script src="js/ui.js" defer></script>
 <script src="third_party/alpine.min.js" defer></script>
@@ -88,7 +89,7 @@
       <div class="wizard-box" x-data="abWizard" x-show="open" style="display:none">
         <div class="steps">
           <div class="card step"><div class="n">1</div><b x-text="title"></b><p class="muted small" x-text="text"></p><div class="row"><span class="pill" :class="pill.cls"><span class="dot"></span><span x-text="pill.text"></span></span><button class="btn sm primary" type="button" x-show="canUse" style="display:none" @click="choose()" data-i18n="wiz.choose">Choose the dongle</button><button class="btn sm" type="button" x-show="checked && sum && !sum.count" style="display:none" @click="rescan()" data-i18n="wiz.rescan">Look for devices</button></div></div>
-          <div class="card step"><div class="n">2</div><b data-i18n="wiz.s2_title">Where is the antenna?</b><p class="muted small" data-i18n="wiz.s2_text">The nearby airports are suggested from the position of your station. That arrives in the next update; for now type the frequency of the tower in the Channels tab.</p><button class="btn sm" type="button" disabled data-i18n="wiz.s2_button">Use another position</button></div>
+          <div class="card step"><div class="n">2</div><b data-i18n="wiz.s2_title">Where is the antenna?</b><p class="muted small" data-i18n="wiz.s2_text">The airports near your station are listed with their tower, ground, ATIS and approach frequencies; the nearest one comes ready to add. Without a known position, type it there once.</p><button class="btn sm primary" type="button" @click="$dispatch('ab:suggest')" data-i18n="wiz.s2_button">Suggest nearby airports</button></div>
           <div class="card step"><div class="n">3</div><b data-i18n="wiz.s3_title">What do you want to listen to?</b><p class="muted small" data-i18n="wiz.s3_text">Type the frequency of a tower (118.1, for example) or click the spectrum: the channel is added and plays in two clicks.</p><button class="btn sm primary" type="button" @click="finish()" x-text="hasChannels ? $t('wiz.s3_listen') : $t('wiz.s3_add')">Add the first channel</button></div>
         </div>
       </div>
@@ -192,7 +193,7 @@
     <section data-panel="channels" id="p-channels" role="tabpanel" aria-labelledby="t-channels" :class="{hidden: $store.app.tab !== 'channels'}">
       <div class="two" x-data="abChannelsTab">
         <div class="card">
-          <div class="card-h"><h3 data-i18n="tbl.title">Channels</h3><span class="sp" style="flex:1"></span><input type="file" x-ref="conf" accept=".conf,text/plain" hidden @change="importConf($event)"><button class="btn sm" type="button" @click="pickConf()" data-i18n="tbl.import">Import rtl_airband.conf</button><button class="btn sm" type="button" disabled id="suggBtn" :title="$t('tbl.suggest_soon')" data-i18n="tbl.suggest">Suggest nearby airports</button></div>
+          <div class="card-h"><h3 data-i18n="tbl.title">Channels</h3><span class="sp" style="flex:1"></span><input type="file" x-ref="conf" accept=".conf,text/plain" hidden @change="importConf($event)"><button class="btn sm" type="button" @click="pickConf()" data-i18n="tbl.import">Import rtl_airband.conf</button><button class="btn sm" type="button" id="suggBtn" @click="$dispatch('ab:suggest')" data-i18n="tbl.suggest">Suggest nearby airports</button></div>
           <div class="tbl-wrap">
             <table>
               <thead><tr><th data-i18n="tbl.name">Name</th><th data-i18n="tbl.freq">Frequency</th><th data-i18n="tbl.mode">Mode</th><th data-i18n="tbl.state">Status</th><th data-i18n="tbl.record">Record</th><th></th></tr></thead>
@@ -202,6 +203,29 @@
                 </template>
               </tbody>
             </table>
+          </div>
+          <div class="card-b stack sugg" id="suggCard" x-data="abSuggest" x-show="open" style="display:none" @ab:suggest.window="show()">
+            <div class="row"><b data-i18n="sug.title">Airports near the station</b><span class="muted small" x-text="where"></span><span class="sp" style="flex:1"></span><button class="btn sm" type="button" @click="close()" data-i18n="sug.close">Close</button></div>
+            <p class="muted small" x-show="busy" data-i18n="sug.loading">Looking for airports…</p>
+            <span class="wr-err" role="alert" x-show="err" x-text="err"></span>
+            <span class="wr-hint" role="status" x-show="msg && !busy" x-text="msg"></span>
+            <div class="row" x-show="!busy && askPos">
+              <label class="small" for="sugPos" data-i18n="sug.pos">Antenna position (latitude, longitude)</label>
+              <input id="sugPos" class="mono" type="text" x-model="pos" placeholder="-23.4356, -46.4731" @keydown.enter="usePos()">
+              <select id="sugKm" x-model.number="km" :aria-label="$t('sug.radius')"><template x-for="r in radii" :key="r"><option :value="r" :selected="r === km" x-text="r + ' km'"></option></template></select>
+              <button class="btn sm primary" type="button" :disabled="busy" @click="usePos()" data-i18n="sug.use_pos">Use this position</button>
+            </div>
+            <p class="muted small" x-show="!busy && v && v.located && !v.airports.length" data-i18n="sug.none">No airport with airband frequencies within this radius.</p>
+            <template x-for="a in (v ? v.airports : [])" :key="a.ident">
+              <div class="sugg-ap">
+                <div class="row"><b class="mono" x-text="a.ident"></b><span x-text="a.name"></span><span class="sp" style="flex:1"></span><span class="muted small" x-text="a.dist"></span></div>
+                <template x-for="r in a.rows" :key="r.key">
+                  <label class="row small sugg-row"><input type="checkbox" x-model="r.on" :disabled="!!r.channel"><span class="chip" x-text="r.kind"></span><span class="mono" x-text="r.mhzText"></span><span class="muted" x-text="r.label"></span><span class="muted" x-show="r.channel" x-text="$t('sug.have')"></span></label>
+                </template>
+              </div>
+            </template>
+            <div class="row" x-show="v && v.located"><button class="btn sm" type="button" @click="askPos = !askPos" data-i18n="sug.other_pos">Use another position</button><span class="sp" style="flex:1"></span><button class="btn sm primary" type="button" :disabled="!count || busy" @click="add()" x-text="$t('sug.add', {n: count})"></button></div>
+            <span class="hint" x-show="v" x-text="$t('sug.source', {date: v ? v.date : ''})"></span>
           </div>
           <div class="card-b stack" id="discCard" x-data="abDiscover" x-show="on && items.length" style="display:none">
             <b data-i18n="disc.title">Heard here, not in your list</b>

@@ -21,6 +21,12 @@
 | Inter font (`web/fonts/Inter-*.woff2`) | SIL Open Font License 1.1 | `web/fonts/Inter-OFL.txt` |
 | JetBrains Mono font (`web/fonts/JetBrainsMono-*.woff2`) | SIL Open Font License 1.1 | `web/fonts/JetBrainsMono-OFL.txt` |
 
+## Embedded data
+
+| Data | Licence | Notice |
+|---|---|---|
+| OurAirports airports and frequencies, downloaded 2026-12-02 (`suggest/data/airports.tsv.gz`, a subset: airports with a 118–137 MHz frequency) | Public domain | https://ourairports.com/data/ — details in `suggest/data/SOURCE.md` |
+
 ## Used at run time, not included and not linked
 
 | Software | Licence | Used for |

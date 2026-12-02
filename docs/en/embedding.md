@@ -28,7 +28,8 @@ Two optional `app.Options` connect the receiver to what the host application kno
 - `Aircraft watch.AircraftSource`: `Aircraft() []watch.Aircraft` returns the aircraft the host tracks now (`Hex`,
   `Callsign`, `Lat`, `Lon`, `AltFt`, `Seen`). It is called on the activity log's goroutine at every opening, so it must
   answer from memory. When the same value also implements `watch.StationSource` (`Station() (lat, lon, ok)`), channels
-  without an `area` use the station position. With it, every transmission stores the aircraft near its channel
+  without an `area` use the station position, which is also the centre of the nearby-airport suggestions when the
+  configuration has no `station`. With it, every transmission stores the aircraft near its channel
   (`watch.aircraft`); without it the feature is absent and the UI hides it.
 - `Alerts watch.AlertSink`: receives a `watch.Alert` for every opening and closing of an emergency watch channel
   (`Channel`, `Label`, `FreqHz`, `Open`, `At`, `Duration`, `LevelDB`, `SNRDB`…) so the host can forward it (MQTT,

@@ -51,6 +51,9 @@ type Options struct {
 	// Aircraft says the host supplies aircraft positions: the "who was on the
 	// air" correlation is available (shown in GET status).
 	Aircraft bool
+	// Station gives the host's own station position, the centre of GET suggest when the configuration has no
+	// station (nil: only the configured one).
+	Station func() (lat, lon float64, ok bool)
 	// Snippets serves the IQ snippets routes and their status (nil: 503).
 	Snippets *output.IQSnippets
 	// BaseDir resolves a relative file-output dir, exactly as
@@ -149,7 +152,7 @@ func (h *Handler) routes() {
 	r("POST calibrate/ppm", h.postCalibratePPM)
 	r("GET iq-snippets", h.getSnippets)
 	r("GET iq-snippets/file", h.getSnippetFile)
-	r("GET suggest", notYet)
+	r("GET suggest", h.getSuggest)
 	r("GET discovery", h.getDiscovery)
 	r("DELETE discovery/{freq}", h.deleteDiscovery)
 	r("POST import/rtl-airband", h.postImportRTLAirband)
@@ -165,11 +168,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mux.ServeHTTP(w, r)
-}
-
-// notYet answers a reserved route whose feature does not exist yet.
-func notYet(w http.ResponseWriter, _ *http.Request) {
-	writeError(w, http.StatusNotImplemented, "not_implemented", "not available yet")
 }
 
 // errorBody is every error response.

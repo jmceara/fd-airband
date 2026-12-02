@@ -40,7 +40,10 @@ calculado enquanto alguém está olhando.
 
 1. Abra `http://localhost:8090` e crie a senha de administrador.
 2. O assistente lista os receptores encontrados; aceite-os.
-3. Adicione canais na aba **Canais**. Se preferir, importe um `rtl_airband.conf`.
+3. "Sugerir aeroportos próximos" lista os aeroportos em volta da estação com as frequências de torre, solo, ATIS e
+   aproximação; o mais próximo já vem marcado, e "Adicionar" o configura de uma vez. Sem posição conhecida, digite-a
+   (latitude, longitude) uma vez: ela fica gravada como `station`. Também dá para criar canais à mão na aba **Canais**
+   ou importar um `rtl_airband.conf`.
 
 ### Quais dongles são usados
 

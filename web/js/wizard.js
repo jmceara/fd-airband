@@ -1,7 +1,7 @@
 /* Airband UI: the first-use assistant: three steps, no technical word.
  *
  *   1. which dongles were found (when some are not in the configuration, a button to the Devices tab to choose)
- *   2. where the antenna is (the position arrives with the nearby-airports suggestions, not available yet: the step says so)
+ *   2. where the antenna is: its button opens the nearby-airport suggestions (suggest.js) on the Channels tab
  *   3. what to listen to: the button goes to the Channels tab (no channel yet) or to Listen
  *
  * It opens by itself, on the Listen tab, while no channel is configured and the assistant was not finished in this browser

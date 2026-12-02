@@ -206,7 +206,8 @@ func New(o Options) (*Receiver, error) {
 
 	r.h, err = api.New(api.Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
 		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
-		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips})
+		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips,
+		Station: stationOf(o.Aircraft)})
 	if err != nil {
 		return fail(err)
 	}
@@ -354,5 +355,13 @@ func (r *Receiver) Close() error {
 			_ = r.store.Close()
 		}
 	})
+	return nil
+}
+
+// stationOf is the host's station position for GET suggest, when its aircraft source knows it (nil otherwise).
+func stationOf(src watch.AircraftSource) func() (lat, lon float64, ok bool) {
+	if s, is := src.(watch.StationSource); is {
+		return s.Station
+	}
 	return nil
 }

@@ -41,6 +41,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `transcription` | object | off | Speech-to-text settings (read and validated; transcription is not available yet). |
 | `watch` | object | see below | The automatic watches: emergency alerts, aircraft nearby, IQ snippets. |
 | `display` | object | absent = automatic | How the web interface draws the spectrum and the waterfall (see below). |
+| `station` | object | absent | Where the antenna is, `{"lat","lon","radius_km"?}` in decimal degrees (`lat` `-90..90`, `lon` `-180..180`, `radius_km` `0..300`, 0 or absent = 50 km): the centre of the nearby-airport suggestions. Absent = the host application's station position, when it gives one. Written by "Use this position" in the suggestions panel. |
 | `web` | object | see below | Standalone web server and login (ignored when embedded). |
 
 ## `audio`

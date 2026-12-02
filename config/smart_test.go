@@ -43,3 +43,22 @@ func TestSmartWatchDefaultsAndVAD(t *testing.T) {
 		t.Fatalf("validation %v", err)
 	}
 }
+
+// station: the antenna position of the nearby-airport suggestions, validated like a channel's area.
+func TestStationValidation(t *testing.T) {
+	for _, st := range []Station{{Lat: 91}, {Lat: -91}, {Lon: 181}, {Lon: -181}, {Lat: 1, Lon: 1, RadiusKm: -1}, {Lat: 1, Lon: 1, RadiusKm: 301}} {
+		c := Default()
+		c.Station = &st
+		if c.Validate() == nil {
+			t.Errorf("accepted %+v", st)
+		}
+	}
+	c := Default()
+	c.Station = &Station{Lat: -23.4, Lon: -46.5, RadiusKm: 80}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if Default().Station != nil {
+		t.Error("the default has a station")
+	}
+}

@@ -29,7 +29,8 @@ Duas opções de `app.Options` ligam o receptor ao que a aplicação hospedeira 
 - `Aircraft watch.AircraftSource`: `Aircraft() []watch.Aircraft` devolve as aeronaves que o hospedeiro rastreia agora
   (`Hex`, `Callsign`, `Lat`, `Lon`, `AltFt`, `Seen`). É chamada na goroutine do registro de atividade a cada abertura e
   deve responder da memória. Se o mesmo valor implementar `watch.StationSource` (`Station() (lat, lon, ok)`), canais sem
-  `area` usam a posição da estação. Com ela, cada transmissão guarda as aeronaves próximas do canal; sem ela o recurso
+  `area` usam a posição da estação, que também é o centro da sugestão de aeroportos próximos quando a configuração não
+  tem `station`. Com ela, cada transmissão guarda as aeronaves próximas do canal; sem ela o recurso
   fica ausente e a interface o esconde.
 - `Alerts watch.AlertSink`: recebe um `watch.Alert` a cada abertura e fechamento de um canal de vigia de emergência
   (`Channel`, `Label`, `FreqHz`, `Open`, `At`, `Duration`, `LevelDB`, `SNRDB`…) para o hospedeiro repassar (MQTT,
