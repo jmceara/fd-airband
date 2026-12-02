@@ -19,16 +19,29 @@ import (
 //     quantisation noise plus gainFloorMarginDB, the weak signals are lost in
 //     the converter: one step up, if nothing clipped (below gainClipLow).
 //
-// At most one step per gainWindow, never while a squelch is open (a level jump
-// in the middle of a transmission is heard, and the squelch would follow it),
-// and after a step down no step up for gainUpHold, so it does not oscillate
-// around the clipping point.
+// At most one step per gainWindow. Every step is handed to the squelches of the
+// dongle (Squelch.ShiftGain), so a step up does not look like a carrier. A step
+// down for clipping is taken even while a squelch is open (an overloaded ADC
+// spoils the transmission anyway); a step up waits for the squelches to close,
+// but no longer than gainOpenDefer, so a channel that stays open (a stuck
+// carrier, a busy frequency) cannot hold the gain where it is forever. After a
+// step down no step up for gainUpHold, so it does not oscillate around the
+// clipping point.
+//
+// The ceiling: after a step up of S dB the next window compares the noise floor
+// with the one before. If it rose by gainUselessRise·S or more, the noise is the
+// antenna's and the tuner's, not the converter's: the extra gain bought no
+// sensitivity, only less headroom. The step is undone and no step up is tried
+// for gainCeilHold.
 const (
 	gainWindow        = 10 * time.Second
 	gainUpHold        = 2 * time.Minute
 	gainClipHigh      = 1e-3 // 0.1 %
 	gainClipLow       = 1e-5
-	gainFloorMarginDB = 15.0
+	gainFloorMarginDB = 10.0
+	gainOpenDefer     = 30 * time.Second
+	gainUselessRise   = 0.8
+	gainCeilHold      = 15 * time.Minute
 	gainStartDB       = 30.0
 	// gainStatsEvery: the statistics read one block in this many (they decide every 10 s; reading every
 	// byte of every block would cost the Raspberry Pi more than the decision is worth).
@@ -69,6 +82,12 @@ type gainController struct {
 	floor    float64 // quietest block's power (full scale), 0 = none yet
 	steps    uint64
 
+	deferFrom time.Duration // stream time a finished window started waiting for the squelches (-1 = not waiting)
+	// after a step up: the floor before it and the step's size, judged by the next window
+	upFloorDB float64
+	upStepDB  float64
+	upJudge   bool
+
 	// last window, for the metrics
 	lastClip  float64
 	lastFloor float64
@@ -82,7 +101,7 @@ func newGainController(table []float64) *gainController {
 	}
 	t := slices.Clone(table)
 	slices.Sort(t)
-	c := &gainController{table: t, lastFloor: math.Inf(-1)}
+	c := &gainController{table: t, lastFloor: math.Inf(-1), deferFrom: -1}
 	for i, v := range t {
 		if math.Abs(v-gainStartDB) < math.Abs(t[c.idx]-gainStartDB) {
 			c.idx = i
@@ -104,25 +123,40 @@ func (c *gainController) observe(clipped, total int, power float64) {
 }
 
 // decide runs after a block at stream time now; open says whether a squelch
-// of this dongle is open. It returns the new gain and why ("clip" or "floor")
-// when it takes a step.
+// of this dongle is open. It returns the new gain and why ("clip", "floor" or
+// "ceiling") when it takes a step.
 func (c *gainController) decide(now time.Duration, open bool) (db float64, why string, step bool) {
 	if now-c.winStart < gainWindow || c.total == 0 {
 		return 0, "", false
 	}
-	if open {
-		return 0, "", false // keep gathering; decide once the transmission ended
-	}
 	clip := float64(c.clipped) / float64(c.total)
+	if open && clip <= gainClipHigh {
+		// Nothing urgent: keep gathering and decide once the transmission ended, unless a squelch stays
+		// open past gainOpenDefer (then it is not a transmission worth protecting from a level jump).
+		if c.deferFrom < 0 {
+			c.deferFrom = now
+		}
+		if now-c.deferFrom < gainOpenDefer {
+			return 0, "", false
+		}
+	}
+	c.deferFrom = -1
 	floorDB := 10 * math.Log10(c.floor)
 	c.lastClip, c.lastFloor = clip, floorDB
 	c.winStart, c.clipped, c.total, c.floor = now, 0, 0, 0
+	judge := c.upJudge
+	c.upJudge = false
 	switch {
 	case clip > gainClipHigh && c.idx > 0:
 		c.idx--
 		c.upAfter = now + gainUpHold
 		why = "clip"
+	case judge && c.idx > 0 && floorDB-c.upFloorDB >= gainUselessRise*c.upStepDB:
+		c.idx--
+		c.upAfter = now + gainCeilHold
+		why = "ceiling"
 	case clip < gainClipLow && floorDB < adcNoiseDBFS+gainFloorMarginDB && c.idx < len(c.table)-1 && now >= c.upAfter:
+		c.upFloorDB, c.upStepDB, c.upJudge = floorDB, c.table[c.idx+1]-c.table[c.idx], true
 		c.idx++
 		why = "floor"
 	default:
@@ -177,6 +211,10 @@ func (p *pipeline) gainStats(b *driver.Block) {
 		p.gainSettle--
 		return
 	}
+	if p.gainShift != 0 {
+		p.shiftSquelch(p.gainShift)
+		p.gainShift = 0
+	}
 	if p.gainBlocks++; p.gainBlocks%gainStatsEvery != 0 {
 		return
 	}
@@ -187,9 +225,18 @@ func (p *pipeline) gainStats(b *driver.Block) {
 
 // gainStep applies the controller's decision after a block.
 func (p *pipeline) gainStep(open bool, at time.Time) {
+	prev := p.gc.gainDB()
 	db, why, ok := p.gc.decide(p.streamTime(), open)
 	if !ok {
 		return
+	}
+	// The squelches move with the step, at the side of the settle that never raises their SNR: a step up at once
+	// (the blocks still at the old gain only look quieter), a step down once the blocks captured at the old gain are
+	// through (before, they would look louder than the lowered floor and open the channel).
+	if d := db - prev; d > 0 {
+		p.shiftSquelch(d)
+	} else {
+		p.gainShift += d
 	}
 	if err := p.dev.SetGain(driver.GainSpec{Mode: driver.GainDB, DB: db}); err != nil {
 		p.e.logf("airband: device %s gain: %v", p.id, err)
@@ -197,6 +244,14 @@ func (p *pipeline) gainStep(open bool, at time.Time) {
 	p.gainSettle = cap(p.ring) + 2
 	p.rfRebase() // the floor moves with the gain by design
 	p.e.hub.publish(Event{Kind: EventGain, Device: p.id, Time: at, ValueDB: db, State: why})
+}
+
+// shiftSquelch hands a gain step of db to the squelch of every chain of the
+// dongle (pipeline goroutine; the chains are idle between blocks).
+func (p *pipeline) shiftSquelch(db float64) {
+	for _, cs := range p.chains {
+		cs.chain.Squelch().ShiftGain(db)
+	}
 }
 
 // gainMetrics says how the gain is controlled now.

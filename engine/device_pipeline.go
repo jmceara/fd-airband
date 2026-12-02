@@ -157,8 +157,9 @@ type pipeline struct {
 	// smart gain (nil: the tuner's AGC or a fixed gain) and frequency correction
 	gc         *gainController
 	gainBlocks int
-	gainSettle int  // blocks still captured at the previous gain after a step (ring + one in the driver's hand)
-	notCU8     bool // the stream is not 8-bit: smart gain does not apply
+	gainSettle int     // blocks still captured at the previous gain after a step (ring + one in the driver's hand)
+	gainShift  float64 // dB of a step down still to hand to the squelches once gainSettle ran out
+	notCU8     bool    // the stream is not 8-bit: smart gain does not apply
 	drift      *calib.Drift
 	driftEst   float64
 	ppmOffset  int // added by drift tracking to the configured correction

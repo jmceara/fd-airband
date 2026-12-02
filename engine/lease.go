@@ -25,7 +25,7 @@ const (
 	// EventDevice: a dongle changed state (State, Err).
 	EventDevice
 	// EventGain: smart gain stepped the tuner gain to ValueDB; State says why
-	// ("clip": the ADC clipped, "floor": the noise floor sat under the ADC noise).
+	// ("clip": the ADC clipped, "floor": the noise floor sat under the ADC noise, "ceiling": the last step up only raised the noise and was undone).
 	EventGain
 	// EventPPM: drift tracking moved the correction in force to PPM; ValueDB is
 	// the residual error it estimates afterwards, in ppm.

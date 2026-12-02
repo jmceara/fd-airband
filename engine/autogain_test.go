@@ -25,7 +25,7 @@ func TestCU8Stats_CountsClippedAndPower(t *testing.T) {
 	}
 }
 
-func TestGainController_StepsAtMostOncePerWindowAndNeverWhileOpen(t *testing.T) {
+func TestGainController_StepsAtMostOncePerWindow(t *testing.T) {
 	if newGainController([]float64{10}) != nil {
 		t.Fatal("a one-entry table cannot be stepped")
 	}
@@ -49,16 +49,18 @@ func TestGainController_StepsAtMostOncePerWindowAndNeverWhileOpen(t *testing.T) 
 	if db, why, ok := c.decide(now, false); !ok || db != 20 || why != "clip" {
 		t.Fatalf("step %v %q %v", db, why, ok)
 	}
-	// clipping while a squelch is open: the window ends but nothing moves until it closes
-	for i := 0; i < 120; i++ {
+	// clipping while a squelch is open: an overloaded converter spoils the transmission anyway, so it steps down
+	for i := 0; i < 99; i++ {
 		now += 100 * time.Millisecond
 		clip(1)
 		if _, _, ok := c.decide(now, true); ok {
-			t.Fatal("stepped during a transmission")
+			t.Fatal("stepped before the window ended")
 		}
 	}
-	if db, _, ok := c.decide(now, false); !ok || db != 10 {
-		t.Fatalf("after the transmission: %v %v", db, ok)
+	now += 100 * time.Millisecond
+	clip(1)
+	if db, _, ok := c.decide(now, true); !ok || db != 10 {
+		t.Fatalf("clipping during a transmission: %v %v", db, ok)
 	}
 	// no clipping and a floor under the ADC noise: up — but only after the hold that follows a step down
 	quiet := math.Pow(10, (adcNoiseDBFS+3)/10)
@@ -82,8 +84,9 @@ func TestGainController_StepsAtMostOncePerWindowAndNeverWhileOpen(t *testing.T) 
 	if m.Mode != GainModeSmart || m.DB != 20 || m.FloorDBFS > adcNoiseDBFS+gainFloorMarginDB {
 		t.Fatalf("metrics %+v", m)
 	}
-	// a floor well above the ADC noise and no clipping: it stays (from the first window holding only such blocks)
-	c.winStart, c.clipped, c.total, c.floor = now, 0, 0, 0
+	// a floor well above the ADC noise and no clipping: it stays (from the first window holding only such blocks; the
+	// judgement of the last step up is dropped, the jump to -13 dBFS here is the test's, not the step's)
+	c.winStart, c.clipped, c.total, c.floor, c.upJudge = now, 0, 0, 0, false
 	for i := 0; i < 200; i++ {
 		now += 100 * time.Millisecond
 		c.observe(0, 1000, noisy)
@@ -166,5 +169,124 @@ func TestEngine_SmartGainLeavesFixedGainAndWideFormats(t *testing.T) {
 	}
 	if calls := wide.gainCalls(); len(calls) != 1 || calls[0].Mode != driver.GainAuto {
 		t.Fatalf("cf32 receiver: %+v", calls)
+	}
+}
+
+// TestGainController_OpenSquelchDefersAStepUpAtMost30s_Regression1202: a
+// squelch that stays open (it opened on the noise of the previous step) used
+// to freeze the controller for good; now it waits gainOpenDefer and decides.
+func TestGainController_OpenSquelchDefersAStepUpAtMost30s_Regression1202(t *testing.T) {
+	c := newGainController([]float64{10, 20, 30, 40})
+	quiet := math.Pow(10, (adcNoiseDBFS+3)/10)
+	var now time.Duration
+	feed := func(d time.Duration, open bool) (bool, time.Duration) {
+		for end := now + d; now < end; {
+			now += 100 * time.Millisecond
+			c.observe(0, 1000, quiet)
+			if _, _, ok := c.decide(now, open); ok {
+				return true, now
+			}
+		}
+		return false, now
+	}
+	if ok, _ := feed(gainWindow-time.Millisecond, true); ok {
+		t.Fatal("stepped before the window ended")
+	}
+	ok, at := feed(gainOpenDefer+2*time.Second, true)
+	if !ok || c.gainDB() != 40 {
+		t.Fatalf("a squelch open for good held the step up: ok %v gain %v", ok, c.gainDB())
+	}
+	if at < gainWindow+gainOpenDefer-time.Second {
+		t.Fatalf("stepped after %v, before the defer ran out", at)
+	}
+}
+
+// TestGainController_UndoesAStepUpThatOnlyRaisedTheNoise: when the floor
+// follows the gain dB for dB the extra gain bought nothing; the controller
+// goes back and does not try again for gainCeilHold. A step up that lifted
+// the floor by less (the converter's noise still mattered) stays.
+func TestGainController_UndoesAStepUpThatOnlyRaisedTheNoise(t *testing.T) {
+	c := newGainController([]float64{20, 30, 33})
+	floorDB := adcNoiseDBFS + 5
+	var now time.Duration
+	window := func() (float64, string, bool) {
+		for {
+			now += 100 * time.Millisecond
+			c.observe(0, 1000, math.Pow(10, floorDB/10))
+			if db, why, ok := c.decide(now, false); ok || now-c.winStart == 0 {
+				return db, why, ok
+			}
+		}
+	}
+	if db, why, ok := window(); !ok || db != 33 || why != "floor" {
+		t.Fatalf("first window: %v %q %v", db, why, ok)
+	}
+	floorDB += 2.9 // the 3 dB step lifted the floor 2.9 dB: the antenna's noise
+	if db, why, ok := window(); !ok || db != 30 || why != "ceiling" {
+		t.Fatalf("judge window: %v %q %v", db, why, ok)
+	}
+	if c.upAfter != now+gainCeilHold {
+		t.Fatalf("hold %v", c.upAfter-now)
+	}
+	floorDB -= 2.9
+	for now < c.upAfter-gainWindow {
+		if _, _, ok := window(); ok {
+			t.Fatalf("stepped up during the ceiling hold (%v)", now)
+		}
+	}
+
+	// the same step lifting the floor 1 dB: the converter's noise still dominated, the step stays
+	d := newGainController([]float64{20, 30, 33})
+	c, now, floorDB = d, 0, adcNoiseDBFS+2
+	if _, why, ok := window(); !ok || why != "floor" {
+		t.Fatalf("second controller first window: %q %v", why, ok)
+	}
+	floorDB += 1
+	if _, why, ok := window(); ok {
+		t.Fatalf("a useful step was undone (%q)", why)
+	}
+	if c.gainDB() != 33 {
+		t.Fatalf("gain %v", c.gainDB())
+	}
+}
+
+// TestEngine_SmartGainStepUpDoesNotOpenTheSquelch_Regression1202: a quiet
+// 8-bit dongle is stepped up 10 dB (its floor sits under the converter's noise
+// + 10 dB) and back down when the floor follows (the ceiling); every chain of
+// the dongle hears of each step, so the noise that is now 10 dB louder does not
+// open the channel's squelch (9 dB in auto mode).
+// Before, the squelch floor rose at most 0.5 dB/s, opened on noise and held the
+// gain there for good.
+func TestEngine_SmartGainStepUpDoesNotOpenTheSquelch_Regression1202(t *testing.T) {
+	checkGoroutines(t)
+	dev := newSynth("d0", testRate, 4096)
+	dev.cu8, dev.gains = true, []float64{0, 10, 20, 30, 40, 50}
+	dev.noise = 1.8e-4 // the floor ~-40 dBFS at 30 dB (just under the converter's noise + 10 dB), 10 dB more at 40 dB
+	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4})
+	ev, cancel := e.Subscribe(4096)
+	defer cancel()
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("twr", 100_050_000)}
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "40 s of stream", func() bool { return k.at("d0") >= 40*time.Second })
+	var gains []Event
+	opens := 0
+	for len(ev) > 0 {
+		switch x := <-ev; {
+		case x.Kind == EventGain:
+			gains = append(gains, x)
+		case x.Kind == EventSquelch && x.Open:
+			opens++
+		}
+	}
+	// up to 40 dB, and back: the floor followed the step dB for dB (the noise is the "antenna's")
+	if len(gains) != 2 || gains[0].ValueDB != 40 || gains[0].State != "floor" || gains[1].ValueDB != 30 ||
+		gains[1].State != "ceiling" {
+		t.Fatalf("gain events %+v", gains)
+	}
+	if opens != 0 {
+		t.Fatalf("the squelch opened %d times on noise after the gain step", opens)
 	}
 }

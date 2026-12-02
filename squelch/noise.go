@@ -39,6 +39,18 @@ func (m *MinStats) Reset() {
 	m.next, m.filled, m.cur, m.count = 0, 0, math.MaxFloat32, 0
 }
 
+// Scale multiplies every minimum kept so far by k (the input moved by a known
+// factor, e.g. a receiver gain step), so the estimate follows at once instead
+// of waiting for a whole window.
+func (m *MinStats) Scale(k float32) {
+	if m.cur != math.MaxFloat32 {
+		m.cur *= k
+	}
+	for i := range m.mins[:m.filled] {
+		m.mins[i] *= k
+	}
+}
+
 // Update feeds one smoothed power value.
 func (m *MinStats) Update(p float32) {
 	m.cur = min(m.cur, p)

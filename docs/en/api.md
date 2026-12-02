@@ -191,7 +191,7 @@ Sent on connect: `{"t":"plan","plan":{...}}`. Then, as they happen (`ts` = Unix 
 | `{"t":"stuck","ch":"twr","dev":"rtl0","ts":..,"thr":..}` | Stuck carrier detected. |
 | `{"t":"plan","plan":{...}}` | The plan changed. |
 | `{"t":"dev","dev":"rtl0","state":"failed","err":"...","ts":..}` | Dongle state change. |
-| `{"t":"gain","dev":"rtl0","ts":..,"db":28.0,"why":"clip"}` | Smart gain took a step: `clip` = down (the converter clipped more than 0.1 % of the samples), `floor` = up (the noise sat under the converter's own noise). |
+| `{"t":"gain","dev":"rtl0","ts":..,"db":28.0,"why":"clip"}` | Smart gain took a step: `clip` = down (the converter clipped more than 0.1 % of the samples), `floor` = up (the noise sat under the converter's own noise), `ceiling` = back down (the last step up raised the noise floor by 80 % of the step or more: it bought no sensitivity; no step up for 15 minutes). |
 | `{"t":"ppm","dev":"rtl0","ts":..,"ppm":3,"drift":0.01}` | Drift tracking moved the correction in force to `ppm`; `drift` is the residual error it estimates afterwards. |
 | `{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":..,"lvl":..,"snr":..}` | High priority: an emergency watch channel opened (sent after its `sq` frame). The close has `open:false`, `dur_ms`, `short`, `cut` like `sq`. |
 | `{"t":"rf","dev":"rtl0","ch"?:"twr","ts":..,"state":"rise","db":8.1,"lvl":-62.0}` | RF health of dongle `dev`'s tuned window (no `ch`) or of channel `ch`: `rise` = the noise floor rose `db` dB within the configured window (now `lvl` dBFS), `ok` = it fell back, `reset` = its history started over by design (a gain step, a new correction) while the warning was on. |

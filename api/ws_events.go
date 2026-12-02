@@ -21,7 +21,7 @@ const eventsQueue = 256
 //	{"t":"stuck","ch":"twr","dev":"rtl0","ts":…,"thr":…}
 //	{"t":"plan","plan":{…}}   (also sent once on connect)
 //	{"t":"dev","dev":"rtl0","state":"failed","err":"…","ts":…}
-//	{"t":"gain","dev":"rtl0","ts":…,"db":28.0,"why":"clip"}   smart gain stepped ("clip" down, "floor" up)
+//	{"t":"gain","dev":"rtl0","ts":…,"db":28.0,"why":"clip"}   smart gain stepped ("clip" down, "floor" up, "ceiling" back down: the step up bought nothing)
 //	{"t":"ppm","dev":"rtl0","ts":…,"ppm":3,"drift":0.01}      drift tracking moved the correction in force
 //	{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":…,"lvl":…,"snr":…}   emergency watch channel
 //	{"t":"emg","ch":"emg","freq":121500000,"open":false,"ts":…,"dur_ms":…,"short":false,"cut":false}

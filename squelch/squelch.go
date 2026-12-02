@@ -220,6 +220,7 @@ type Squelch struct {
 	target      float32
 
 	baseDB   float64 // open threshold before the stuck offset
+	gainDB   float64 // receiver gain moved since New (ShiftGain); kept across Reset
 	stuckDB  float64
 	stuckAt  time.Duration // when the next stuck step is due
 	closedAt time.Duration
@@ -274,7 +275,44 @@ func (s *Squelch) Reset() {
 	noise.Reset()
 	fresh, _ := New(s.cfg)
 	fresh.noise = noise
+	if g := s.gainDB; g != 0 {
+		fresh.gainDB = g
+		if fresh.cfg.Mode == Level {
+			fresh.baseDB += g
+		}
+	}
 	*s = *fresh
+}
+
+// ShiftGain tells the squelch the receiver gain changed by db (a known step,
+// such as the smart gain's). Every power it holds — noise floor, minimum
+// statistics, smoothed and windowed powers — moves by the same factor, so the
+// SNR is unchanged: a step up does not look like a carrier (the floor alone
+// rises at most noiseRiseDBPerS and would let a few steps open the squelch on
+// noise). In level mode the threshold, a dBFS value at the old gain, moves
+// with it.
+func (s *Squelch) ShiftGain(db float64) {
+	if db == 0 || math.IsNaN(db) || math.IsInf(db, 0) {
+		return
+	}
+	k := float32(math.Pow(10, db/10))
+	s.floor *= k
+	s.fast *= k
+	s.slow *= k
+	s.spectral *= k
+	s.acc *= k
+	s.winSum *= k
+	for i := range s.win {
+		s.win[i] *= k
+	}
+	s.noise.Scale(k)
+	s.gainDB += db
+	if s.cfg.Mode == Level {
+		s.baseDB += db
+	}
+	if s.fast > 0 {
+		s.levelDB = toDB(s.fast)
+	}
 }
 
 // Mode returns the configured mode.
