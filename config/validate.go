@@ -138,6 +138,23 @@ func (c *Config) Validate() error {
 				v.add(p+".advanced.bandwidth_hz", "must be within 0..100000")
 			}
 		}
+		if a := ch.Area; a != nil {
+			if a.Lat < -90 || a.Lat > 90 {
+				v.add(p+".area.lat", "must be within -90..90")
+			}
+			if a.Lon < -180 || a.Lon > 180 {
+				v.add(p+".area.lon", "must be within -180..180")
+			}
+			if a.RadiusKm < 0 || a.RadiusKm > 500 {
+				v.add(p+".area.radius_km", "must be within 0..500")
+			}
+		}
+	}
+	if c.Watch.RadiusKm < 0 || c.Watch.RadiusKm > 500 {
+		v.add("watch.radius_km", "must be within 0..500")
+	}
+	if c.Watch.IQSnippetMaxMB < 0 || c.Watch.IQSnippetMaxMB > 100_000 {
+		v.add("watch.iq_snippet_max_mb", "must be within 0..100000")
 	}
 
 	if c.Scan.DwellMs < 20 || c.Scan.DwellMs > 10000 {

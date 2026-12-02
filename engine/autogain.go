@@ -172,6 +172,11 @@ func (p *pipeline) gainStats(b *driver.Block) {
 		}
 		return
 	}
+	if p.gainSettle > 0 {
+		// Captured before the last step reached the tuner: they would count the old gain's clipping in the new window.
+		p.gainSettle--
+		return
+	}
 	if p.gainBlocks++; p.gainBlocks%gainStatsEvery != 0 {
 		return
 	}
@@ -189,6 +194,7 @@ func (p *pipeline) gainStep(open bool, at time.Time) {
 	if err := p.dev.SetGain(driver.GainSpec{Mode: driver.GainDB, DB: db}); err != nil {
 		p.e.logf("airband: device %s gain: %v", p.id, err)
 	}
+	p.gainSettle = cap(p.ring) + 2
 	p.e.hub.publish(Event{Kind: EventGain, Device: p.id, Time: at, ValueDB: db, State: why})
 }
 

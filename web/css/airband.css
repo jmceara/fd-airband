@@ -153,6 +153,10 @@ canvas{display:block;width:100%;background:var(--spec-bg)}
 .ch-top{display:flex;align-items:center;gap:8px}
 .led{width:10px;height:10px;border-radius:50%;background:var(--border);flex:none}
 .ch.open .led{background:var(--success);box-shadow:0 0 8px var(--success)}
+.badge-emg{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;color:var(--danger);border:1px solid var(--danger)}
+.ch.emg-on{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger) inset}
+.ch.emg-on .led{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+.ch.emg-on .badge-emg{background:var(--danger);color:#fff}
 .ch-name{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-top .star{margin-left:auto;color:var(--warn);font-size:14px}
 .ch-freq{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:.3px}

@@ -1,9 +1,13 @@
 package activity
 
 // SchemaVersion is stored in PRAGMA user_version.
-const SchemaVersion = 1
+const SchemaVersion = 2
 
-// schema creates the activity log (fd-airband).
+// schema creates the activity log (fd-airband). Version 2 adds
+// activity_aircraft: the aircraft near the channel's area when a transmission
+// opened (rank 0 = first in the list: lowest, then nearest), an indication of
+// who may have spoken. Every statement is idempotent, so a version 1 database
+// is upgraded by running it again.
 // One row per transmission that reached min_tx; start_ms is the capture time
 // of the block where the squelch opened (Unix ms, UTC), duration_ms excludes
 // the hang time, file is the recording of that transmission (empty = none, or
@@ -23,5 +27,16 @@ CREATE TABLE IF NOT EXISTS activity (
 CREATE INDEX IF NOT EXISTS activity_start ON activity(start_ms);
 CREATE INDEX IF NOT EXISTS activity_channel_start ON activity(channel, start_ms);
 CREATE INDEX IF NOT EXISTS activity_file ON activity(file) WHERE file <> '';
-PRAGMA user_version = 1;
+CREATE TABLE IF NOT EXISTS activity_aircraft (
+	activity_id INTEGER NOT NULL,
+	rank        INTEGER NOT NULL,
+	hex         TEXT    NOT NULL DEFAULT '',
+	callsign    TEXT    NOT NULL DEFAULT '',
+	alt_ft      INTEGER,
+	dist_km     REAL    NOT NULL DEFAULT 0,
+	PRIMARY KEY (activity_id, rank)
+);
+CREATE INDEX IF NOT EXISTS activity_aircraft_hex ON activity_aircraft(hex);
+CREATE INDEX IF NOT EXISTS activity_aircraft_callsign ON activity_aircraft(callsign);
+PRAGMA user_version = 2;
 `

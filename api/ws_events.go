@@ -23,6 +23,8 @@ const eventsQueue = 256
 //	{"t":"dev","dev":"rtl0","state":"failed","err":"…","ts":…}
 //	{"t":"gain","dev":"rtl0","ts":…,"db":28.0,"why":"clip"}   smart gain stepped ("clip" down, "floor" up)
 //	{"t":"ppm","dev":"rtl0","ts":…,"ppm":3,"drift":0.01}      drift tracking moved the correction in force
+//	{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":…,"lvl":…,"snr":…}   emergency watch channel
+//	{"t":"emg","ch":"emg","freq":121500000,"open":false,"ts":…,"dur_ms":…,"short":false,"cut":false}
 //
 // ts is Unix milliseconds. The level lease (engine.WatchLevels) is held only
 // while the socket is open.
@@ -43,6 +45,7 @@ type eventFrame struct {
 	Why   string        `json:"why,omitempty"`
 	PPM   *int          `json:"ppm,omitempty"`
 	Drift *float64      `json:"drift,omitempty"`
+	Freq  int64         `json:"freq,omitempty"`
 	Err   string        `json:"err,omitempty"`
 	Plan  *planner.Plan `json:"plan,omitempty"`
 }
@@ -61,8 +64,11 @@ func ts(t time.Time) int64 {
 // eventToFrame maps an engine event; ok false for kinds the UI does not get.
 func eventToFrame(ev engine.Event) (eventFrame, bool) {
 	switch ev.Kind {
-	case engine.EventSquelch:
+	case engine.EventSquelch, engine.EventEmergency:
 		f := eventFrame{T: "sq", Ch: ev.Channel, Dev: ev.Device, TS: ts(ev.Time), Open: ptr(ev.Open)}
+		if ev.Kind == engine.EventEmergency {
+			f.T, f.Freq = "emg", ev.FreqHz
+		}
 		if ev.Open {
 			f.Lvl, f.SNR = ptr(round1(ev.LevelDB)), ptr(round1(ev.SNRDB))
 		} else {

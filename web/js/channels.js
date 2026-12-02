@@ -94,7 +94,24 @@
         isFinite(Number(draft.sqLevel))) ch.squelch.level_db = Number(draft.sqLevel);
     var adv = advancedOf(draft);
     if (adv) ch.advanced = adv;
+    // the emergency watch follows the frequency (121.500 / 243.000 MHz) unless the operator says otherwise
+    if (draft.watch != null && !!draft.watch !== isGuard(p.hz)) ch.watch = !!draft.watch;
+    var area = areaOf(draft);
+    if (area) ch.area = area;
     return ch;
+  }
+
+  // isGuard: 121.500 and 243.000 MHz are emergency watch channels unless the channel says otherwise (config.Channel.WatchOn)
+  function isGuard(hz) { return hz === 121500000 || hz === 243000000; }
+
+  // areaOf: the channel's position for "aircraft nearby" (decimal degrees, "," or "."), or undefined when not both given
+  function areaOf(draft) {
+    var n = function (v) { var s = String(v == null ? "" : v).trim().replace(",", "."); return s === "" ? NaN : Number(s); };
+    var lat = n(draft.lat), lon = n(draft.lon), r = n(draft.radius);
+    if (!isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return undefined;
+    var a = { lat: lat, lon: lon };
+    if (isFinite(r) && r > 0) a.radius_km = r;
+    return a;
   }
 
   // draftOf is the inverse: the editor's fields for a configured channel.
@@ -108,7 +125,9 @@
       mode: c.mode === "nfm" ? "nfm" : (a.sync_am ? "sync" : "am"),
       sq: sq.mode || "auto", sqLevel: sq.level_db != null ? String(sq.level_db) : "",
       bw: !bw ? "auto" : (BW_CHOICES.indexOf(bw) >= 0 ? String(bw) : "custom"), bwCustom: bw && BW_CHOICES.indexOf(bw) < 0 ? bw : 0,
-      notch: a.notch || "auto", nr: a.nr || "light", nb: !!a.nb, limiter: a.limiter !== false, eq: !!a.eq
+      notch: a.notch || "auto", nr: a.nr || "light", nb: !!a.nb, limiter: a.limiter !== false, eq: !!a.eq,
+      watch: c.watch != null ? !!c.watch : isGuard(c.freq_hz),
+      lat: c.area ? String(c.area.lat) : "", lon: c.area ? String(c.area.lon) : "", radius: c.area && c.area.radius_km ? String(c.area.radius_km) : ""
     };
   }
 
@@ -206,7 +225,7 @@
         setOpen(id, f.ch[id][2] === 1);
       }
       notify();
-    } else if (f.t === "sq" && f.ch) {
+    } else if ((f.t === "sq" || f.t === "emg") && f.ch) {
       var lv = S.live[f.ch] || (S.live[f.ch] = {});
       if (f.open) { lv.level = f.lvl != null ? f.lvl : lv.level; lv.snr = f.snr != null ? f.snr : lv.snr; }
       setOpen(f.ch, !!f.open);
@@ -235,7 +254,7 @@
     var squelchTxt = AB.t(SQ_SHORT[sq.mode || "auto"] || SQ_SHORT.auto);
     if (l.thr != null && (sq.mode || "auto") !== "off") squelchTxt += " · " + num1(l.thr) + " dB";
     return {
-      id: c.id, name: c.label || c.id, prio: !!c.priority, hz: c.freq_hz,
+      id: c.id, name: c.label || c.id, prio: !!c.priority, hz: c.freq_hz, emg: !!c.emergency,
       freq: is833 ? is833 : AB.freq.mhz(c.freq_hz, 3), unit: is833 ? "MHz · 8.33" : "MHz",
       state: st, enabled: c.enabled !== false, open: open,
       chip: st === "live" ? AB.t("card.live") : st === "scan" ? AB.t("card.scan") : st === "off" ? AB.t("card.off") :
@@ -429,7 +448,7 @@
       return {
         rows: [], editing: null, busy: false, err: "", msg: "", confirmDel: false, ex: EXAMPLES,
         f: { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
-          notch: "auto", nr: "light", nb: false, limiter: true, eq: false },
+          notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, lat: "", lon: "", radius: "" },
         init: function () {
           var self = this;
           AB.channels.onChange(function () { self.syncRows(); });
@@ -463,7 +482,7 @@
         reset: function () {
           this.editing = null; this.err = ""; this.msg = ""; this.confirmDel = false;
           this.f = { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
-            notch: "auto", nr: "light", nb: false, limiter: true, eq: false };
+            notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, lat: "", lon: "", radius: "" };
           if (AB.i18n.lang() === "en") this.f.freq = "118.1";
         },
         edit: function (id) {
@@ -476,10 +495,16 @@
           this.f = dr;
           this.reveal();
         },
+        // the Emergency watch switch: the operator's choice, else what the frequency implies
+        get watchChecked() {
+          if (this.f.watch != null) return !!this.f.watch;
+          var p = AB.freq.parse(this.f.freq);
+          return !p.err && isGuard(p.hz);
+        },
         restoreAdvanced: function () {
           var f = this.f;
           f.sq = "auto"; f.sqLevel = ""; f.bw = "auto"; f.bwCustom = 0; f.notch = "auto"; f.nr = "light";
-          f.nb = false; f.limiter = true; f.eq = false;
+          f.nb = false; f.limiter = true; f.eq = false; f.watch = null;
           if (f.mode === "sync") f.mode = "am";
         },
         pick: function (text) { this.f.freq = text; this.msg = ""; },

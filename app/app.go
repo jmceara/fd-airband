@@ -25,6 +25,7 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/eeprom"
 	"git.jonis.com.br/jmaurin/fd-airband/engine"
 	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"git.jonis.com.br/jmaurin/fd-airband/watch"
 	"git.jonis.com.br/jmaurin/fd-airband/web"
 	"git.jonis.com.br/jmaurin/fd-sdr/device"
 )
@@ -53,7 +54,23 @@ type Options struct {
 	// Profile tunes the receiver for the board (zero = desktop defaults; the
 	// standalone binary passes engine.DetectProfile()).
 	Profile engine.Profile
+	// Aircraft supplies the aircraft positions the host tracks (ADS-B): every
+	// transmission then stores the aircraft near its channel ("who was on the
+	// air"). It may also implement watch.StationSource. Nil = the feature is
+	// absent (a standalone receiver).
+	Aircraft watch.AircraftSource
+	// Alerts receives the openings and closings of the emergency watch
+	// channels (the host's MQTT, webhook…). Nil = only the UI shows them.
+	Alerts watch.AlertSink
 }
+
+// Directories under DataDir.
+const (
+	// EmergencyDir holds the forced recordings of the emergency watch.
+	EmergencyDir = "emergency"
+	// SnippetsDir holds the IQ snippets.
+	SnippetsDir = "iq-snippets"
+)
 
 // Receiver is a running airband receiver.
 type Receiver struct {
@@ -65,6 +82,8 @@ type Receiver struct {
 	mux http.Handler
 
 	router *output.Router
+	forced *output.Router // the emergency watch's own recorder
+	snips  *output.IQSnippets
 	live   *output.LiveHub
 	mixers *output.Mixers
 	store  *activity.Store
@@ -114,7 +133,11 @@ func New(o Options) (*Receiver, error) {
 	if err != nil {
 		return fail(fmt.Errorf("app: activity log: %w", err))
 	}
-	logger := activity.NewLogger(r.store, activity.LoggerOptions{Logf: o.Logf})
+	lo := activity.LoggerOptions{Logf: o.Logf}
+	if corr := watch.NewCorrelator(o.Aircraft, r.Config); corr != nil {
+		lo.Aircraft = corr.Nearby
+	}
+	logger := activity.NewLogger(r.store, lo)
 
 	factories := output.StreamFactories(output.StreamOptions{Logf: o.Logf, Title: func(source string) string {
 		for _, ch := range r.Config().Channels {
@@ -131,13 +154,19 @@ func New(o Options) (*Receiver, error) {
 		}
 		return false
 	}})
-	factories["file"] = output.FileFactory(output.RecorderOptions{
+	recOpts := output.RecorderOptions{
 		BaseDir:  o.DataDir,
 		OnFile:   func(rec output.Recording) { logger.FileWritten(rec.Source, rec.Start, rec.Path) },
 		OnRemove: logger.FileRemoved,
 		Logf:     o.Logf,
-	})
+	}
+	factories["file"] = output.FileFactory(recOpts)
 	r.router = output.NewRouter(output.RouterOptions{Factories: factories, Logf: o.Logf})
+	r.forced = output.NewRouter(output.RouterOptions{Factories: map[string]output.Factory{"file": output.FileFactory(recOpts)},
+		Logf: o.Logf})
+	emergencyDir := filepath.Join(o.DataDir, EmergencyDir)
+	r.snips = output.NewIQSnippets(output.IQSnippetOptions{Dir: filepath.Join(o.DataDir, SnippetsDir), Logf: o.Logf})
+	r.snips.Start(ctx)
 	r.live = output.NewLiveHub(initial.Audio.StreamCodec, 256)
 	r.mixers = output.NewMixers(output.MixersOptions{Out: output.Tee{r.router, r.live}})
 
@@ -152,14 +181,20 @@ func New(o Options) (*Receiver, error) {
 		opener = newOpener(r.mgr)
 	}
 
-	r.eng, err = engine.New(engine.Options{Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers}, Logf: o.Logf,
-		Profile: o.Profile})
+	r.eng, err = engine.New(engine.Options{Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers, r.forced},
+		IQ: r.snips, Logf: o.Logf, Profile: o.Profile})
 	if err != nil {
 		return fail(fmt.Errorf("app: engine: %w", err))
 	}
 
 	apply := func(c *config.Config) error {
 		r.router.Apply(c.Outputs)
+		if f, ok := watch.ForcedOutput(c, emergencyDir); ok {
+			r.forced.Apply([]config.Output{f})
+		} else {
+			r.forced.Apply(nil)
+		}
+		r.snips.SetEnabled(c.Watch.IQSnippet, c.Watch.IQSnippetMaxBytes())
 		r.mixers.Apply(c.Mixers, c.Channels)
 		r.live.SetCodec(c.Audio.StreamCodec)
 		return r.eng.Apply(c)
@@ -170,7 +205,8 @@ func New(o Options) (*Receiver, error) {
 	}
 
 	r.h, err = api.New(api.Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
-		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf})
+		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
+		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips})
 	if err != nil {
 		return fail(err)
 	}
@@ -181,6 +217,11 @@ func New(o Options) (*Receiver, error) {
 
 	events, unsub := r.eng.Subscribe(256)
 	r.goroutine(func() { defer unsub(); logger.Run(ctx, events) })
+	if o.Alerts != nil {
+		emg := watch.NewEmergency(o.Alerts, r.channelLabel, o.Logf)
+		evs, unsubEmg := r.eng.Subscribe(64)
+		r.goroutine(func() { defer unsubEmg(); emg.Run(ctx, evs) })
+	}
 	r.goroutine(func() { r.mgr.Run(ctx) })
 	r.goroutine(func() { r.followDevices(ctx) })
 	r.goroutine(func() {
@@ -252,6 +293,16 @@ func (r *Receiver) followDevices(ctx context.Context) {
 	}
 }
 
+// channelLabel names a channel for an alert (its label, else its id).
+func (r *Receiver) channelLabel(id string) string {
+	for _, ch := range r.Config().Channels {
+		if ch.ID == id && ch.Label != "" {
+			return ch.Label
+		}
+	}
+	return id
+}
+
 // Handler serves the receiver's API under /api/v1/airband/ and its UI at "/".
 // Mount it at "/" (standalone) or behind http.StripPrefix("/airband", …)
 // (host, after the host's own authentication).
@@ -292,6 +343,12 @@ func (r *Receiver) Close() error {
 		}
 		if r.router != nil {
 			_ = r.router.Close()
+		}
+		if r.forced != nil {
+			_ = r.forced.Close()
+		}
+		if r.snips != nil {
+			r.snips.Close()
 		}
 		if r.store != nil {
 			_ = r.store.Close()

@@ -22,6 +22,21 @@ Os dois módulos precisam estar no seu `go.mod` (use `replace` para clones locai
 publicadas). Somente plataformas de 64 bits: proteja a importação com tags de build se a sua aplicação
 também compilar para 32 bits.
 
+## Aeronaves e alertas vindos do hospedeiro
+
+Duas opções de `app.Options` ligam o receptor ao que a aplicação hospedeira sabe:
+
+- `Aircraft watch.AircraftSource`: `Aircraft() []watch.Aircraft` devolve as aeronaves que o hospedeiro rastreia agora
+  (`Hex`, `Callsign`, `Lat`, `Lon`, `AltFt`, `Seen`). É chamada na goroutine do registro de atividade a cada abertura e
+  deve responder da memória. Se o mesmo valor implementar `watch.StationSource` (`Station() (lat, lon, ok)`), canais sem
+  `area` usam a posição da estação. Com ela, cada transmissão guarda as aeronaves próximas do canal; sem ela o recurso
+  fica ausente e a interface o esconde.
+- `Alerts watch.AlertSink`: recebe um `watch.Alert` a cada abertura e fechamento de um canal de vigia de emergência
+  (`Channel`, `Label`, `FreqHz`, `Open`, `At`, `Duration`, `LevelDB`, `SNRDB`…) para o hospedeiro repassar (MQTT,
+  webhook). Roda na própria goroutine; um panic é recuperado e contado.
+
+Nenhuma das duas faz o receptor depender do hospedeiro: ambas são interfaces deste módulo.
+
 ## Contrato com a aplicação hospedeira
 
 - **Autenticação:** com `Standalone: false` o login próprio fica desligado. **A hospedeira precisa

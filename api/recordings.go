@@ -53,6 +53,11 @@ func (h *Handler) inRecordingDir(path string) bool {
 	if err != nil {
 		return false
 	}
+	for _, dir := range h.o.RecordingDirs {
+		if insideDir(dir, abs) {
+			return true
+		}
+	}
 	for _, o := range h.o.Config.Current().Outputs {
 		if o.Type != "file" || o.File == nil {
 			continue
@@ -61,16 +66,21 @@ func (h *Handler) inRecordingDir(path string) bool {
 		if !filepath.IsAbs(dir) && h.o.BaseDir != "" {
 			dir = filepath.Join(h.o.BaseDir, dir)
 		}
-		root, err := filepath.Abs(dir)
-		if err != nil {
-			continue
-		}
-		rel, err := filepath.Rel(root, abs)
-		if err == nil && rel != "." && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
+		if insideDir(dir, abs) {
 			return true
 		}
 	}
 	return false
+}
+
+// insideDir: abs lies strictly inside dir.
+func insideDir(dir, abs string) bool {
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(root, abs)
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel)
 }
 
 // recordingType is the media type of a recording, from its extension.

@@ -59,6 +59,7 @@ type chanState struct {
 	id      string
 	fp      string // config fingerprint: a changed channel gets a new chain
 	freqHz  int64
+	watch   bool // an emergency watch channel (config.Channel.WatchOn)
 	chain   *demod.Chain
 	bankCh  *channelizer.Channel
 	iq      []complex64 // baseband of the current block
@@ -145,6 +146,7 @@ type pipeline struct {
 	// smart gain (nil: the tuner's AGC or a fixed gain) and frequency correction
 	gc         *gainController
 	gainBlocks int
+	gainSettle int  // blocks still captured at the previous gain after a step (ring + one in the driver's hand)
 	notCU8     bool // the stream is not 8-bit: smart gain does not apply
 	drift      *calib.Drift
 	driftEst   float64
@@ -578,6 +580,10 @@ func (p *pipeline) runChain(cs *chanState) {
 	if p.drift != nil {
 		p.trackCarrier(cs, sq.Open(), sq.SNRDB())
 	}
+	if s := p.e.o.IQ; s != nil {
+		s.IQ(IQBlock{Channel: cs.id, Device: p.id, FreqHz: cs.freqHz, Rate: p.chRate, Samples: cs.iq, At: cs.at,
+			Open: sq.Open(), First: cs.first})
+	}
 	cs.audioSamples += uint64(k)
 	if s := p.e.o.Audio; s != nil && (k > 0 || cs.closed) {
 		s.Audio(AudioBlock{Channel: cs.id, Device: p.id, Samples: cs.out[:k], Rate: cs.chain.Config().AudioRate,
@@ -605,6 +611,10 @@ func (p *pipeline) squelchEvent(cs *chanState, ev squelch.Event) {
 		return // tuned/learned: visible in the channel metrics
 	}
 	p.e.hub.publish(out)
+	if out.Kind == EventSquelch && cs.watch && p.e.emergency.Load() {
+		out.Kind, out.FreqHz = EventEmergency, cs.freqHz
+		p.e.hub.publish(out)
+	}
 }
 
 // chainConfig maps a configured channel to its voice chain.

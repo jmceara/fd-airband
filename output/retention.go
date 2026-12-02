@@ -19,6 +19,9 @@ type Retention struct {
 	Skip func(path string) bool
 	// OnRemove is told each deleted file.
 	OnRemove func(path string)
+	// Match selects the files the sweep manages by name (nil = recordings:
+	// *.wav, *.mp3, *.ogg, *.opus).
+	Match func(name string) bool
 }
 
 // SweepResult is what one sweep did.
@@ -38,6 +41,10 @@ func Sweep(dir string, rt Retention) (SweepResult, error) {
 		mod  time.Time
 		size int64
 	}
+	match := rt.Match
+	if match == nil {
+		match = isRecording
+	}
 	var files []file
 	var errs []error
 	var res SweepResult
@@ -48,7 +55,7 @@ func Sweep(dir string, rt Retention) (SweepResult, error) {
 			}
 			return nil
 		}
-		if d.IsDir() || !isRecording(d.Name()) {
+		if d.IsDir() || !match(d.Name()) {
 			return nil
 		}
 		info, err := d.Info()

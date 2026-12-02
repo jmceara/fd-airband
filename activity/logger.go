@@ -16,6 +16,9 @@ type LoggerOptions struct {
 	Logf func(format string, args ...any)
 	// Now is the wall clock (tests); default time.Now.
 	Now func() time.Time
+	// Aircraft, when set, lists the aircraft near channel's area at the moment a transmission opens (lowest
+	// first, then nearest). Runs on the logger goroutine: it must answer from memory. Nil = none stored.
+	Aircraft func(channel string, at time.Time) []Aircraft
 }
 
 // DefaultMaxAge is the activity retention when none is configured.
@@ -170,8 +173,12 @@ func (l *Logger) squelch(ctx context.Context, ev engine.Event) {
 			p.e.DurationMs = max(ev.Time.Sub(p.e.Start).Milliseconds(), 0)
 			l.insert(ctx, p)
 		}
-		l.open[ev.Channel] = &pending{e: Entry{Start: ev.Time, Channel: ev.Channel, Device: ev.Device,
+		p := &pending{e: Entry{Start: ev.Time, Channel: ev.Channel, Device: ev.Device,
 			LevelDB: ev.LevelDB, SNRDB: ev.SNRDB}}
+		if l.o.Aircraft != nil {
+			p.e.Aircraft = l.o.Aircraft(ev.Channel, ev.Time)
+		}
+		l.open[ev.Channel] = p
 		return
 	}
 	p := l.open[ev.Channel]

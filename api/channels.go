@@ -14,6 +14,8 @@ import (
 type channelItem struct {
 	config.Channel
 	Live *engine.ChannelMetrics `json:"live,omitempty"`
+	// Emergency: an emergency watch channel with the watch on (its openings alert and are always recorded).
+	Emergency bool `json:"emergency,omitempty"`
 }
 
 // getChannels is polled: config (memory) joined with engine metrics.
@@ -26,7 +28,7 @@ func (h *Handler) getChannels(w http.ResponseWriter, _ *http.Request) {
 	}
 	items := make([]channelItem, 0, len(cfg.Channels))
 	for _, c := range cfg.Channels {
-		items = append(items, channelItem{Channel: c, Live: byID[c.ID]})
+		items = append(items, channelItem{Channel: c, Live: byID[c.ID], Emergency: c.WatchOn() && cfg.Watch.EmergencyOn()})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

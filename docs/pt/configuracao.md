@@ -19,6 +19,21 @@
 | `scan` | `dwell_ms` (20–10000), `max_hold_s` (0–600), `priority_revisit_ms` (100–60000) | `120`, `30`, `1000` |
 | `web` | `listen`, `auth.enabled`, `auth.password_hash` (gravado só pela API) | `:8090`, ligado |
 | `transcription` | `mode`, `model`, `language`, `channels`, `url`; a transcrição ainda não existe | `off` |
+| `watch` | `emergency` (ausente = ligado), `aircraft` (ausente = ligado), `radius_km` (0–500), `iq_snippet` (ausente = desligado), `iq_snippet_max_mb` (0–100000) | ligado, ligado, `50`, desligado, `512` |
+
+### `watch`
+
+- `emergency`: abertura num canal de vigia gera o selo Emergência, o evento `emg` e o alerta do aplicativo hospedeiro, e
+  é **gravada mesmo sem saída que grave o canal**: um WAV por transmissão em `<dados>/emergency/<data>/`, guardado 30 dias
+  e até 1 GB, com o mesmo piso de espaço livre de uma saída de arquivo (1 GB). Canal já gravado por uma saída `file`
+  ligada não é gravado duas vezes.
+- `aircraft`: com posições de aeronaves fornecidas pelo hospedeiro (ADS-B), cada transmissão guarda as aeronaves dentro
+  do raio do canal no instante da abertura (posições de até 60 s), a mais baixa primeiro e depois a mais próxima, até 10.
+  **Indicação de quem pode ter falado, nunca afirmação.** Sem fonte de aeronaves (programa independente) não faz nada.
+- `iq_snippet`: guarda o IQ do canal de 2 s antes a 2 s depois de cada abertura em `<dados>/iq-snippets/<data>/`, para
+  depuração. Memória: cerca de 128 KB por canal (até 64 canais) e no máximo 4 capturas em andamento (as demais são
+  contadas como puladas). Disco: os mais antigos saem acima de `iq_snippet_max_mb` ou após 7 dias; nada é gravado com
+  menos de 1 GB livre.
 
 ## `devices[]`
 
@@ -49,6 +64,8 @@
 | `enabled` | canal desligado é mantido, mas não recebido |
 | `squelch.mode` / `squelch.level_db` | `auto` (padrão), `snr`, `level`, `off` e o limiar |
 | `advanced` | ausente = tudo automático: `bandwidth_hz`, `sync_am`, `notch`, `nr`, `nb`, `limiter`, `eq` |
+| `watch` | canal de vigia de emergência; ausente = pela frequência (ligado em 121,500 e 243,000 MHz) |
+| `area` | `{"lat","lon","radius_km"}` em graus decimais: onde está o tráfego do canal, para as aeronaves próximas; ausente = posição da estação dada pelo hospedeiro |
 
 ## `mixers[]`
 

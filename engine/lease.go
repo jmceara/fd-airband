@@ -30,6 +30,10 @@ const (
 	// EventPPM: drift tracking moved the correction in force to PPM; ValueDB is
 	// the residual error it estimates afterwards, in ppm.
 	EventPPM
+	// EventEmergency: a transmission opened (Open) or closed (Duration, Short, Cut)
+	// on an emergency watch channel (FreqHz) while the emergency watch is on. It
+	// follows the channel's EventSquelch.
+	EventEmergency
 )
 
 // Event is something the activity log, the UI or an output reacts to.
@@ -51,6 +55,7 @@ type Event struct {
 	State    string
 	Err      string
 	PPM      int
+	FreqHz   int64 // EventEmergency: the channel's frequency
 	Plan     *planner.Plan
 }
 

@@ -21,6 +21,21 @@ mux.Handle("/airband/", http.StripPrefix("/airband", rec.Handler()))
 Both modules must be in your `go.mod` (use `replace` to local clones until versions are published).
 Only 64-bit platforms are supported: guard the import with build tags if your host also builds for 32-bit.
 
+## Aircraft and alerts from the host
+
+Two optional `app.Options` connect the receiver to what the host application knows:
+
+- `Aircraft watch.AircraftSource`: `Aircraft() []watch.Aircraft` returns the aircraft the host tracks now (`Hex`,
+  `Callsign`, `Lat`, `Lon`, `AltFt`, `Seen`). It is called on the activity log's goroutine at every opening, so it must
+  answer from memory. When the same value also implements `watch.StationSource` (`Station() (lat, lon, ok)`), channels
+  without an `area` use the station position. With it, every transmission stores the aircraft near its channel
+  (`watch.aircraft`); without it the feature is absent and the UI hides it.
+- `Alerts watch.AlertSink`: receives a `watch.Alert` for every opening and closing of an emergency watch channel
+  (`Channel`, `Label`, `FreqHz`, `Open`, `At`, `Duration`, `LevelDB`, `SNRDB`…) so the host can forward it (MQTT,
+  webhook). It runs on its own goroutine; a panic is recovered and counted.
+
+Neither makes the receiver depend on the host: both are interfaces of this module.
+
 ## Contract with the host
 
 - **Authentication:** with `Standalone: false` the built-in login is off. **The host must protect

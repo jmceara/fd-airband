@@ -59,7 +59,11 @@ once, and switching it on opens it again. The other dongles keep working and not
   for details; right-click to add a channel there.
 - **Channels:** add, edit and remove. **Advanced mode** shows squelch and voice options; everything is
   automatic by default.
-- **Activity:** past transmissions, with playback and download.
+- **Activity:** past transmissions, with playback and download. When the receiver runs inside an application
+  that tracks aircraft (ADS-B), each transmission also shows the aircraft that were near the channel when it
+  began, and the list can be filtered by a callsign or an ICAO address. It is an indication of who may have
+  spoken, never a confirmation. The channel's position (latitude, longitude, radius) is set in its advanced
+  settings; without one, the station's position is used.
 - **Devices:** gain, frequency correction, IQ correction and, where supported, the antenna feed
   (bias-tee). **Read the disclaimer before enabling it.** `rtl_tcp` receivers are added here.
   "Calibrate on a known carrier" measures the dongle's frequency error: right-click (on the spectrum) the
@@ -72,5 +76,11 @@ once, and switching it on opens it again. The other dongles keep working and not
 - **Outputs:** create recordings, Icecast streams, sound card, UDP or command outputs, and tick which
   channels each one receives.
 - **Settings:** retention, browser audio quality, waterfall options, emergency channel and mixers.
+  121.500 and 243.000 MHz are emergency watch channels by themselves (any channel can be marked in its
+  advanced settings): their card carries an Emergency badge that turns red while they talk, each opening
+  raises an alert (forwarded by the host application, for example by MQTT or a webhook) and is recorded
+  even when no output records the channel. In Advanced mode, Settings → Alerts switches the automatic
+  watches: emergency alerts and recording (on by default), aircraft nearby (on, 50 km) and "Keep the IQ of
+  each opening" (off; 2 s before to 2 s after every opening, for debugging, listed by `GET iq-snippets`).
 
 If the channels spread wider than the receivers can see at once, the receiver scans between groups.

@@ -39,6 +39,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `mixers` | array | `[]` | Server-side mixers of several channels. |
 | `outputs` | array | `[]` | Where audio goes (recordings, Icecast, soundcard, UDP, pipe). |
 | `transcription` | object | off | Speech-to-text settings (read and validated; transcription is not available yet). |
+| `watch` | object | see below | The automatic watches: emergency alerts, aircraft nearby, IQ snippets. |
 | `web` | object | see below | Standalone web server and login (ignored when embedded). |
 
 ## `audio`
@@ -79,6 +80,8 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `squelch.mode` | string | `"auto"` | `auto`, `snr`, `level`, `off` | Squelch strategy. |
 | `squelch.level_db` | number | absent | - | Threshold of the `level` and `snr` modes. |
 | `advanced` | object | absent | - | Overrides of the automatic voice chain. Absent = everything automatic; every key is optional. |
+| `watch` | bool | absent = by frequency | - | Emergency watch channel: with `watch.emergency` on, an opening raises a high-priority event (and the host application's alert) and is always recorded. Absent = `true` on 121.500 and 243.000 MHz, `false` elsewhere; written only when it differs. |
+| `area` | object | absent | `lat` `-90..90`, `lon` `-180..180`, `radius_km` `0..500` | Where the channel's traffic is (the airport of a tower or approach), `{"lat","lon","radius_km"?}` in decimal degrees: the aircraft within `radius_km` (0 or absent = `watch.radius_km`) are stored with each transmission. Absent = the host's station position, when it gives one. |
 
 `advanced` keys: `bandwidth_hz` (int, `0..100000`, `0` = automatic), `sync_am` (bool), `notch` (`auto`, `off`,
 `on`), `nr` (`off`, `light`, `medium`, `strong`), `nb` (bool, noise blanker), `limiter` (bool), `eq`
@@ -156,6 +159,19 @@ outputs record every channel separately.
 
 **`pipe`**: `command` (string, required). Run through the shell; PCM16 is written to its stdin, with the
 environment `AIRBAND_RATE`, `AIRBAND_CHANNELS` and `AIRBAND_FORMAT=s16le`.
+
+## `watch`
+
+Every switch has a default and the empty block is that default. The UI shows them in Settings → Alerts in
+Advanced mode.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `emergency` | bool | absent = `true` | - | Emergency watch: an opening on a watch channel (`channels[].watch`) gets the Emergency badge, a `{"t":"emg"}` event and the host application's alert (MQTT, webhook…), and is **recorded even when no output records the channel**: one WAV per transmission in `<data>/emergency/<date>/`, kept 30 days and at most 1 GB, with the free-space floor of a file output (1 GB). A watch channel already recorded by an enabled `file` output is not recorded twice. Only `false` is written; hot. |
+| `aircraft` | bool | absent = `true` | - | "Aircraft nearby": when the host application supplies aircraft positions (ADS-B), each transmission stores the aircraft within the channel's radius at the moment it opened (positions at most 60 s old), lowest first then nearest, at most 10, and the Activity tab shows and filters by them. **An indication of who may have spoken, never a claim.** Without an aircraft source (the standalone receiver) it does nothing. Only `false` is written; hot. |
+| `radius_km` | number | absent = `50` | `0..500` | Default radius around a channel's `area` (or the station). |
+| `iq_snippet` | bool | absent = `false` | - | Keeps the channel's IQ from 2 s before to 2 s after every opening in `<data>/iq-snippets/<date>/` (`.cs16` + sidecar, see the API), for debugging. Memory: about 128 KB per channel (a 2 s ring at 16 kS/s, at most 64 channels) and at most 4 snippets in flight; an opening while all four are busy is skipped and counted. Disk: the oldest go first above `iq_snippet_max_mb` or after 7 days; nothing is written while the disk has less than 1 GB free. Only `true` is written; hot. |
+| `iq_snippet_max_mb` | int | absent = `512` | `0..100000` | Disk budget of the IQ snippets. |
 
 ## `transcription`
 

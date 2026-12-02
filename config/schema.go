@@ -32,6 +32,7 @@ type Config struct {
 	Mixers        []Mixer       `json:"mixers"`
 	Outputs       []Output      `json:"outputs"`
 	Transcription Transcription `json:"transcription"`
+	Watch         WatchSettings `json:"watch"`
 	Web           Web           `json:"web"`
 }
 
@@ -91,6 +92,37 @@ type Channel struct {
 	Enabled  bool      `json:"enabled"`
 	Squelch  Squelch   `json:"squelch"`
 	Advanced *Advanced `json:"advanced,omitempty"` // absent = everything automatic
+	// Watch marks an emergency watch channel: an opening raises a high-priority alert and is always
+	// recorded (with watch.emergency on). Absent = by frequency: 121.500 and 243.000 MHz are watch channels.
+	Watch *bool `json:"watch,omitempty"`
+	// Area is where the channel's traffic is (an airport's tower or approach): the aircraft within its radius
+	// are stored with every transmission ("who was on the air"). Absent = the host's station position, when
+	// the host gives one.
+	Area *Area `json:"area,omitempty"`
+}
+
+// EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:
+// 121.500 MHz (VHF guard) and 243.000 MHz (UHF guard).
+var EmergencyFreqsHz = []int64{121_500_000, 243_000_000}
+
+// WatchOn reports whether the channel is an emergency watch channel (absent = by frequency).
+func (c Channel) WatchOn() bool {
+	if c.Watch != nil {
+		return *c.Watch
+	}
+	for _, f := range EmergencyFreqsHz {
+		if c.FreqHz == f {
+			return true
+		}
+	}
+	return false
+}
+
+// Area is a circle on the ground: a centre in decimal degrees and a radius.
+type Area struct {
+	Lat      float64 `json:"lat"`
+	Lon      float64 `json:"lon"`
+	RadiusKm float64 `json:"radius_km,omitempty"` // 0 = watch.radius_km
 }
 
 // Squelch selects the squelch strategy of a channel.
@@ -220,6 +252,53 @@ type Transcription struct {
 	Language string   `json:"language"`
 	Channels []string `json:"channels"`
 	URL      string   `json:"url,omitempty"` // remote engine
+}
+
+// WatchSettings holds the switches of the automatic watch features. Every switch has a documented default and the
+// zero value of the block is that default.
+type WatchSettings struct {
+	// Emergency: an opening on a watch channel raises a high-priority event (and the host's alert, when it
+	// has one) and is recorded even when no output records the channel. Absent = on.
+	Emergency *bool `json:"emergency,omitempty"`
+	// Aircraft: every transmission stores the aircraft that were near the channel's area at that moment, when
+	// the host supplies aircraft positions (ADS-B). Absent = on; without an aircraft source it does nothing.
+	Aircraft *bool `json:"aircraft,omitempty"`
+	// RadiusKm is the default radius around a channel's area (0 = DefaultRadiusKm).
+	RadiusKm float64 `json:"radius_km,omitempty"`
+	// IQSnippet keeps the channel's IQ from 2 s before to 2 s after every opening, for debugging. Off by
+	// default.
+	IQSnippet bool `json:"iq_snippet,omitempty"`
+	// IQSnippetMaxMB bounds the disk the IQ snippets use (0 = DefaultIQSnippetMaxMB); the oldest go first.
+	IQSnippetMaxMB int `json:"iq_snippet_max_mb,omitempty"`
+}
+
+// Watch defaults.
+const (
+	DefaultRadiusKm       = 50.0
+	DefaultIQSnippetMaxMB = 512
+)
+
+// EmergencyOn reports whether the emergency watch is on (absent = on).
+func (w WatchSettings) EmergencyOn() bool { return w.Emergency == nil || *w.Emergency }
+
+// AircraftOn reports whether the "who was on the air" correlation is on (absent = on).
+func (w WatchSettings) AircraftOn() bool { return w.Aircraft == nil || *w.Aircraft }
+
+// Radius returns the effective default radius in km.
+func (w WatchSettings) Radius() float64 {
+	if w.RadiusKm <= 0 {
+		return DefaultRadiusKm
+	}
+	return w.RadiusKm
+}
+
+// IQSnippetMaxBytes returns the effective disk bound of the IQ snippets.
+func (w WatchSettings) IQSnippetMaxBytes() int64 {
+	mb := w.IQSnippetMaxMB
+	if mb <= 0 {
+		mb = DefaultIQSnippetMaxMB
+	}
+	return int64(mb) << 20
 }
 
 // Web configures the standalone web server (ignored when embedded in the host).

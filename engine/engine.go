@@ -117,10 +117,32 @@ type AudioSink interface {
 	Audio(a AudioBlock)
 }
 
+// IQBlock is one block of a channel's baseband IQ, after the channelizer and
+// before the voice chain, with the squelch state the block left.
+type IQBlock struct {
+	Channel string
+	Device  string
+	FreqHz  int64
+	Rate    float64     // channel sample rate (S/s)
+	Samples []complex64 // valid only during the IQ call
+	At      time.Time   // capture time of the IQ block
+	Open    bool        // squelch open at the end of the block (hang included)
+	First   bool        // a transmission started in this block
+}
+
+// IQSink receives every channel's baseband IQ. Like AudioSink it runs on a
+// worker goroutine, concurrently for different channels and in order for one
+// channel, and must not block: copy what you need and return.
+type IQSink interface {
+	IQ(b IQBlock)
+}
+
 // Options configures New.
 type Options struct {
 	Opener Opener
 	Audio  AudioSink // nil: audio is computed and dropped (squelch/activity only)
+	// IQ receives each channel's baseband (nil: none). Used by the IQ snippets.
+	IQ IQSink
 	// Workers bounds the goroutines running voice chains (default GOMAXPROCS).
 	Workers int
 	// QueueBlocks is the ring depth between a driver and its pipeline.
@@ -190,6 +212,8 @@ type Engine struct {
 	plan  atomic.Pointer[planner.Plan]
 	view  atomic.Pointer[[]slotView]
 	start time.Time
+
+	emergency atomic.Bool // watch.emergency of the configuration in force
 }
 
 // New returns an engine with no configuration; call Apply.
@@ -246,6 +270,7 @@ func (e *Engine) Apply(cfg *config.Config) error {
 		return errors.New("engine: closed")
 	}
 	e.cfg = cp
+	e.emergency.Store(cp.Watch.EmergencyOn())
 	e.reconcileLocked()
 	return nil
 }

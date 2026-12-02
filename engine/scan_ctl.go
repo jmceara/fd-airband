@@ -207,7 +207,7 @@ func (p *pipeline) newChain(c config.Channel, fp string) (*chanState, error) {
 	if err != nil {
 		return nil, err
 	}
-	cs := &chanState{id: c.ID, fp: fp, freqHz: c.FreqHz, chain: ch, warm: p.warmSamples()}
+	cs := &chanState{id: c.ID, fp: fp, freqHz: c.FreqHz, watch: c.WatchOn(), chain: ch, warm: p.warmSamples()}
 	// Room for the hops of one block; append grows it once if a driver
 	// delivers bigger blocks.
 	cs.iq = make([]complex64, 0, 4096)

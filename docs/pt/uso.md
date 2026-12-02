@@ -59,7 +59,11 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
   espectro para ver detalhes; clique com o botão direito para criar um canal ali.
 - **Canais:** criar, editar e remover. O **modo avançado** mostra as opções de squelch e de voz; por
   padrão tudo é automático.
-- **Atividade:** transmissões anteriores, com reprodução e download.
+- **Atividade:** transmissões anteriores, com reprodução e download. Quando o receptor roda dentro de um
+  aplicativo que rastreia aeronaves (ADS-B), cada transmissão mostra também as aeronaves que estavam perto do
+  canal quando ela começou, e a lista pode ser filtrada por indicativo ou endereço ICAO. É uma indicação de
+  quem pode ter falado, nunca uma confirmação. A posição do canal (latitude, longitude, raio) fica nas
+  configurações avançadas dele; sem ela, vale a posição da estação.
 - **Dispositivos:** ganho, correção de frequência, correção de IQ e, quando houver suporte, a alimentação
   da antena (bias-tee). **Leia o aviso de responsabilidade antes de ligá-la.** Receptores `rtl_tcp` são
   adicionados aqui. "Calibrar numa portadora conhecida" mede o erro de frequência do dongle: clique com o
@@ -73,6 +77,13 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
 - **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência e mixers.
+  121,500 e 243,000 MHz são canais de vigia de emergência por si só (qualquer canal pode ser marcado nas
+  configurações avançadas dele): o cartão ganha o selo Emergência, que fica vermelho enquanto há fala, cada
+  abertura gera um alerta (repassado pelo aplicativo hospedeiro, por exemplo por MQTT ou webhook) e é gravada
+  mesmo que nenhuma saída grave o canal. No modo Avançado, Ajustes → Alertas liga e desliga as vigias
+  automáticas: alertas e gravação de emergência (ligado por padrão), aeronaves próximas (ligado, 50 km) e
+  "Guardar o IQ de cada abertura" (desligado; 2 s antes a 2 s depois de cada abertura, para depuração,
+  listados por `GET iq-snippets`).
 
 Se os canais ocuparem uma faixa maior do que os receptores enxergam de uma vez, o receptor faz varredura
 entre grupos.

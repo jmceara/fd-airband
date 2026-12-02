@@ -7,12 +7,14 @@
  *   Audio        audio.stream_codec (adpcm = economical, 32 kbit/s; pcm16 = high, local network) and, in this browser only, the
  *                priority ducking of the live mixer (ab-duck)
  *   Waterfall    two switches of this browser: channel bands over the waterfall (ab-wf-bands) and the level bar (ab-wf-level)
- *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs)
+ *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs);
+ *                in Advanced the switches of the automatic watches (watch.emergency, watch.aircraft + radius_km, watch.iq_snippet),
+ *                each with its default (on, on + 50 km, off) left out of the file
  *   Transcription  transcription.{mode, model, channels, url}: the choice is stored; the transcription engine is not available yet
  *   Mixers       the server-side mixers (mixers[]): input volume (gain_db), balance shown, "+ New mixer", delete
  *
- * Other planned controls have no field in airband.json yet and are not drawn: minimum transmission length, IQ capture on
- * open, "Automatic" quality, MQTT/webhook events, alert words, the transcription queue.
+ * Other planned controls have no field in airband.json yet and are not drawn: minimum transmission length, "Automatic"
+ * quality, alert words, the transcription queue. MQTT/webhook alerts of the emergency watch belong to the host application.
  */
 (function (g) {
   "use strict";
@@ -78,12 +80,14 @@
         cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
         rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
+        watch: { emergency: true, aircraft: true, radius: 50, snippet: false }, radii: AB.config.RADII, acSource: false,
         tr: { mode: "off", model: "auto", url: "", scope: "all", channels: [] }, models: MODELS,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
           var self = this;
           AB.app.onTab(function (name) { if (name === "settings") self.load(); });
           AB.channels.onChange(function () { self.syncChans(); });
+          AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); });
           this.duck = AB.mixer.ducking();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
@@ -106,6 +110,8 @@
           this.gbs = options(GBS, this.rec.gb);
           this.codec = cfg.audio.stream_codec;
           this.emg = AB.config.emergencyOn(cfg);
+          this.watch = AB.config.watchState(cfg);
+          this.radii = options(AB.config.RADII, this.watch.radius);
           var t = AB.config.transcription(cfg);
           if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
           this.tr = t;
@@ -151,6 +157,10 @@
         saveEmergency: function () {
           var on = this.emg;
           this.write(function (cfg) { AB.config.setEmergency(cfg, on, AB.t("set.emg_label")); });
+        },
+        saveWatch: function () {
+          var v = { emergency: this.watch.emergency, aircraft: this.watch.aircraft, radius: this.watch.radius, snippet: this.watch.snippet };
+          this.write(function (cfg) { AB.config.applyWatch(cfg, v); });
         },
         saveTranscription: function () {
           var self = this;

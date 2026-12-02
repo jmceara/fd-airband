@@ -123,7 +123,9 @@ func TestEngine_SmartGainStepsDownOnSimulatedSaturation(t *testing.T) {
 	if len(got) != 1 || got[0].ValueDB != 20 || got[0].State != "clip" || got[0].Device != "d0" {
 		t.Fatalf("gain events %+v", got)
 	}
-	if g := devMetrics(e, "d0").Gain; g == nil || g.Mode != GainModeSmart || g.DB != 20 || g.Steps != 1 || g.ClipPct != 0 {
+	// Gaussian noise still clips a 5σ sample now and then at 20 dB: the window after the step must only stay under the
+	// "no clipping" bound, and must not count the blocks captured at 30 dB before the step reached the tuner.
+	if g := devMetrics(e, "d0").Gain; g == nil || g.Mode != GainModeSmart || g.DB != 20 || g.Steps != 1 || g.ClipPct >= gainClipLow*100 {
 		t.Fatalf("metrics %+v", g)
 	}
 

@@ -45,6 +45,14 @@ type Options struct {
 	// Serials writes a dongle's serial into its EEPROM (POST devices/serial;
 	// nil answers 503). The backup goes to <BaseDir>/eeprom-backup.
 	Serials SerialWriter
+	// RecordingDirs are directories outside the configuration whose files may
+	// be served as recordings too (the emergency watch's forced recordings).
+	RecordingDirs []string
+	// Aircraft says the host supplies aircraft positions: the "who was on the
+	// air" correlation is available (shown in GET status).
+	Aircraft bool
+	// Snippets serves the IQ snippets routes and their status (nil: 503).
+	Snippets *output.IQSnippets
 	// BaseDir resolves a relative file-output dir, exactly as
 	// output.RecorderOptions.BaseDir: recordings are served only from inside
 	// a configured file output's directory.
@@ -139,6 +147,8 @@ func (h *Handler) routes() {
 	r("GET recordings/{id}", h.getRecording)
 	r("DELETE recordings/{id}", h.deleteRecording)
 	r("POST calibrate/ppm", h.postCalibratePPM)
+	r("GET iq-snippets", h.getSnippets)
+	r("GET iq-snippets/file", h.getSnippetFile)
 	r("GET suggest", notYet)
 	r("POST import/rtl-airband", h.postImportRTLAirband)
 

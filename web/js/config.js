@@ -9,7 +9,7 @@
  *   AB.config.update(fn)    GET config -> fn(cfg) (mutates; return false to skip the write) -> PUT config; resolves with the saved cfg
  *   AB.config.get()         GET config; resolves with the document
  *   AB.config.message(err)  one line with the server's field messages (or the error text)
- *   AB.config.*             pure helpers (tested in web_test.go): recordings, emergency, transcription, mixers, claim, remote URL
+ *   AB.config.*             pure helpers (tested in web_test.go): recordings, emergency, watches, transcription, mixers, claim, remote URL
  */
 (function (g) {
   "use strict";
@@ -133,6 +133,26 @@
     if (on) { c.priority = true; setRecorded(cfg, c.id, true); }
   }
 
+  /* ---------- automatic watches (watch.*) ---------- */
+  // Every switch keeps its documented default when absent: emergency and aircraft on, IQ snippets off, radius 50 km.
+  // Only a value that differs from the default is written.
+  var RADII = [10, 25, 50, 100];
+  var GUARDS = [121500000, 243000000];
+  function watchState(cfg) {
+    var w = cfg.watch || {};
+    return { emergency: w.emergency !== false, aircraft: w.aircraft !== false, radius: w.radius_km || 50, snippet: !!w.iq_snippet };
+  }
+  function applyWatch(cfg, v) {
+    var w = cfg.watch || (cfg.watch = {});
+    if (v.emergency === false) w.emergency = false; else delete w.emergency;
+    if (v.aircraft === false) w.aircraft = false; else delete w.aircraft;
+    var r = Number(v.radius);
+    if (r > 0 && r !== 50) w.radius_km = r; else delete w.radius_km;
+    if (v.snippet) w.iq_snippet = true; else delete w.iq_snippet;
+  }
+  // isGuard: a frequency that is an emergency watch channel unless the channel says otherwise
+  function isGuard(hz) { return GUARDS.indexOf(Number(hz)) >= 0; }
+
   /* ---------- transcription ---------- */
   // transcription: the card's state; scope "all" when no channel is listed.
   function transcription(cfg) {
@@ -159,6 +179,7 @@
     remoteDevice: remoteDevice, claimDevice: claimDevice, sameUnit: sameUnit,
     fileOutputs: fileOutputs, recordings: recordings, applyRecordings: applyRecordings, setRecorded: setRecorded,
     emergencyOn: emergencyOn, setEmergency: setEmergency, EMERGENCY_HZ: EMERGENCY_HZ,
+    watchState: watchState, applyWatch: applyWatch, isGuard: isGuard, RADII: RADII,
     transcription: transcription, applyTranscription: applyTranscription,
     sliderOfGain: sliderOfGain, gainOfSlider: gainOfSlider, uniqueId: uniqueId
   };

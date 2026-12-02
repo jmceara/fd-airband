@@ -27,7 +27,21 @@ type Entry struct {
 	SNRDB      float64   `json:"snr_db"`
 	Cut        bool      `json:"cut,omitempty"` // closed because the scan moved away
 	File       string    `json:"file,omitempty"`
+	// Aircraft were near the channel's area when the transmission opened, lowest first, then nearest: an
+	// indication of who may have spoken, never a claim. Empty without an aircraft source.
+	Aircraft []Aircraft `json:"aircraft,omitempty"`
 }
+
+// Aircraft is one aircraft stored with a transmission.
+type Aircraft struct {
+	Hex      string  `json:"hex"`
+	Callsign string  `json:"callsign,omitempty"`
+	AltFt    *int    `json:"alt_ft,omitempty"`
+	DistKm   float64 `json:"dist_km"`
+}
+
+// MaxAircraft bounds the aircraft stored per transmission.
+const MaxAircraft = 10
 
 // Sort keys accepted by Query.Sort.
 const (
@@ -60,6 +74,9 @@ type Query struct {
 	Asc         bool   // default newest/largest first
 	Limit       int    // default DefaultLimit, at most MaxLimit
 	Offset      int
+	// Aircraft keeps the transmissions with this aircraft nearby: an ICAO address (hex) or the start of a
+	// callsign, any case.
+	Aircraft string
 }
 
 // Page is one page of List and the total matching rows.
@@ -97,17 +114,46 @@ func Open(path string) (*Store, error) {
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
-// Insert adds e and sets e.ID.
+// Insert adds e (with its aircraft, at most MaxAircraft) and sets e.ID.
 func (s *Store) Insert(ctx context.Context, e *Entry) error {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO activity
-		(start_ms, duration_ms, channel, device, level_db, snr_db, cut, file) VALUES (?,?,?,?,?,?,?,?)`,
-		e.Start.UnixMilli(), e.DurationMs, e.Channel, e.Device, e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File)
+	if len(e.Aircraft) == 0 {
+		res, err := s.db.ExecContext(ctx, insertActivity, e.Start.UnixMilli(), e.DurationMs, e.Channel, e.Device,
+			e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File)
+		if err != nil {
+			return err
+		}
+		e.ID, err = res.LastInsertId()
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	e.ID, err = res.LastInsertId()
-	return err
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	res, err := tx.ExecContext(ctx, insertActivity, e.Start.UnixMilli(), e.DurationMs, e.Channel, e.Device,
+		e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File)
+	if err != nil {
+		return err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+	for i, a := range e.Aircraft[:min(len(e.Aircraft), MaxAircraft)] {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO activity_aircraft (activity_id, rank, hex, callsign, alt_ft, dist_km)
+			VALUES (?,?,?,?,?,?)`, id, i, a.Hex, a.Callsign, a.AltFt, a.DistKm); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	e.ID = id
+	return nil
 }
+
+const insertActivity = `INSERT INTO activity
+	(start_ms, duration_ms, channel, device, level_db, snr_db, cut, file) VALUES (?,?,?,?,?,?,?,?)`
 
 // SetFile links a recording to row id.
 func (s *Store) SetFile(ctx context.Context, id int64, file string) error {
@@ -138,16 +184,69 @@ func (s *Store) Get(ctx context.Context, id int64) (Entry, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
-	return e, err
+	if err != nil {
+		return e, err
+	}
+	items := []Entry{e}
+	err = s.attachAircraft(ctx, items)
+	return items[0], err
 }
 
-// Prune deletes rows that started before t and returns how many.
+// attachAircraft fills the Aircraft of items with one query.
+func (s *Store) attachAircraft(ctx context.Context, items []Entry) error {
+	if len(items) == 0 {
+		return nil
+	}
+	idx := make(map[int64]int, len(items))
+	args := make([]any, len(items))
+	for i, e := range items {
+		idx[e.ID] = i
+		args[i] = e.ID
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT activity_id, hex, callsign, alt_ft, dist_km FROM activity_aircraft
+		WHERE activity_id IN (?`+strings.Repeat(",?", len(items)-1)+`) ORDER BY activity_id, rank`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var a Aircraft
+		var alt sql.NullInt64
+		if err := rows.Scan(&id, &a.Hex, &a.Callsign, &alt, &a.DistKm); err != nil {
+			return err
+		}
+		if alt.Valid {
+			v := int(alt.Int64)
+			a.AltFt = &v
+		}
+		if i, ok := idx[id]; ok {
+			items[i].Aircraft = append(items[i].Aircraft, a)
+		}
+	}
+	return rows.Err()
+}
+
+// Prune deletes rows that started before t (and their aircraft) and returns how many.
 func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM activity WHERE start_ms < ?`, before.UnixMilli())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	if _, err := tx.ExecContext(ctx, `DELETE FROM activity_aircraft WHERE activity_id IN
+		(SELECT id FROM activity WHERE start_ms < ?)`, before.UnixMilli()); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM activity WHERE start_ms < ?`, before.UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
 }
 
 const columns = `id, start_ms, duration_ms, channel, device, level_db, snr_db, cut, file`
@@ -186,6 +285,10 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 	if q.WithFile {
 		where = append(where, "file <> ''")
 	}
+	if a := strings.ToUpper(strings.TrimSpace(q.Aircraft)); a != "" {
+		where = append(where, `id IN (SELECT activity_id FROM activity_aircraft WHERE hex = ? OR callsign LIKE ? ESCAPE '\')`)
+		args = append(args, a, likePrefix(a))
+	}
 	cond := ""
 	if len(where) > 0 {
 		cond = " WHERE " + strings.Join(where, " AND ")
@@ -213,7 +316,16 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 		}
 		p.Items = append(p.Items, e)
 	}
-	return p, rows.Err()
+	if err := rows.Err(); err != nil {
+		return Page{}, err
+	}
+	rows.Close()
+	return p, s.attachAircraft(ctx, p.Items)
+}
+
+// likePrefix is a LIKE pattern (escape character '\') matching the strings that start with s.
+func likePrefix(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s) + "%"
 }
 
 type scanner interface{ Scan(dst ...any) error }

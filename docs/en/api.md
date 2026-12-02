@@ -58,6 +58,12 @@ table), `tuner` (the tuner's own AGC) or `fixed` (the configured dB, in `db`). F
 `clip_pct` and `floor_dbfs` what the last 10 s window measured (share of converter samples at full scale, quietest block's
 power) and `steps` the steps taken so far.
 
+`watch` is the state of the automatic watches: `{"emergency","aircraft","aircraft_source","radius_km","iq_snippets"?}` —
+`emergency` the emergency watch is on, `aircraft_source` the host application supplies aircraft positions (always `false`
+in the standalone receiver), `aircraft` the "aircraft nearby" correlation runs (source present and switch on), `radius_km`
+the default radius, `iq_snippets` = `{"enabled","files","bytes","skipped","disk_low"?}` (snippets written and skipped since
+start).
+
 `devices[].ppm` (absent when the driver takes no frequency correction) is the correction:
 `{"applied","tracking","drift_ppm","measured_ppm","offset","observations"}` — `applied` the ppm in force (configured
 `ppm` + `offset`, what drift tracking added), `tracking` whether drift tracking runs (`ppm_tracking`), `measured_ppm`
@@ -87,7 +93,7 @@ at most 2 ppm a day and moves the correction by one ppm when it reaches ±1, `ob
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `channels` | `{"items":[<channel>+{"live":<engine channel metrics, as in status>}]}`. `live` is present when the plan covers the channel. |
+| GET | `channels` | `{"items":[<channel>+{"live":<engine channel metrics, as in status>,"emergency":true?}]}`. `live` is present when the plan covers the channel; `emergency` when it is an emergency watch channel and the watch is on. |
 | POST | `channels` | Adds a channel. `201` with the stored channel; `409 exists` for a duplicate id; `422 invalid`. |
 | PUT | `channels/{id}` | Replaces the channel. `200` with the stored channel; `404 not_found`; `400 id_mismatch`; `422 invalid`. |
 | DELETE | `channels/{id}` | Removes the channel **and every reference to it**: output `sources`, mixer inputs (a mixer left without inputs is removed with the routes to `mix:<id>`), `transcription.channels`. `204`; `404 not_found`. |
@@ -107,13 +113,13 @@ An output's `sources` name a channel id or `mix:<mixer id>`; the outputs matrix 
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `activity` | Transmission log, paged, sorted and filtered **server-side**. Query: `channel` (id, comma list or repeated), `from`, `to` (RFC 3339 or Unix ms; a transmission matches when its start is in `[from,to)`), `min_ms`, `with_file=1` (only those with a recording), `sort` = `start` (default), `duration`, `channel`, `level`, `snr`, `order` = `desc` (default) or `asc`, `limit` (default 50, at most 500), `offset`. Answers `{"total","items":[{"id","start","duration_ms","channel","device","level_db","snr_db","cut","file"}],"limit","offset"}`. `400 bad_query` for a malformed parameter; `503 no_activity_log` without a database. |
+| GET | `activity` | Transmission log, paged, sorted and filtered **server-side**. Query: `channel` (id, comma list or repeated), `from`, `to` (RFC 3339 or Unix ms; a transmission matches when its start is in `[from,to)`), `min_ms`, `with_file=1` (only those with a recording), `aircraft` (an ICAO address, whole, or the start of a callsign, any case, at most 16 characters: only the transmissions with that aircraft nearby), `sort` = `start` (default), `duration`, `channel`, `level`, `snr`, `order` = `desc` (default) or `asc`, `limit` (default 50, at most 500), `offset`. Answers `{"total","items":[{"id","start","duration_ms","channel","device","level_db","snr_db","cut","file","aircraft"?}],"limit","offset"}`. `aircraft` (present when the host supplies aircraft positions and some were near) lists, lowest first then nearest, at most 10 `{"hex","callsign"?,"alt_ft"?,"dist_km"}` that were within the channel's radius when the transmission opened: **an indication of who may have spoken, never a claim**. `400 bad_query` for a malformed parameter; `503 no_activity_log` without a database. |
 | GET | `activity/summary` | The Activity screen's counters and busy-hours map. Query: `channel`, `from`, `to` (as above) and `tz` = minutes east of UTC of the viewer (default 0, -840..840) so the hours are the operator's. Answers `{"total","duration_ms","hours":{"<channel>":[24 counts]}}`. |
 | GET | `recordings/{id}` | Streams the recording of activity row `{id}` (`audio/wav`, `audio/ogg` or `audio/mpeg` by file extension; `Range` requests supported, for seeking). `{id}` is the activity row id, never a path. |
 | DELETE | `recordings/{id}` | Deletes the file and unlinks it from the log (the transmission row stays). `204`. |
 
 Recordings are served or deleted **only** when the file lies inside the directory of a configured `file`
-output: `403 outside_recordings` otherwise. Other errors: `400 bad_id`, `404 not_found` (no such row),
+output or the emergency watch's own directory (`<data>/emergency`): `403 outside_recordings` otherwise. Other errors: `400 bad_id`, `404 not_found` (no such row),
 `404 no_recording` (row without a file, or file already gone: the link is cleared), `503 no_activity_log`.
 
 ## Frequency calibration
@@ -121,6 +127,18 @@ output: `403 outside_recordings` otherwise. Other errors: `400 bad_id`, `404 not
 | Method | Path | Description |
 |---|---|---|
 | POST | `calibrate/ppm` | Measures a dongle's frequency error on a carrier whose frequency is known (an ATIS, a VOLMET). Body `{"device"?,"nominal_hz","near_hz"?,"span_hz"?,"apply"?}`: `device` may be left out when exactly one device is receiving; `nominal_hz` is the carrier's true frequency; `near_hz` (default `nominal_hz`, within 50 kHz of it) is where the carrier shows on the spectrum (the right-clicked point); `span_hz` (default 10000, at most 20000) the search around `near_hz`. About one second of the dongle's stream around `near_hz` is brought to baseband and decimated, and the strongest line within the span is located with a ~1 Hz FFT refined by interpolation. Answers `{"device","nominal_hz","measured_hz","offset_hz","error_ppm","snr_db","ppm_before","ppm","can_apply","applied"}`: `error_ppm` = (measured − nominal) / nominal × 10⁶, `ppm_before` the correction in force while measuring, `ppm` the one that cancels the error (`ppm_before − error_ppm`, rounded), `can_apply` whether the driver takes a correction. With `apply: true` the device's `ppm` is written to the configuration (drift tracking starts over from it). Errors: `400 bad_frequency`, `400 bad_span`, `400 device_required`, `409 not_running`, `409 not_tuned` (the frequency is not inside the band the dongle receives now; a scanning dongle that moves on during the capture also gives it), `409 busy`, `409 ppm_unsupported` (`apply` on a driver without correction), `422 no_carrier` (nothing 16 dB over the median of the span), `504 timeout`. |
+
+## IQ snippets
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `iq-snippets` | Not polled. The snippets on disk, newest first, and the counters: `{"items":[{"path","channel","start","bytes"}],"stats":{...as in status}}`. `path` is relative to the snippets directory (`2026-12-02/twr_20261202T101500.000Z.cs16`). |
+| GET | `iq-snippets/file?path=<path>` | Downloads a snippet (`application/octet-stream`) or, with `.json` instead of `.cs16`, its sidecar. Only files inside the snippets directory: `400 bad_path` otherwise, `404 not_found`. |
+
+Both answer `503 no_snippets` where the receiver has no snippet capturer. A snippet is the channel's baseband
+(after the channelizer, about 16 kS/s) from 2 s before to 2 s after a squelch opening, as interleaved little-endian
+16-bit I/Q (`.cs16`) with an IQ-file sidecar (`center_hz` = the channel's frequency, `rate`, `captured_at`, `samples`,
+`source`): it replays through the fd-sdr `iqfile` driver.
 
 ## Reserved routes
 
@@ -165,6 +183,7 @@ Sent on connect: `{"t":"plan","plan":{...}}`. Then, as they happen (`ts` = Unix 
 | `{"t":"dev","dev":"rtl0","state":"failed","err":"...","ts":..}` | Dongle state change. |
 | `{"t":"gain","dev":"rtl0","ts":..,"db":28.0,"why":"clip"}` | Smart gain took a step: `clip` = down (the converter clipped more than 0.1 % of the samples), `floor` = up (the noise sat under the converter's own noise). |
 | `{"t":"ppm","dev":"rtl0","ts":..,"ppm":3,"drift":0.01}` | Drift tracking moved the correction in force to `ppm`; `drift` is the residual error it estimates afterwards. |
+| `{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":..,"lvl":..,"snr":..}` | High priority: an emergency watch channel opened (sent after its `sq` frame). The close has `open:false`, `dur_ms`, `short`, `cut` like `sq`. |
 
 The level lease is held only while the socket is open. A client that falls behind loses events (counted in
 `events_dropped`); it never slows the receiver. Client messages are ignored.

@@ -8,6 +8,9 @@
  *   AB.activity.range(period, now)   {from, to} in Unix ms for "hour" | "today" | "week"
  *   AB.activity.rows(items, ...)     the table rows (time, channel, duration, level, SNR, recording)
  *   AB.activity.heat(summary, chs)   the cells of the busy-hours map
+ *   AB.activity.aircraft(list)       the "aircraft nearby" text of a row (ADS-B from the host: an indication, never a claim)
+ *
+ * The aircraft column and filter appear only when the host supplies aircraft positions (GET status watch.aircraft_source).
  */
 (function (g) {
   "use strict";
@@ -58,6 +61,15 @@
     return (c && c.label) || id;
   }
 
+  // aircraft: "PTABC 800 ft 3 km · GLO1234 3000 ft 9,5 km" (callsign or address; the altitude when known), at most 3 shown
+  function aircraft(list) {
+    return (list || []).slice(0, 3).map(function (a) {
+      var s = a.callsign || a.hex;
+      if (a.alt_ft != null) s += " " + a.alt_ft + " ft";
+      return s + " " + num1(a.dist_km) + " km";
+    }).join(" · ") + ((list || []).length > 3 ? " · +" + (list.length - 3) : "");
+  }
+
   // rows turns one page of GET activity into table rows.
   function rows(items, withDay, playing) {
     return (items || []).map(function (e) {
@@ -65,7 +77,8 @@
       return {
         id: e.id, key: e.id, time: clock(at, withDay), name: nameOf(e.channel), dur: num1((e.duration_ms || 0) / 1000) + " s",
         level: Math.round(e.level_db) + " dBFS", snr: num1(e.snr_db) + " dB", file: !!e.file, playing: playing === e.id,
-        bars: e.file ? waveform(e.id) : [], cut: !!e.cut
+        bars: e.file ? waveform(e.id) : [], cut: !!e.cut, ac: aircraft(e.aircraft), acTitle: (e.aircraft || []).map(function (a) {
+          return (a.callsign ? a.callsign + " " : "") + a.hex; }).join(", ")
       };
     });
   }
@@ -112,20 +125,21 @@
     a.remove();
   }
 
-  AB.activity = { range: range, rows: rows, heat: heat, dur: dur, clock: clock, waveform: waveform, play: play, stop: stop, download: download,
+  AB.activity = { range: range, rows: rows, heat: heat, aircraft: aircraft, dur: dur, clock: clock, waveform: waveform, play: play, stop: stop, download: download,
     playing: function () { return P.id; }, onPlaying: function (fn) { P.hooks.push(fn); }, PAGE: PAGE, PERIODS: PERIODS };
 
   /* ---------- Alpine component (local view state) ---------- */
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abActivity", function () {
       return {
-        channel: "", period: "today", offset: 0, total: 0, items: [], heatCells: [], channels: [], sum: null, heatSum: null, error: "", loaded: false, busy: false,
+        channel: "", aircraft: "", acSource: false, period: "today", offset: 0, total: 0, items: [], heatCells: [], channels: [], sum: null, heatSum: null, error: "", loaded: false, busy: false,
         playing: null, seq: 0,
         init: function () {
           var self = this;
           AB.app.onTab(function (name) { if (name === "activity") self.reload(false); else AB.activity.stop(); });
           AB.activity.onPlaying(function (id) { self.playing = id; self.items.forEach(function (r) { r.playing = r.id === id; }); });
           AB.channels.onChange(function () { self.syncChannels(); });
+          AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); });
           this.syncChannels();
         },
         syncChannels: function () {
@@ -138,6 +152,7 @@
           if (first) self.offset = 0;
           var q = "limit=" + PAGE + "&offset=" + self.offset + "&from=" + r.from;
           if (self.channel) q += "&channel=" + encodeURIComponent(self.channel);
+          if (self.aircraft.trim()) q += "&aircraft=" + encodeURIComponent(self.aircraft.trim().slice(0, 16));
           var tz = -new Date(now).getTimezoneOffset();
           var today = AB.activity.range("today", now).from;
           var sq = "activity/summary?from=" + r.from + "&tz=" + tz + (self.channel ? "&channel=" + encodeURIComponent(self.channel) : "");
