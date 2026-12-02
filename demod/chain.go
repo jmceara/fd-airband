@@ -116,7 +116,29 @@ type Chain struct {
 	cx    []complex64 // real audio packed as complex for the resampler
 	rsOut []complex64
 	gOut  []float32 // gate at the audio rate
+
+	// Idle path: after idleAfter audio samples with the gate shut, the stages
+	// after the resampler (AGC, band-pass, notch, NR, EQ, limiter, tail) are
+	// skipped while the gate stays shut; their output would be multiplied by
+	// a zero gate anyway. The last len(pre) resampled samples are kept and run
+	// through those stages (output discarded) before the first block whose
+	// gate opens, so their state matches the signal again.
+	idle      int // consecutive audio samples with the gate shut
+	idleAfter int
+	pre       []float32 // ring of the latest resampled audio while idle
+	prePos    int
+	preFill   int
+	preBuf    []float32 // warm-up piece (audio, then a zero gate)
+	preGate   []float32
 }
+
+// idleHold is how long the gate must stay shut before the idle path starts,
+// and idlePreroll how much recent audio warms the skipped stages on reopening.
+const (
+	idleHold    = 1.0 // s
+	idlePreroll = 1.0 // s
+	idlePiece   = 512 // samples per warm-up step
+)
 
 // NewChain builds a chain; it allocates every buffer it will use.
 func NewChain(cfg Config) (*Chain, error) {
@@ -208,6 +230,10 @@ func NewChain(cfg Config) (*Chain, error) {
 		c.rsOut = make([]complex64, nOut)
 	}
 	c.gOut = make([]float32, max(nOut, b))
+	c.pre = make([]float32, max(int(idlePreroll*ar), 2*c.Latency()))
+	c.preBuf = make([]float32, idlePiece)
+	c.preGate = make([]float32, idlePiece)
+	c.idleAfter = max(int(idleHold*ar), 2*c.Latency())
 	return c, nil
 }
 
@@ -365,6 +391,7 @@ func (c *Chain) Reset() {
 	if c.rs != nil {
 		c.rs.Reset()
 	}
+	c.idle, c.prePos, c.preFill = 0, 0, 0
 }
 
 // Process runs iq (channel samples) through the chain and writes audio into
@@ -416,6 +443,65 @@ func (c *Chain) step(out []float32, iq []complex64, spectralNoise float32) int {
 	a = out[:n]
 	ga := c.gOut[:n]
 	c.pick.run(ga, g)
+	shut := allZero(g)
+	if c.idle >= c.idleAfter {
+		if shut {
+			c.keep(a)
+			clear(a)
+			c.idle += n
+			return n
+		}
+		c.warm()
+	}
+	if shut {
+		c.idle += n
+	} else {
+		c.idle = 0
+	}
+	c.post(a, ga)
+	return n
+}
+
+// allZero reports whether every gate value is 0.
+func allZero(g []float32) bool {
+	for _, v := range g {
+		if v != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// keep appends idle audio to the warm-up ring.
+func (c *Chain) keep(a []float32) {
+	if len(a) >= len(c.pre) {
+		a = a[len(a)-len(c.pre):]
+	}
+	k := copy(c.pre[c.prePos:], a)
+	copy(c.pre, a[k:])
+	c.prePos = (c.prePos + len(a)) % len(c.pre)
+	c.preFill = min(c.preFill+len(a), len(c.pre))
+}
+
+// warm runs the kept audio through the skipped stages with a shut gate and
+// leaves the idle path.
+func (c *Chain) warm() {
+	size := len(c.pre)
+	pos := (c.prePos - c.preFill + size) % size
+	for left := c.preFill; left > 0; {
+		k := min(left, idlePiece, size-pos)
+		buf, gz := c.preBuf[:k], c.preGate[:k]
+		copy(buf, c.pre[pos:pos+k])
+		clear(gz) // post delays the gate in place
+		c.post(buf, gz)
+		pos = (pos + k) % size
+		left -= k
+	}
+	c.idle, c.prePos, c.preFill = 0, 0, 0
+}
+
+// post runs the stages after the resampler on audio a with gate ga.
+func (c *Chain) post(a, ga []float32) {
 	c.agc.Process(a)
 	c.band.Process(a)
 	c.notch.Process(a)
@@ -434,7 +520,6 @@ func (c *Chain) step(out []float32, iq []complex64, spectralNoise float32) int {
 			a[i] *= v
 		}
 	}
-	return n
 }
 
 // delayGate delays the squelch gate by the noise-reduction latency so it
