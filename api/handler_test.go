@@ -300,7 +300,7 @@ func TestHTTP_Recordings(t *testing.T) {
 
 func TestHTTP_LaterTaskRoutesAndMethods(t *testing.T) {
 	r := newRig(t, rigOpts{})
-	for _, p := range []struct{ m, path string }{{"POST", "calibrate/ppm"}, {"GET", "suggest?lat=1&lon=2&km=50"}} {
+	for _, p := range []struct{ m, path string }{{"GET", "suggest?lat=1&lon=2&km=50"}} {
 		var eb errorBody
 		r.expect(p.m, p.path, nil, http.StatusNotImplemented).json(t, &eb)
 		if eb.Error != "not_implemented" || eb.Message == "" {

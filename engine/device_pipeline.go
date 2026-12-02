@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"git.jonis.com.br/jmaurin/fd-airband/calib"
 	"git.jonis.com.br/jmaurin/fd-airband/config"
 	"git.jonis.com.br/jmaurin/fd-airband/demod"
 	"git.jonis.com.br/jmaurin/fd-airband/enhance"
@@ -71,6 +72,11 @@ type chanState struct {
 	skip    int // hops to drop (bank warm-up after a reset)
 	warm    int // channel samples until the chain's filters are filled
 
+	// drift tracking: the carrier of the open transmission, and the measurements left for the pipeline
+	pp    calib.PulsePair
+	ppSNR float64
+	obs   []driftObs
+
 	transmissions uint64
 	audioSamples  uint64
 }
@@ -108,6 +114,7 @@ type pipeline struct {
 
 	ring    chan ringItem
 	assignC chan *assignment
+	calC    chan *calRequest
 	stop    chan struct{}
 	done    chan struct{}
 	once    sync.Once
@@ -135,6 +142,16 @@ type pipeline struct {
 	dueBuf    []*specWatch
 	nextLevel time.Time
 
+	// smart gain (nil: the tuner's AGC or a fixed gain) and frequency correction
+	gc         *gainController
+	gainBlocks int
+	notCU8     bool // the stream is not 8-bit: smart gain does not apply
+	drift      *calib.Drift
+	driftEst   float64
+	ppmOffset  int // added by drift tracking to the configured correction
+	ppmApplied int // in force on the device
+	cal        *calRun
+
 	m counters
 }
 
@@ -158,7 +175,7 @@ func (e *Engine) openPipeline(d config.Device) (*pipeline, error) {
 		rate = caps.SampleRates[0] // a fixed-rate source (IQ file, single-rate device)
 	}
 	p := &pipeline{e: e, id: d.ID, dev: dev, rate: rate, window: -1,
-		ring: make(chan ringItem, e.o.QueueBlocks), assignC: make(chan *assignment, 1),
+		ring: make(chan ringItem, e.o.QueueBlocks), assignC: make(chan *assignment, 1), calC: make(chan *calRequest, 1),
 		stop: make(chan struct{}), done: make(chan struct{}), chains: map[string]*chanState{}}
 	if caps.FreqMinHz > 0 && caps.FreqMinHz == caps.FreqMaxHz {
 		p.fixedCentre = caps.FreqMinHz
@@ -190,24 +207,43 @@ func (p *pipeline) applyDeviceSettings(d config.Device, first bool) {
 	if p.iq != nil {
 		p.iq.SetEnabled(d.IQCorrectionOn())
 	}
-	if first || old.Gain != d.Gain {
+	if first || old.Gain != d.Gain || old.SmartGainOn() != d.SmartGainOn() {
 		if g, err := parseGain(d.Gain); err != nil {
 			p.e.logf("airband: device %s: %v", p.id, err)
-		} else if err := p.dev.SetGain(g); err != nil {
-			p.e.logf("airband: device %s gain: %v", p.id, err)
+		} else {
+			p.gc = nil
+			if g.Mode == driver.GainAuto && d.SmartGainOn() && !p.notCU8 {
+				if p.gc = newGainController(p.m.caps.GainsDB); p.gc != nil {
+					g = driver.GainSpec{Mode: driver.GainDB, DB: p.gc.gainDB()}
+				}
+			}
+			if err := p.dev.SetGain(g); err != nil {
+				p.e.logf("airband: device %s gain: %v", p.id, err)
+			}
 		}
 	}
-	if (first && d.PPM != 0) || (!first && old.PPM != d.PPM) {
-		if err := p.dev.SetPPM(d.PPM); err != nil {
-			p.e.logf("airband: device %s ppm: %v", p.id, err)
-		}
-	}
+	p.applyPPM(old, d, first)
 	if (first && d.BiasTee) || (!first && old.BiasTee != d.BiasTee) {
 		if err := p.dev.SetBiasTee(d.BiasTee); err != nil {
 			p.e.logf("airband: device %s bias-tee: %v", p.id, err)
 		}
 	}
 	p.readBackBiasTee()
+}
+
+// applyPPM sets the frequency correction: the configured value plus what drift tracking added. A new
+// configured value (a calibration) or the switch turned off starts the tracking over.
+func (p *pipeline) applyPPM(old, d config.Device, first bool) {
+	track := d.PPMTrackingOn() && p.m.caps.PPM
+	if !first && (old.PPM != d.PPM || !track) {
+		p.ppmOffset, p.drift, p.driftEst = 0, nil, 0
+	}
+	if track && p.drift == nil {
+		p.drift = calib.NewDrift(calib.DriftConfig{})
+	}
+	if want := d.PPM + p.ppmOffset; want != p.ppmApplied {
+		p.setPPM(want)
+	}
 }
 
 // deviceCaps keeps what the UI shows. A lease (the device manager's reconnecting wrapper) says by itself
@@ -298,6 +334,13 @@ func (p *pipeline) run() {
 		select {
 		case <-p.stop:
 			return
+		case req := <-p.calC:
+			select { // a pending assignment first: the capture needs the window it tunes
+			case a := <-p.assignC:
+				p.applyAssignment(a)
+			default:
+			}
+			p.startCal(req)
 		case a := <-p.assignC:
 			p.applyAssignment(a)
 		case it := <-p.ring:
@@ -401,6 +444,7 @@ func (p *pipeline) process(it ringItem) {
 		cs.iq = cs.iq[:0]
 		cs.at = at
 	}
+	p.gainStats(b)
 	if cap(p.cx) < convChunk {
 		p.cx = make([]complex64, convChunk)
 	}
@@ -419,6 +463,9 @@ func (p *pipeline) process(it ringItem) {
 		}
 		if watched {
 			p.spec.push(cx, p.rate, p.e.o.Profile.spectrumBinHz())
+		}
+		if p.cal != nil {
+			p.feedCal(cx)
 		}
 		tb := time.Now()
 		p.bank.Process(cx)
@@ -443,6 +490,12 @@ func (p *pipeline) process(it ringItem) {
 			open = true
 			break
 		}
+	}
+	if p.drift != nil {
+		p.followDrift(at)
+	}
+	if p.gc != nil {
+		p.gainStep(open, at)
 	}
 	p.m.record(p, conv, chz, t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
 	p.scanStep(open)
@@ -521,6 +574,9 @@ func (p *pipeline) runChain(cs *chanState) {
 	cs.ev = sq.Events(cs.ev[:0])
 	for _, ev := range cs.ev {
 		p.squelchEvent(cs, ev)
+	}
+	if p.drift != nil {
+		p.trackCarrier(cs, sq.Open(), sq.SNRDB())
 	}
 	cs.audioSamples += uint64(k)
 	if s := p.e.o.Audio; s != nil && (k > 0 || cs.closed) {
@@ -617,6 +673,9 @@ type counters struct {
 	biasOn     bool // read back from the hardware
 	biasKnown  bool
 	iq         *IQMetrics // nil when the pipeline has no corrector
+	gain       GainMetrics
+	ppm        PPMMetrics
+	ppmSet     bool
 	streamNs   time.Duration
 	centre     int64
 	window     int
@@ -646,6 +705,8 @@ func (m *counters) record(p *pipeline, conv, chz, chains, lat time.Duration) {
 		g, ph := c.Imbalance()
 		*m.iq = IQMetrics{On: c.Enabled(), DCDBFS: 20 * math.Log10(max(math.Hypot(i, q), 1e-10)), GainRatio: g, PhaseDeg: ph}
 	}
+	m.gain = p.gainMetrics()
+	m.ppm, m.ppmSet = p.ppmMetrics()
 	p.snapshotChannelsLocked()
 }
 

@@ -149,6 +149,16 @@
           <span class="wr-hint" data-i18n="wf.level_hint">Colours run from dark (weakest) to white (strongest). Narrow the range to see faint signals.</span>
           <span class="wr-err" role="alert" x-show="err" style="display:none" x-text="err"></span>
         </div>
+        <div class="wf-range cal-bar" x-data="abCalib" x-show="on" style="display:none" @ab:calibrate.document="open($event.detail)">
+          <span class="wr-title" data-i18n="cal.title">Calibrate on a known carrier</span>
+          <label class="wr-f"><span data-i18n="cal.freq">Its frequency</span><input type="text" inputmode="decimal" x-model="freq" @keydown.enter="measure()" :aria-label="$t('cal.freq')" style="width:96px"><span class="u">MHz</span></label>
+          <button class="btn sm" type="button" @click="measure()" :disabled="busy" x-text="busy ? $t('cal.measuring') : $t('cal.measure')">Measure</button>
+          <button class="btn sm" type="button" x-show="canApply()" style="display:none" @click="apply()" :disabled="busy" x-text="$t('cal.apply', {ppm: res ? res.ppm : 0})">Use this correction</button>
+          <button class="btn sm" type="button" @click="close()" data-i18n="cal.close">Close</button>
+          <span class="wr-hint" x-show="!msg && !err" x-text="$t('cal.hint')">Right-click the carrier of a station whose frequency you know (an ATIS, a VOLMET) and choose Calibrate, or type its frequency, then Measure while it is on the air.</span>
+          <span class="wr-hint" role="status" x-show="msg" style="display:none" x-text="msg"></span>
+          <span class="wr-err" role="alert" x-show="err" style="display:none" x-text="err"></span>
+        </div>
         <div class="tip" id="tip"></div>
         <div class="spec-menu" id="specMenu" role="menu" hidden></div>
       </div>
@@ -299,7 +309,9 @@
                   <span class="hint" x-text="$t('dev.bias_hint')">Sends 5 V up the antenna cable to power an amplifier or active antenna. Leave it off unless yours needs it.</span>
                 </div>
                 <div class="parse" :class="c.bias.cls" role="status" x-show="c.bias.shown && biasNote(c)" style="display:none" x-text="biasNote(c)"></div>
-                <div class="field" x-show="!c.file"><div class="row"><button class="btn sm" type="button" disabled :title="$t('dev.calibrate_soon')" x-text="$t('dev.calibrate')">Calibrate on a known carrier</button></div><span class="hint" x-text="$t('dev.calibrate_hint')">Measures the dongle's frequency error from a carrier you know and fills in the correction. Arrives in a later update.</span></div>
+                <div class="field" x-show="!c.file"><div class="row"><button class="btn sm" type="button" :disabled="!c.running" @click="calibrate(c)" x-text="$t('dev.calibrate')">Calibrate on a known carrier</button></div><span class="hint" x-text="$t('dev.calibrate_hint')">Measures the dongle's frequency error on a carrier you know (an ATIS, a VOLMET) and fills in the correction.</span></div>
+                <div class="opt adv" x-show="c.smartShown"><label class="toggle" :for="'sg-' + c.id"><input type="checkbox" :id="'sg-' + c.id" :checked="c.f.smart" :disabled="c.busy" @change="c.f.smart = $event.target.checked; touch(c); save(c)"><span class="tr"></span><span x-text="$t('dev.smart_gain')">Smart gain</span></label><span class="hint" x-text="$t('dev.smart_gain_hint')">With Gain on Automatic, the receiver lowers the gain while the dongle overloads and raises it while weak signals drown in the converter's noise, one step at a time and never during a transmission. Off: the tuner's own automatic gain. On by default.</span></div>
+                <div class="opt adv" x-show="c.trackShown"><label class="toggle" :for="'pt-' + c.id"><input type="checkbox" :id="'pt-' + c.id" :checked="c.f.track" :disabled="c.busy" @change="c.f.track = $event.target.checked; touch(c); save(c)"><span class="tr"></span><span x-text="$t('dev.ppm_track')">Follow frequency drift</span></label><span class="hint" x-text="$t('dev.ppm_track_hint')">Measures the strong transmissions the dongle hears and moves the correction by itself as the dongle warms up or ages, at most 2 PPM a day. On by default.</span></div>
                 <div class="opt" x-show="c.iqShown"><label class="toggle" :for="'iq-' + c.id"><input type="checkbox" :id="'iq-' + c.id" :checked="c.f.iq" :disabled="c.busy" @change="c.f.iq = $event.target.checked; touch(c); save(c)"><span class="tr"></span><span x-text="$t('dev.iq')">Correct IQ</span></label><span class="hint" x-text="$t('dev.iq_hint')">Removes the line at the centre of the spectrum (DC offset) and the mirror image of strong signals. Leave it on.</span></div>
                 <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
                 <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>

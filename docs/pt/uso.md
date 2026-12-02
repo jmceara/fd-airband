@@ -62,7 +62,14 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
 - **Atividade:** transmissões anteriores, com reprodução e download.
 - **Dispositivos:** ganho, correção de frequência, correção de IQ e, quando houver suporte, a alimentação
   da antena (bias-tee). **Leia o aviso de responsabilidade antes de ligá-la.** Receptores `rtl_tcp` são
-  adicionados aqui.
+  adicionados aqui. "Calibrar numa portadora conhecida" mede o erro de frequência do dongle: clique com o
+  botão direito (no espectro) na portadora de uma estação cuja frequência você conhece, como um ATIS ou
+  um VOLMET, escolha "Calibrar nesta portadora", confira a frequência e aperte Medir enquanto ela está no
+  ar; "Usar" grava a correção. No modo avançado dois recursos automáticos podem ser desligados, ambos
+  ligados por padrão: "Ganho inteligente" (com o Ganho em Automático, o receptor baixa o ganho de um
+  RTL-SDR enquanto ele satura e sobe enquanto os sinais fracos se perdem no ruído do conversor) e
+  "Acompanhar a deriva de frequência" (a correção segue a deriva lenta medida nas transmissões fortes, no
+  máximo 2 PPM por dia).
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
 - **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência e mixers.

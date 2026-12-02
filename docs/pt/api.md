@@ -28,12 +28,13 @@ JSON de cada problema. Segredos só podem ser escritos.
 | `GET activity/summary` | contadores e mapa por hora (`tz` em minutos) |
 | `GET/DELETE recordings/{id}` | ouvir ou apagar uma gravação (só dentro das pastas configuradas) |
 | `GET auth` · `POST auth/setup` · `POST auth/login` · `POST auth/logout` · `PUT auth/password` | login do programa independente (senha de 8 a 72 bytes; 5 erros em 5 minutos bloqueiam novas tentativas por um tempo) |
-| `POST calibrate/ppm` · `GET suggest` | reservadas: respondem `501` |
+| `POST calibrate/ppm` | mede o erro de frequência de um dispositivo numa portadora conhecida (`nominal_hz`; opcionais `device`, `near_hz` = onde ela aparece, até 50 kHz de distância, `span_hz` até 20000, `apply`); responde o erro em ppm e a correção que o anula, e com `apply` grava o `ppm` do dispositivo |
+| `GET suggest` | reservada: responde `501` |
 
 ## WebSockets
 
 | Rota | Conteúdo |
 |---|---|
-| `ws/events` | JSON: níveis, abertura e fechamento do squelch, plano e estado dos dispositivos |
+| `ws/events` | JSON: níveis, abertura e fechamento do squelch, plano, estado dos dispositivos, passos do ganho inteligente (`gain`) e ajustes da correção pela deriva (`ppm`) |
 | `ws/spectrum?device=&width=&fps=` | quadros binários de espectro de um dispositivo |
 | `ws/audio` | escuta ao vivo: envie `{"sub":["canal"]}` (até 16) e receba quadros binários em ADPCM ou PCM16 |

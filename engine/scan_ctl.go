@@ -231,7 +231,10 @@ func (cs *chanState) sink(_ *channelizer.Channel, bb []complex64) {
 // reached while scanning) is reset and its transmission closed, so it does
 // not resume half-open on the next visit.
 func (p *pipeline) leaveWindow(cut bool) {
+	p.abortCal(ErrNotTuned)
 	for _, cs := range p.active {
+		cs.pp.Reset()
+		cs.ppSNR = 0
 		if cs.bankCh != nil {
 			p.bank.RemoveChannel(cs.bankCh)
 			cs.bankCh = nil

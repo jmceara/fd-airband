@@ -18,6 +18,13 @@
  *   AB.devices.biasView(caps, cfgDevice)   {shown, checked, disabled, note, cls}
  *   AB.devices.build(body, plan, cfg)      the card models
  *   AB.devices.formOf(cfgDevice, caps) / applyForm(cfg, card)   form state <-> configuration
+ *
+ * Two automatic features have their switch in Advanced mode, both on unless switched off (only "off" is written):
+ *   - "Smart gain" (smart_gain): with Gain on Automatic, the receiver steps an 8-bit dongle's gain table itself (down while
+ *     the converter clips, up while the noise sits under the converter's own noise). Shown for RTL-SDR and rtl_tcp.
+ *   - "Follow frequency drift" (ppm_tracking): the correction follows the slow drift measured on the strong carriers.
+ *     Shown when the driver takes a correction.
+ * "Calibrate on a known carrier" opens the calibration bar under the spectrum (ui.js, abCalib) for this dongle.
  */
 (function (g) {
   "use strict";
@@ -25,6 +32,7 @@
   var d = g.document;
   var POLL_MS = 3000;
   var REMOTE = { rtltcp: 1, spyserver: 1, soapy: 1, sdrpp: 1 };
+  var SMART_GAIN = { rtlsdr: 1, rtltcp: 1 }; // 8-bit receivers with a gain table
   var DEFAULT_RATES = [2048000, 2400000, 1024000];
   var RECOMMENDED = 2048000;
   var BIAS_NOTE = { locked: "dev.bias_locked", confirmed: "dev.bias_confirmed", mismatch: "dev.bias_mismatch", unconfirmed: "dev.bias_unconfirmed", unverified: "dev.bias_unverified" };
@@ -74,7 +82,7 @@
   function formOf(cfg) {
     var manual = cfg.gain && cfg.gain !== "auto" && isFinite(Number(cfg.gain));
     return { gain: manual ? "manual" : "auto", gainDb: manual ? String(cfg.gain) : "", ppm: cfg.ppm || 0, rate: String(cfg.sample_rate || 0),
-      bias: !!cfg.bias_tee, iq: cfg.iq_correction !== false };
+      bias: !!cfg.bias_tee, iq: cfg.iq_correction !== false, smart: cfg.smart_gain !== false, track: cfg.ppm_tracking !== false };
   }
   // applyForm writes the card's fields into the configuration (the device and, for a scanning dongle, the shared scan timing).
   function applyForm(cfg, card) {
@@ -88,6 +96,11 @@
     // "Correct IQ": absent = on, so only "off" is written; Airspy corrects in its driver and never carries the key
     if (dev.driver !== "airspy" && f.iq === false) dev.iq_correction = false;
     else delete dev.iq_correction;
+    // "Smart gain" and "Follow frequency drift": absent = on, so only "off" is written
+    if (f.smart === false && SMART_GAIN[dev.driver]) dev.smart_gain = false;
+    else delete dev.smart_gain;
+    if (f.track === false && dev.driver !== "iqfile") dev.ppm_tracking = false;
+    else delete dev.ppm_tracking;
     if (card.isScan) {
       if (f.dwell !== "" && isFinite(Number(f.dwell))) cfg.scan.dwell_ms = Math.round(Number(f.dwell));
       if (f.hold !== "" && isFinite(Number(f.hold))) cfg.scan.max_hold_s = Math.round(Number(f.hold));
@@ -158,11 +171,16 @@
       }
       if (m) kv.push({ k: AB.t("dev.kv_lost"), v: String((m.dropped || 0) + (m.gaps || 0)), mono: true });
       if (m && m.iq) kv.push({ k: AB.t("dev.kv_dc"), v: num(m.iq.dc_dbfs, 0) + " dBFS", mono: true });
+      if (m && m.gain && m.gain.mode === "smart") kv.push({ k: AB.t("dev.kv_gain_now"), v: AB.t("dev.gain_now", { db: short(m.gain.db), n: m.gain.steps || 0 }), mono: true });
+      if (m && m.ppm && (m.ppm.offset || m.ppm.observations)) {
+        kv.push({ k: AB.t("dev.kv_ppm_now"), v: AB.t("dev.ppm_now", { ppm: m.ppm.applied, drift: num(m.ppm.measured_ppm || 0, 2) }), mono: true });
+      }
       if (m && m.err && dc.enabled !== false) kv.push({ k: AB.t("dev.kv_error"), v: m.err, mono: false });
       var gains = caps && caps.gains_db && caps.gains_db.length ? caps.gains_db : null;
       cards.push({
         key: "c-" + dc.id, kind: "cfg", id: dc.id, on: dc.enabled !== false, title: title, pillCls: st.cls, pillText: st.text, kv: kv, remote: remote, file: file,
         isScan: isScan, caps: caps, bias: biasView(caps, dc), iqShown: dc.driver !== "airspy", canGain: !file, canPPM: !file && (!caps || caps.ppm !== false),
+        smartShown: !!SMART_GAIN[dc.driver], trackShown: !file && (!caps || caps.ppm !== false), running: !!(m && m.state === "running"),
         rates: ratesOf(caps).map(function (r) { return { v: String(r), t: rateLabel(r) + (r === RECOMMENDED ? " " + AB.t("dev.recommended") : "") }; }),
         gainHint: gains ? AB.t("dev.gain_hint", { lo: short(gains[0]), hi: short(gains[gains.length - 1]), n: gains.length }) : "",
         sig: JSON.stringify([dc, isScan ? [cfg.scan.dwell_ms, cfg.scan.max_hold_s] : 0])
@@ -300,6 +318,11 @@
           }, function (e) {
             c.busy = false; c.on = !on; c.err = AB.t("dev.err_save", { msg: AB.config.message(e) });
           });
+        },
+        // calibrate opens the calibration bar under the spectrum for this dongle (the operator then right-clicks a carrier or types it)
+        calibrate: function (c) {
+          AB.app.show("listen");
+          d.dispatchEvent(new g.CustomEvent("ab:calibrate", { detail: { dev: c.id } }));
         },
         setGainDb: function (c) { c.dirty = true; if (c.f.gainDb !== "") c.f.gain = "manual"; },
         claim: function (c) {

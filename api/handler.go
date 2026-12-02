@@ -138,7 +138,7 @@ func (h *Handler) routes() {
 	r("GET activity/summary", h.getActivitySummary)
 	r("GET recordings/{id}", h.getRecording)
 	r("DELETE recordings/{id}", h.deleteRecording)
-	r("POST calibrate/ppm", notYet)
+	r("POST calibrate/ppm", h.postCalibratePPM)
 	r("GET suggest", notYet)
 	r("POST import/rtl-airband", h.postImportRTLAirband)
 

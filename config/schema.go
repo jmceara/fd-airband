@@ -56,7 +56,21 @@ type Device struct {
 	// mismatch before the channelizer and the spectrum. Absent = on. Airspy corrects in its own
 	// driver, so the switch never applies to it.
 	IQCorrection *bool `json:"iq_correction,omitempty"`
+	// SmartGain: with gain "auto", the receiver steps the tuner's gain table itself (down while the ADC
+	// clips, up while the noise floor sits under the ADC's own noise) instead of the tuner's AGC. Absent
+	// = on. Only 8-bit receivers with a gain table (RTL-SDR, rtl_tcp) use it; a fixed gain is never touched.
+	SmartGain *bool `json:"smart_gain,omitempty"`
+	// PPMTracking: the receiver follows the slow drift of its reference from the strong carriers it hears
+	// and adjusts the correction (at most 2 ppm a day) on top of PPM. Absent = on; drivers without a
+	// frequency correction ignore it.
+	PPMTracking *bool `json:"ppm_tracking,omitempty"`
 }
+
+// SmartGainOn reports whether the smart gain switch is on (absent = on).
+func (d Device) SmartGainOn() bool { return d.SmartGain == nil || *d.SmartGain }
+
+// PPMTrackingOn reports whether drift tracking is on (absent = on).
+func (d Device) PPMTrackingOn() bool { return d.PPMTracking == nil || *d.PPMTracking }
 
 // IQCorrectionOn reports whether the engine corrects this device's IQ.
 func (d Device) IQCorrectionOn() bool {

@@ -59,9 +59,11 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `enabled` | bool | `false` | - | A disabled device is configured but never opened. |
 | `sample_rate` | int | `0` | `>= 0` | Hz; `0` lets the planner choose. |
 | `gain` | string | `"auto"` | `auto` or a number of dB as text (`"38.6"`) | Tuner gain. |
-| `ppm` | int | `0` | `-1000..1000` | Frequency correction. |
+| `ppm` | int | `0` | `-1000..1000` | Frequency correction. "Calibrate on a known carrier" (`POST calibrate/ppm` with `apply`) writes it. |
 | `bias_tee` | bool | `false` | - | Antenna feed, honoured only by drivers whose capabilities allow it (the Devices screen follows `caps`). |
 | `iq_correction` | bool | absent = `true` | `true` is rejected for `airspy` | "Correct IQ": removes the DC offset (the line at the centre of the spectrum) and the I/Q gain/phase mismatch before the channelizer and the spectrum. Only `false` is written; hot (no reopen). Airspy corrects in its own driver, so the key never applies to it (the Devices screen hides the switch); for an IQ file it is the operator's choice. |
+| `smart_gain` | bool | absent = `true` | - | "Smart gain" (Advanced): with `gain` `auto`, the receiver steps the tuner's gain table itself instead of the tuner's AGC — one step down when more than 0.1 % of the 8-bit samples clip, one step up when the quietest block's power is under the converter's quantisation noise + 15 dB (about -35 dBFS) and nothing clips; at most one step per 10 s of stream, never while a squelch of the dongle is open, and no step up for 2 minutes after a step down. Starts at the table entry nearest 30 dB. Applies to 8-bit receivers with a gain table (RTL-SDR, rtl_tcp); a fixed `gain` is never touched. Only `false` is written; hot. |
+| `ppm_tracking` | bool | absent = `true` | - | "Follow frequency drift" (Advanced): every strong transmission (SNR ≥ 15 dB, at least 1 s of carrier) gives a measurement of the carrier's offset from its channel; the measurements are filtered with a 2 h time constant and the estimate follows them at most 2 ppm a day. When it reaches ±1 ppm the correction in force moves by whole ppm (at most ±20 ppm away from `ppm`). The file is never written: `ppm` stays what the operator or a calibration set, and a new `ppm` starts the tracking over. Drivers without a frequency correction ignore it. Only `false` is written; hot. |
 
 ## `channels[]`
 

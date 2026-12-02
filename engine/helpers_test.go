@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -49,6 +50,18 @@ type synthDev struct {
 	carriers   []carrier
 	maxSamples int64
 	fixedHz    int64 // > 0: a source that cannot retune (IQ file) centred here
+	// cu8: 8-bit blocks (an RTL-SDR) clipped at full scale, with a gain table: the noise and the carriers
+	// scale with the gain set (0 dB = as configured).
+	cu8   bool
+	gains []float64
+	// ppmCaps: the device takes a frequency correction; xtalPPM is its reference error, so a carrier at f
+	// shows at f·(1 − (xtalPPM − correction)/1e6).
+	ppmCaps bool
+	xtalPPM float64
+	gainLog []driver.GainSpec // under mu
+	ppmLog  []int
+	gainDB  float64
+	ppmSet  int
 
 	pool    *driver.Pool
 	mu      sync.Mutex
@@ -70,12 +83,16 @@ func (d *synthDev) Info() driver.Info {
 	return driver.Info{Driver: "synth", ID: d.id, Serial: d.id, Name: "synth"}
 }
 func (d *synthDev) Capabilities() driver.Capabilities {
+	if d.cu8 {
+		return driver.Capabilities{SampleRates: []int{d.rate}, FreqMinHz: 24e6, FreqMaxHz: 1.7e9,
+			Formats: []driver.Format{driver.FormatCU8}, AutoGain: true, GainsDB: d.gains, PPM: d.ppmCaps}
+	}
 	if d.fixedHz > 0 {
 		return driver.Capabilities{SampleRates: []int{d.rate}, FreqMinHz: d.fixedHz, FreqMaxHz: d.fixedHz,
 			Formats: []driver.Format{driver.FormatCF32}}
 	}
 	return driver.Capabilities{SampleRates: []int{d.rate}, FreqMinHz: 24e6, FreqMaxHz: 1.7e9,
-		Formats: []driver.Format{driver.FormatCF32}, AutoGain: true}
+		Formats: []driver.Format{driver.FormatCF32}, AutoGain: true, PPM: d.ppmCaps}
 }
 func (d *synthDev) SetCenter(hz int64) error {
 	d.mu.Lock()
@@ -90,9 +107,33 @@ func (d *synthDev) SetSampleRate(r int) error {
 	}
 	return nil
 }
-func (d *synthDev) SetGain(driver.GainSpec) error { return nil }
-func (d *synthDev) SetPPM(int) error              { return nil }
-func (d *synthDev) SetBiasTee(bool) error         { return nil }
+func (d *synthDev) SetGain(g driver.GainSpec) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.gainLog = append(d.gainLog, g)
+	if g.Mode == driver.GainDB {
+		d.gainDB = g.DB
+	}
+	return nil
+}
+func (d *synthDev) SetPPM(v int) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.ppmLog = append(d.ppmLog, v)
+	d.ppmSet = v
+	return nil
+}
+func (d *synthDev) gainCalls() []driver.GainSpec {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.gainLog)
+}
+func (d *synthDev) ppmCalls() []int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.ppmLog)
+}
+func (d *synthDev) SetBiasTee(bool) error { return nil }
 func (d *synthDev) Start(ctx context.Context, sink driver.Sink) error {
 	ctx, d.cancel = context.WithCancel(ctx)
 	d.done = make(chan struct{})
@@ -121,9 +162,18 @@ func (d *synthDev) run(ctx context.Context, sink driver.Sink) {
 		d.mu.Lock()
 		centre, retuned := d.centre, d.retune
 		d.retune = false
+		scale := 1.0
+		if d.cu8 {
+			scale = math.Pow(10, d.gainDB/20)
+		}
+		xtal := 1 - (d.xtalPPM-float64(d.ppmSet))/1e6
 		d.mu.Unlock()
 		b := d.pool.Get()
 		b.Format, b.Seq, b.Center, b.Rate, b.Retuned = driver.FormatCF32, seq, centre, d.rate, retuned
+		if d.cu8 {
+			b.Format = driver.FormatCU8
+			b.Samples = b.Samples[:2*d.block]
+		}
 		b.CaptureNs = 1_700_000_000_000_000_000 + n*int64(time.Second)/int64(d.rate)
 		seq++
 		for i := 0; i < d.block; i++ {
@@ -131,7 +181,7 @@ func (d *synthDev) run(ctx context.Context, sink driver.Sink) {
 			re := rng.NormFloat64()*d.noise + real(d.dc)
 			im := rng.NormFloat64()*d.noise + imag(d.dc)
 			for _, c := range d.carriers {
-				off := float64(c.freqHz - centre)
+				off := float64(c.freqHz)*xtal - float64(centre)
 				if math.Abs(off) >= float64(d.rate)/2 || !c.on(t) {
 					continue
 				}
@@ -140,6 +190,10 @@ func (d *synthDev) run(ctx context.Context, sink driver.Sink) {
 				re += env * co
 				im += env * s
 			}
+			if d.cu8 {
+				b.Samples[2*i], b.Samples[2*i+1] = toCU8(re*scale), toCU8(im*scale)
+				continue
+			}
 			binary.LittleEndian.PutUint32(b.Samples[8*i:], math.Float32bits(float32(re)))
 			binary.LittleEndian.PutUint32(b.Samples[8*i+4:], math.Float32bits(float32(im)))
 		}
@@ -147,6 +201,11 @@ func (d *synthDev) run(ctx context.Context, sink driver.Sink) {
 		d.pushed.Add(1)
 		sink.Push(b)
 	}
+}
+
+// toCU8 is an 8-bit ADC: full scale ±1, clipped.
+func toCU8(v float64) byte {
+	return byte(max(0, min(255, math.Round(127.5+127.5*v))))
 }
 
 // ticker turns onBlock calls into a channel the tests wait on.

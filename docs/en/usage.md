@@ -62,6 +62,13 @@ once, and switching it on opens it again. The other dongles keep working and not
 - **Activity:** past transmissions, with playback and download.
 - **Devices:** gain, frequency correction, IQ correction and, where supported, the antenna feed
   (bias-tee). **Read the disclaimer before enabling it.** `rtl_tcp` receivers are added here.
+  "Calibrate on a known carrier" measures the dongle's frequency error: right-click (on the spectrum) the
+  carrier of a station whose frequency you know, such as an ATIS or a VOLMET, choose "Calibrate on this
+  carrier", check the frequency and press Measure while it is on the air; "Use" writes the correction.
+  In Advanced mode two automatic features can be switched off, both on by default: "Smart gain" (with
+  Gain on Automatic, the receiver lowers the gain of an RTL-SDR while it overloads and raises it while
+  weak signals drown in the converter's noise) and "Follow frequency drift" (the correction follows the
+  slow drift measured on the strong transmissions, at most 2 PPM a day).
 - **Outputs:** create recordings, Icecast streams, sound card, UDP or command outputs, and tick which
   channels each one receives.
 - **Settings:** retention, browser audio quality, waterfall options, emergency channel and mixers.

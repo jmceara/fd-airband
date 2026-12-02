@@ -24,6 +24,12 @@ const (
 	EventPlan
 	// EventDevice: a dongle changed state (State, Err).
 	EventDevice
+	// EventGain: smart gain stepped the tuner gain to ValueDB; State says why
+	// ("clip": the ADC clipped, "floor": the noise floor sat under the ADC noise).
+	EventGain
+	// EventPPM: drift tracking moved the correction in force to PPM; ValueDB is
+	// the residual error it estimates afterwards, in ppm.
+	EventPPM
 )
 
 // Event is something the activity log, the UI or an output reacts to.
@@ -44,6 +50,7 @@ type Event struct {
 	ValueDB  float64
 	State    string
 	Err      string
+	PPM      int
 	Plan     *planner.Plan
 }
 

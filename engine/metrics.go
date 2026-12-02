@@ -45,6 +45,10 @@ type DeviceMetrics struct {
 	// IQ is what the IQ corrector measured; absent for drivers that correct by themselves (Airspy)
 	// and before the first block.
 	IQ *IQMetrics `json:"iq,omitempty"`
+	// Gain is how the gain is controlled (absent before the device opens); PPM the frequency correction in
+	// force and the drift tracking (absent when the driver has no correction).
+	Gain *GainMetrics `json:"gain,omitempty"`
+	PPM  *PPMMetrics  `json:"ppm,omitempty"`
 }
 
 // IQMetrics is the IQ corrector's state. It keeps measuring while switched off, so the offset it would
@@ -132,6 +136,14 @@ func (e *Engine) Metrics() Metrics {
 			if m.iq != nil {
 				q := *m.iq
 				d.IQ = &q
+			}
+			if m.gain.Mode != "" {
+				g := m.gain
+				d.Gain = &g
+			}
+			if m.ppmSet {
+				q := m.ppm
+				d.PPM = &q
 			}
 			chs := make(map[string]ChannelMetrics, len(m.channels))
 			for k, c := range m.channels {

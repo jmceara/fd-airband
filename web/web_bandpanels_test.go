@@ -91,7 +91,7 @@ const hs = [els.panels.style.props["--spec-h"], els.panels.style.props["--wf-h"]
 out.four = [ps().length, hs[0] < 170, hs[1] < 190, hs[0] >= 44, hs[1] >= 56, 4 * (hs[0] + hs[1] + 32) <= 1080 - 300];
 
 
-// 4. the left click only shows information; the right click opens the menu; the menu adds
+// 4. the left click only shows information; the right click opens the menu (calibrate, add); the menu adds
 const P = ps()[0], tr = P.trace;
 const ptr = (type, extra) => tr.fire(type, Object.assign({ button: 0, pointerId: 1, clientX: 200, clientY: 350 }, extra));
 ptr("pointerdown"); ptr("pointerup");
@@ -99,6 +99,9 @@ out.leftClick = [calls.slice(), win.AB.channelDraft === undefined, els.specMenu.
 const ev = tr.fire("contextmenu", { clientX: 200, clientY: 350 });
 const btns = els.specMenu.children;
 out.rightClick = [ev.defaultPrevented, els.specMenu.hidden, btns.length, btns[btns.length - 1].textContent.indexOf("spec.menu_add") === 0, calls.slice()];
+// the calibrate item (before "add") closes the menu and opens no form: the calibration bar listens for its document event
+btns[0].listeners.click[0]();
+out.calibrate = [btns[0].textContent === "spec.menu_calibrate", els.specMenu.hidden, win.AB.channelDraft === undefined, calls.slice()];
 btns[btns.length - 1].listeners.click[0]();
 const dr = win.AB.channelDraft;
 out.menuAdds = [calls.slice(), dr.hz % 25000 === 0, dr.hz > 116000000 && dr.hz < 120000000, dr.channel, els.specMenu.hidden];
@@ -131,7 +134,8 @@ func TestBandPanelsRouteFramesAndHandleClicks(t *testing.T) {
 		"three":       []any{"81px", "143px"},
 		"four":        []any{4, true, true, true, true, true},
 		"leftClick":   []any{[]any{}, true, true, "block", true},
-		"rightClick":  []any{true, false, 1, true, []any{}},
+		"rightClick":  []any{true, false, 2, true, []any{}},
+		"calibrate":   []any{true, true, true, []any{}},
 		"menuAdds":    []any{[]any{"show:channels"}, true, true, nil, true},
 		"touch":       []any{true, false, true, []any{}, true, true},
 		"pruned":      []any{1, "118000/2048"},

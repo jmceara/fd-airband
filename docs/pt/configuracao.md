@@ -31,9 +31,11 @@
 | `enabled` | dispositivo desligado não é aberto |
 | `sample_rate` | em Hz; `0` deixa o planejador escolher |
 | `gain` | `auto` ou um valor em dB como texto |
-| `ppm` | correção de frequência (−1000 a 1000) |
+| `ppm` | correção de frequência (−1000 a 1000); "Calibrar numa portadora conhecida" grava este valor |
 | `bias_tee` | alimentação da antena; **pode danificar equipamentos** |
 | `iq_correction` | ausente = ligada; não se aplica ao Airspy |
+| `smart_gain` | "Ganho inteligente" (Avançado), ausente = ligado: com `gain` `auto`, o receptor desce um passo da tabela de ganho quando mais de 0,1 % das amostras de 8 bits saturam e sobe um quando o piso fica abaixo do ruído do conversor; no máximo um passo a cada 10 s, nunca com o squelch aberto. Só RTL-SDR e rtl_tcp; ganho fixo nunca é mexido |
+| `ppm_tracking` | "Acompanhar a deriva de frequência" (Avançado), ausente = ligado: mede as portadoras fortes recebidas e ajusta a correção em uso (no máximo 2 ppm por dia, até ±20 ppm além de `ppm`) sem gravar o arquivo |
 
 ## `channels[]`
 

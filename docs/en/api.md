@@ -52,6 +52,18 @@ the driver cannot read it (librtlsdr).
 centre line's level), `gain_ratio` the Q/I amplitude ratio, `phase_deg` the I/Q phase error. It keeps measuring
 while the correction is off.
 
+`devices[].gain` (present once the dongle is open) says who controls the gain: `{"mode","db"?,"clip_pct"?,"floor_dbfs"?,"steps"?}`.
+`mode` is `smart` (the receiver steps the tuner's gain table: `smart_gain` on, `gain` `auto`, an 8-bit dongle with a gain
+table), `tuner` (the tuner's own AGC) or `fixed` (the configured dB, in `db`). For `smart`, `db` is the gain set now,
+`clip_pct` and `floor_dbfs` what the last 10 s window measured (share of converter samples at full scale, quietest block's
+power) and `steps` the steps taken so far.
+
+`devices[].ppm` (absent when the driver takes no frequency correction) is the correction:
+`{"applied","tracking","drift_ppm","measured_ppm","offset","observations"}` — `applied` the ppm in force (configured
+`ppm` + `offset`, what drift tracking added), `tracking` whether drift tracking runs (`ppm_tracking`), `measured_ppm`
+the residual error measured on the strong carriers heard (filtered over hours), `drift_ppm` the estimate that follows it
+at most 2 ppm a day and moves the correction by one ppm when it reaches ±1, `observations` the transmissions used.
+
 ## Configuration
 
 | Method | Path | Description |
@@ -104,9 +116,15 @@ Recordings are served or deleted **only** when the file lies inside the director
 output: `403 outside_recordings` otherwise. Other errors: `400 bad_id`, `404 not_found` (no such row),
 `404 no_recording` (row without a file, or file already gone: the link is cleared), `503 no_activity_log`.
 
+## Frequency calibration
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `calibrate/ppm` | Measures a dongle's frequency error on a carrier whose frequency is known (an ATIS, a VOLMET). Body `{"device"?,"nominal_hz","near_hz"?,"span_hz"?,"apply"?}`: `device` may be left out when exactly one device is receiving; `nominal_hz` is the carrier's true frequency; `near_hz` (default `nominal_hz`, within 50 kHz of it) is where the carrier shows on the spectrum (the right-clicked point); `span_hz` (default 10000, at most 20000) the search around `near_hz`. About one second of the dongle's stream around `near_hz` is brought to baseband and decimated, and the strongest line within the span is located with a ~1 Hz FFT refined by interpolation. Answers `{"device","nominal_hz","measured_hz","offset_hz","error_ppm","snr_db","ppm_before","ppm","can_apply","applied"}`: `error_ppm` = (measured − nominal) / nominal × 10⁶, `ppm_before` the correction in force while measuring, `ppm` the one that cancels the error (`ppm_before − error_ppm`, rounded), `can_apply` whether the driver takes a correction. With `apply: true` the device's `ppm` is written to the configuration (drift tracking starts over from it). Errors: `400 bad_frequency`, `400 bad_span`, `400 device_required`, `409 not_running`, `409 not_tuned` (the frequency is not inside the band the dongle receives now; a scanning dongle that moves on during the capture also gives it), `409 busy`, `409 ppm_unsupported` (`apply` on a driver without correction), `422 no_carrier` (nothing 16 dB over the median of the span), `504 timeout`. |
+
 ## Reserved routes
 
-`POST calibrate/ppm` and `GET suggest?lat&lon&km` answer `501 {"error":"not_implemented"}`.
+`GET suggest?lat&lon&km` answers `501 {"error":"not_implemented"}`.
 
 ## Standalone login
 
@@ -145,6 +163,8 @@ Sent on connect: `{"t":"plan","plan":{...}}`. Then, as they happen (`ts` = Unix 
 | `{"t":"stuck","ch":"twr","dev":"rtl0","ts":..,"thr":..}` | Stuck carrier detected. |
 | `{"t":"plan","plan":{...}}` | The plan changed. |
 | `{"t":"dev","dev":"rtl0","state":"failed","err":"...","ts":..}` | Dongle state change. |
+| `{"t":"gain","dev":"rtl0","ts":..,"db":28.0,"why":"clip"}` | Smart gain took a step: `clip` = down (the converter clipped more than 0.1 % of the samples), `floor` = up (the noise sat under the converter's own noise). |
+| `{"t":"ppm","dev":"rtl0","ts":..,"ppm":3,"drift":0.01}` | Drift tracking moved the correction in force to `ppm`; `drift` is the residual error it estimates afterwards. |
 
 The level lease is held only while the socket is open. A client that falls behind loses events (counted in
 `events_dropped`); it never slows the receiver. Client messages are ignored.

@@ -21,6 +21,8 @@ const eventsQueue = 256
 //	{"t":"stuck","ch":"twr","dev":"rtl0","ts":…,"thr":…}
 //	{"t":"plan","plan":{…}}   (also sent once on connect)
 //	{"t":"dev","dev":"rtl0","state":"failed","err":"…","ts":…}
+//	{"t":"gain","dev":"rtl0","ts":…,"db":28.0,"why":"clip"}   smart gain stepped ("clip" down, "floor" up)
+//	{"t":"ppm","dev":"rtl0","ts":…,"ppm":3,"drift":0.01}      drift tracking moved the correction in force
 //
 // ts is Unix milliseconds. The level lease (engine.WatchLevels) is held only
 // while the socket is open.
@@ -37,6 +39,10 @@ type eventFrame struct {
 	Cut   bool          `json:"cut,omitempty"`
 	Thr   *float64      `json:"thr,omitempty"`
 	State string        `json:"state,omitempty"`
+	DB    *float64      `json:"db,omitempty"`
+	Why   string        `json:"why,omitempty"`
+	PPM   *int          `json:"ppm,omitempty"`
+	Drift *float64      `json:"drift,omitempty"`
 	Err   string        `json:"err,omitempty"`
 	Plan  *planner.Plan `json:"plan,omitempty"`
 }
@@ -72,6 +78,10 @@ func eventToFrame(ev engine.Event) (eventFrame, bool) {
 		return eventFrame{T: "plan", Plan: ev.Plan}, true
 	case engine.EventDevice:
 		return eventFrame{T: "dev", Dev: ev.Device, TS: ts(ev.Time), State: ev.State, Err: ev.Err}, true
+	case engine.EventGain:
+		return eventFrame{T: "gain", Dev: ev.Device, TS: ts(ev.Time), DB: ptr(round1(ev.ValueDB)), Why: ev.State}, true
+	case engine.EventPPM:
+		return eventFrame{T: "ppm", Dev: ev.Device, TS: ts(ev.Time), PPM: ptr(ev.PPM), Drift: ptr(math.Round(ev.ValueDB*100) / 100)}, true
 	}
 	return eventFrame{}, false
 }

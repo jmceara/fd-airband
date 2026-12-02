@@ -5,6 +5,7 @@
 // Sub-packages: freq (frequency parsing/formatting), config (airband.json),
 // demod (demodulators and the per-channel voice chain), enhance (audio
 // filters and voice enhancements), squelch (squelch and noise floor), planner (windows, dongles, scan),
-// engine (the running receiver), audio (IMA-ADPCM, WAV), output (routing to the configured outputs,
-// file recordings, retention), activity (SQLite transmission log).
+// engine (the running receiver), calib (frequency-error measurement and drift tracking),
+// audio (IMA-ADPCM, WAV), output (routing to the configured outputs, file recordings, retention),
+// activity (SQLite transmission log).
 package airband

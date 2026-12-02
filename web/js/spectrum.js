@@ -749,6 +749,11 @@
       m.appendChild(b);
     }
     if (info.marker) item(AB.t("spec.menu_edit", { name: info.marker.name }), function () { openChannelForm(raster, info.marker.id); });
+    // calibration: the carrier under the pointer is measured; its known frequency starts as the channel there or the 25 kHz raster
+    item(AB.t("spec.menu_calibrate"), function () {
+      closeMenu();
+      d.dispatchEvent(new g.CustomEvent("ab:calibrate", { detail: { dev: info.dev, hz: info.hz, nominal: info.marker ? info.marker.hz : raster } }));
+    });
     item(AB.t("spec.menu_add", { mhz: fmtMHz(raster) }), function () { openChannelForm(raster, null); });
     m.hidden = false;
     m.style.left = Math.max(0, Math.min(wr.width - 230, e.clientX - wr.left)) + "px";
