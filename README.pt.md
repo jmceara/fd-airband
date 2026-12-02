@@ -30,12 +30,17 @@ computador comum a um Raspberry Pi de 64 bits.
 - **Escuta no navegador**, com volume por canal, solo e prioridade; funciona no celular.
 - **Saídas** com escolha de canais: gravação (WAV, Opus, MP3), Icecast, placa de som, UDP e comando externo.
 - **Registro de atividade** com reprodução de cada transmissão.
+- **Calibração de frequência** numa portadora conhecida (um ATIS, um VOLMET), acompanhamento da deriva e
+  ganho automático do sintonizador.
+- **Vigia de emergência** em 121,5 e 243,0 MHz com alerta e gravação obrigatória; **diversidade** (um
+  receptor sobrando no mesmo canal, ouve-se o melhor sinal); sugestão de frequências ativas que ninguém
+  configurou; detector de voz opcional; alerta de piso de ruído.
 - Importação de configurações `rtl_airband.conf`.
 - Interface em inglês, português e espanhol, com senha de administrador.
 - Um único binário, sem cgo; também pode ser [embutido em outra aplicação Go](docs/pt/integracao.md).
 
-Ainda **não** há: transcrição de voz, sugestão de frequências por aeroporto, calibração automática de PPM
-e os receptores remotos SpyServer e SDR++.
+Ainda **não** há: transcrição de voz, sugestão de frequências por aeroporto e os receptores remotos
+SpyServer e SDR++.
 
 ## Começo rápido
 

@@ -31,12 +31,17 @@ runs on anything from a desktop to a 64-bit Raspberry Pi.
 - **Outputs** with channel routing: recordings (WAV, Opus, MP3), Icecast, sound card, UDP and an
   external command.
 - **Activity log** with playback of every transmission.
+- **Frequency calibration** on a known carrier (an ATIS, a VOLMET), drift tracking and automatic
+  tuner gain.
+- **Emergency watch** on 121.5 and 243.0 MHz with alerts and forced recording; **diversity** (a spare
+  receiver on the same channel, best signal heard); suggestions of active frequencies nobody
+  configured; optional voice detection; noise-floor alerts.
 - Import of `rtl_airband.conf` files.
 - Interface in English, Portuguese and Spanish, with an admin password.
 - A single binary, no cgo; it can also be [embedded in another Go application](docs/en/embedding.md).
 
-**Not yet available:** voice transcription, airport frequency suggestions, automatic PPM calibration and
-the SpyServer and SDR++ remote receivers.
+**Not yet available:** voice transcription, airport frequency suggestions and the SpyServer and SDR++
+remote receivers.
 
 ## Quick start
 
