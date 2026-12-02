@@ -22,6 +22,12 @@ const (
 // onAirTimeout frees the air when its holder stops sending frames altogether.
 const onAirTimeout = 500 * time.Millisecond
 
+// idleChunk is the write cadence of an audible-only stream (udp) while it has
+// nothing to send: every wake-up costs the scheduler more than the check, and
+// the first audio after silence is still due by the clock, so it goes out in
+// one larger write within the latency buffer.
+const idleChunk = 100 * time.Millisecond
+
 // StreamOptions configures the stream output types (icecast, soundcard, udp,
 // pipe). External programs are looked up in PATH unless a path is given.
 type StreamOptions struct {
@@ -147,6 +153,8 @@ type Stream struct {
 	connectedAt time.Time
 
 	bytes atomic.Uint64
+
+	heard bool // the last pump had sound (loop goroutine only)
 }
 
 type fifo struct {
@@ -339,12 +347,22 @@ func (s *Stream) loop() {
 	defer close(s.done)
 	t := time.NewTicker(s.o.Chunk)
 	defer t.Stop()
+	idle := false
 	for {
 		select {
 		case <-s.ctx.Done():
 			return
 		case <-t.C:
-			if err := s.pump(s.o.Now()); err != nil {
+			err := s.pump(s.o.Now())
+			if s.audible && s.o.Chunk < idleChunk && s.heard == idle {
+				idle = !s.heard
+				if idle {
+					t.Reset(idleChunk)
+				} else {
+					t.Reset(s.o.Chunk)
+				}
+			}
+			if err != nil {
 				s.mu.Lock()
 				if s.fail == nil {
 					s.fail = err
@@ -401,6 +419,7 @@ func (s *Stream) pump(now time.Time) error {
 	sink := s.sink
 	s.mu.Unlock()
 
+	s.heard = sound
 	if s.audible && !sound {
 		return nil
 	}

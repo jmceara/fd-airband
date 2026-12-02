@@ -108,3 +108,24 @@ func TestStream_TitleFollowsTheChannelOnAir(t *testing.T) {
 		t.Errorf("title = %q", s.title)
 	}
 }
+
+// An audible-only stream (udp) records whether its last pump had sound, which
+// slows its cadence to idleChunk while silent.
+func TestStream_HeardFollowsSound(t *testing.T) {
+	r := newStreamRig(t, []string{"a"}, true)
+	r.s.o.Latency = time.Nanosecond
+	r.feed(t, frameOf("a", 1, false, 0, 400))
+	r.feed(t, frameOf("a", 1, false, 0, 400))
+	if r.s.heard {
+		t.Fatal("silence reported as heard")
+	}
+	r.feed(t, frameOf("a", 1, true, 0.25, 400))
+	if !r.s.heard {
+		t.Fatal("sound not reported")
+	}
+	r.feed(t, frameOf("a", 1, false, 0, 400))
+	r.feed(t, frameOf("a", 1, false, 0, 400)) // the pump runs one frame behind the writes
+	if r.s.heard {
+		t.Fatal("silence after sound reported as heard")
+	}
+}
