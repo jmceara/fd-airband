@@ -50,6 +50,9 @@ type Options struct {
 	Opener engine.Opener
 	// Logf receives operational messages (nil = discarded).
 	Logf func(format string, args ...any)
+	// Profile tunes the receiver for the board (zero = desktop defaults; the
+	// standalone binary passes engine.DetectProfile()).
+	Profile engine.Profile
 }
 
 // Receiver is a running airband receiver.
@@ -149,7 +152,8 @@ func New(o Options) (*Receiver, error) {
 		opener = newOpener(r.mgr)
 	}
 
-	r.eng, err = engine.New(engine.Options{Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers}, Logf: o.Logf})
+	r.eng, err = engine.New(engine.Options{Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers}, Logf: o.Logf,
+		Profile: o.Profile})
 	if err != nil {
 		return fail(fmt.Errorf("app: engine: %w", err))
 	}

@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"git.jonis.com.br/jmaurin/fd-airband/app"
+	"git.jonis.com.br/jmaurin/fd-airband/engine"
 	"git.jonis.com.br/jmaurin/fd-airband/setup"
 	"git.jonis.com.br/jmaurin/fd-airband/version"
 )
@@ -150,7 +151,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		}
 	}
 
-	opts := app.Options{ConfigPath: cfgPath, DataDir: data, Standalone: true, Logf: log.Printf}
+	prof := engine.DetectProfile()
+	opts := app.Options{ConfigPath: cfgPath, DataDir: data, Standalone: true, Logf: log.Printf, Profile: prof}
 	if h.Adjust != nil {
 		h.Adjust(&opts)
 	}
@@ -160,6 +162,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	}
 	// The receiver owns every dongle: whatever happens below, release them.
 	defer rec.Close()
+	manageProcs(ctx, prof, func() float64 { return pipelineLoad(rec.Engine()) }, log.Printf)
 
 	addr := rec.Config().Web.Listen
 	if *listen != "" {

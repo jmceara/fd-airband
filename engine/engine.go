@@ -132,6 +132,9 @@ type Options struct {
 	RetryMin, RetryMax time.Duration
 	// Logf receives operational messages (nil = discarded).
 	Logf func(format string, args ...any)
+	// Profile tunes the spectrum display for the board (zero = desktop
+	// defaults); see DetectProfile.
+	Profile Profile
 
 	onRetune func(dev string, window int, at time.Duration) // tests
 	onBlock  func(dev string, at time.Duration)             // tests: after every block
