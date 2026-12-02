@@ -102,8 +102,20 @@ body.advanced .adv-hide{display:none}
 .spec-bar .seg button[aria-pressed="true"]{background:#1d2a48;color:#fff}
 .spec-bar .sp{flex:1}
 canvas{display:block;width:100%;background:var(--spec-bg)}
-/* one panel per scan band; --spec-h / --wf-h are set on #panels by spectrum.js (170 / 190 px for one or two bands, shorter for more) */
+/* one panel per scan band, ONE shown at a time; --spec-h / --wf-h are set on #panels by spectrum.js from the screen height */
 .panels{--spec-h:170px;--wf-h:190px}
+.band-panel.off{display:none}
+/* the band tabs over the panel (hidden with a single band): name, a dot while the dongle is there, "talking" while a channel is open */
+.band-tabs{display:flex;gap:6px;align-items:center;padding:6px 10px;background:#0b1222;border-bottom:1px solid #1b2438;overflow-x:auto;scrollbar-width:thin}
+.band-tabs[hidden]{display:none}
+.band-tab{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:32px;padding:4px 10px;border:1px solid #2a3756;border-radius:999px;background:none;color:#9fb0d4;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.band-tab[aria-selected="true"]{background:#1d2a48;color:#fff;border-color:#3db0bf}
+.band-tab .bt-dot{width:7px;height:7px;border-radius:50%;background:#2a3756}
+.band-tab.live .bt-dot{background:#3db0bf}
+.band-tab.talk{border-color:#22c55e}
+.band-tab .bt-talk{color:#7ef0a6;font-size:11px}
+.band-follow{margin-left:auto;flex:none;min-height:32px;padding:4px 10px;border:1px solid #2a3756;border-radius:6px;background:none;color:#9fb0d4;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.band-follow[aria-pressed="true"]{background:#1d2a48;color:#7ef0a6;border-color:#22c55e}
 .bp-spec{height:var(--spec-h);cursor:crosshair}
 .spec-stack{position:relative}
 .bp-trace{position:absolute;left:0;top:0;height:var(--spec-h);background:transparent;cursor:crosshair}
@@ -112,6 +124,17 @@ canvas{display:block;width:100%;background:var(--spec-bg)}
 .bp-wf{height:var(--wf-h);cursor:crosshair}
 /* optional channel bands over the waterfall (Settings > Waterfall): a transparent canvas the size of .bp-wf that never takes the pointer */
 .wf-stack{position:relative}
+/* manual levels: two vertical sliders beside the spectrum and two beside the waterfall (Settings > Waterfall, "Manual levels") */
+.bp-row{display:flex;align-items:stretch}
+.bp-row>.spec-stack,.bp-row>.wf-stack{flex:1 1 auto;min-width:0}
+.lvl{display:flex;flex:none;gap:2px;padding:4px 4px 2px;background:#0b1222;border-left:1px solid #1b2438}
+.lvl[hidden]{display:none}
+.lvl-spec{height:var(--spec-h)}
+.lvl-wf{height:var(--wf-h)}
+.lvl-s{display:flex;flex-direction:column;align-items:center;gap:2px;width:30px;color:#8ea0c4;font-size:10px;line-height:1.1;text-align:center}
+.lvl-s input[type=range]{flex:1 1 auto;min-height:0;width:22px;margin:0;writing-mode:vertical-lr;direction:rtl;accent-color:#3db0bf;cursor:ns-resize}
+.lvl-s span{max-width:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:560px){.lvl{padding:4px 2px 2px}.lvl-s{width:24px;font-size:9px}.lvl-s input[type=range]{width:18px}}
 .bp-bands{position:absolute;left:0;top:0;width:100%;height:100%;background:transparent;pointer-events:none}
 /* optional level bar under the waterfall: dark like the bar over the spectrum, in both themes, wrapping on a phone */
 /* band selector under the waterfall while the dongle scans (hidden with one band): same dark bar as the spectrum's */
@@ -271,6 +294,9 @@ body.embed main{padding-block:12px 16px}
 .ch-help{display:block;margin:8px 0 0}
 .ch-ctl .btn.icon .cap{margin-left:5px;font-size:12px;font-weight:500}
 .ch-ctl .vol-cap{font-size:11.5px;color:var(--text3)}
+/* Devices and Settings on a PC: wider cards (fewer columns) so labels, hints and buttons are not squeezed into phone-width cards */
+@media (min-width:901px){.dev{grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}}
+@media (min-width:1500px){.dev{grid-template-columns:repeat(auto-fill,minmax(480px,1fr))}}
 @media (max-width:900px){
   .two{grid-template-columns:minmax(0,1fr)}
   /* the advanced block of the editor keeps its vertical rhythm (.adv's display:revert would drop the flex column) */

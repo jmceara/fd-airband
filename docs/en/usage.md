@@ -56,7 +56,12 @@ once, and switching it on opens it again. The other dongles keep working and not
 
 - **Listen:** spectrum, waterfall and channel cards. Tap the speaker to hear a channel in the browser;
   *Solo* keeps only that one. A priority channel (★) lowers the others while it talks. Click the spectrum
-  for details; right-click to add a channel there.
+  for details; right-click to add a channel there. One band is shown at a time, as tall as the screen
+  allows; the other bands of a scanning dongle wait in tabs above it (a dot while the dongle is there,
+  "talking" while one of their channels is open). *Follow talk* moves to a band where somebody talks,
+  stays while a channel there is open and changes at most once every 10 s; choosing a tab turns it off.
+  The scale and colours follow the noise floor by themselves; with **Manual levels** (Settings) sliders
+  beside the spectrum and the waterfall set them, saved in the configuration.
 - **Channels:** add, edit and remove. **Advanced mode** shows squelch and voice options; everything is
   automatic by default. "Diversity (two antennas)", off by default, asks for a second receiver on the
   channel: when a dongle is left over after every group of channels has one, it receives the channel too,

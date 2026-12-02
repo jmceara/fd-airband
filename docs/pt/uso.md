@@ -56,7 +56,12 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
 
 - **Ouvir:** espectro, waterfall e cartões dos canais. Toque no alto-falante para ouvir um canal no
   navegador; *Solo* deixa só ele. Um canal prioritário (★) abaixa os outros enquanto fala. Clique no
-  espectro para ver detalhes; clique com o botão direito para criar um canal ali.
+  espectro para ver detalhes; clique com o botão direito para criar um canal ali. Uma banda aparece por
+  vez, ocupando a altura da tela; as outras bandas de um dongle em scan ficam em abas acima (um ponto
+  enquanto o dongle está nela, "falando" enquanto um canal dela está aberto). *Seguir conversas* vai para
+  a banda onde alguém fala, fica enquanto um canal dela estiver aberto e troca no máximo a cada 10 s;
+  escolher uma aba desliga. A escala e as cores seguem o piso de ruído sozinhas; com **Níveis manuais**
+  (Ajustes) os sliders ao lado do espectro e do waterfall definem os níveis, salvos na configuração.
 - **Canais:** criar, editar e remover. O **modo avançado** mostra as opções de squelch e de voz; por
   padrão tudo é automático. "Diversidade (duas antenas)", desligada por padrão, pede um segundo receptor
   para o canal: se sobrar um dongle depois de cada grupo de canais ter o seu, ele também recebe o canal, pela

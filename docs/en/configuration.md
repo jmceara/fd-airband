@@ -40,6 +40,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `outputs` | array | `[]` | Where audio goes (recordings, Icecast, soundcard, UDP, pipe). |
 | `transcription` | object | off | Speech-to-text settings (read and validated; transcription is not available yet). |
 | `watch` | object | see below | The automatic watches: emergency alerts, aircraft nearby, IQ snippets. |
+| `display` | object | absent = automatic | How the web interface draws the spectrum and the waterfall (see below). |
 | `web` | object | see below | Standalone web server and login (ignored when embedded). |
 
 ## `audio`
@@ -192,6 +193,19 @@ Validated and kept in the file; transcription is not available yet.
 | `language` | string | `"auto"` | - | Language hint. |
 | `channels` | array of string | `[]` | each an existing channel id | Channels to transcribe. |
 | `url` | string | `""` | **required** for `remote` | Remote engine. |
+
+## `display`
+
+Read only by the web interface, so that every browser shows the same picture; the receiver ignores it. Written by
+Settings > Waterfall ("Manual levels") and by the sliders beside the spectrum and the waterfall. Absent = automatic.
+
+| Field | Type | Default | Validation | Description |
+|---|---|---|---|---|
+| `levels` | string | `"auto"` | `auto`, `manual` | `auto`: the spectrum scale (top = floor + 80 dB, 100 dB tall) and the waterfall colours (floor - 6 to floor + 36 dB) follow the smoothed noise floor of the band shown, moving only by 3 dB steps. `manual`: the four values below. |
+| `spectrum_top_db` | int | `-15` | `-60..20` | Top of the spectrum, dBFS. |
+| `spectrum_range_db` | int | `90` | `20..140` | Height of the spectrum, dB. |
+| `waterfall_min_db` | int | `-95` | `-160..0` | Level painted darkest, dBFS. |
+| `waterfall_max_db` | int | `-45` | `-160..0`, at least 10 above `waterfall_min_db` | Level painted brightest, dBFS. |
 
 ## `web`
 

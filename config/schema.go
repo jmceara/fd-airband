@@ -33,6 +33,7 @@ type Config struct {
 	Outputs       []Output      `json:"outputs"`
 	Transcription Transcription `json:"transcription"`
 	Watch         WatchSettings `json:"watch"`
+	Display       Display       `json:"display,omitzero"`
 	Web           Web           `json:"web"`
 }
 
@@ -367,6 +368,29 @@ func (w WatchSettings) IQSnippetMaxBytes() int64 {
 	}
 	return int64(mb) << 20
 }
+
+// Display holds how the web interface draws the spectrum and the waterfall, kept in the configuration so
+// that every browser shows the same picture. Nothing in the receiver reads it.
+type Display struct {
+	// Levels: "auto" (or absent) follows the noise floor of the band shown (the spectrum's scale and the
+	// waterfall's colours move with it); "manual" uses the four values below, set with the sliders beside
+	// the plots.
+	Levels string `json:"levels,omitempty"`
+	// SpectrumTopDB is the level at the top of the spectrum (dBFS, -60..20; absent = -15) and
+	// SpectrumRangeDB the span down to the bottom (20..140 dB; absent = 90).
+	SpectrumTopDB   *int `json:"spectrum_top_db,omitempty"`
+	SpectrumRangeDB *int `json:"spectrum_range_db,omitempty"`
+	// WaterfallMinDB and WaterfallMaxDB are the levels painted darkest and brightest (dBFS, -160..0, at
+	// least 10 dB apart; absent = -95 and -45).
+	WaterfallMinDB *int `json:"waterfall_min_db,omitempty"`
+	WaterfallMaxDB *int `json:"waterfall_max_db,omitempty"`
+}
+
+// Display levels modes.
+const (
+	LevelsAuto   = "auto"
+	LevelsManual = "manual"
+)
 
 // Web configures the standalone web server (ignored when embedded in the host).
 type Web struct {

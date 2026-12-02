@@ -23,13 +23,13 @@ function canvas(w, h) {
 function boot(store, wfBandsCanvas) {
   const events = [];
   const els = { wf: canvas(400, 100), wfBands: wfBandsCanvas };
-  const win = { AB: { lsGet: store.get, lsSet: store.set, t: k => k, i18n: { lang: () => "pt" }, spectrum: { onFrame() {}, onReset() {}, poolFactor: () => 1 } },
+  const win = { AB: { lsGet: store.get, lsSet: store.set, t: k => k, i18n: { lang: () => "pt" }, spectrum: { onFrame(fn) { win.pushFrame = fn; }, onReset() {}, poolFactor: () => 1 } },
     document: { readyState: "complete", getElementById: id => els[id] || null, addEventListener() {}, dispatchEvent: e => { events.push(e.detail); return true; } },
     CustomEvent: function (n, o) { this.type = n; this.detail = o.detail; }, devicePixelRatio: 1 };
   win.window = win;
   vm.createContext(win);
   vm.runInContext(fs.readFileSync(path.join(root, "js", "waterfall.js"), "utf8"), win);
-  return { AB: win.AB, events, els, p: new win.AB.waterfall.Painter(els.wf, wfBandsCanvas) };
+  return { AB: win.AB, win, events, els, p: new win.AB.waterfall.Painter(els.wf, wfBandsCanvas) };
 }
 const count = (c, k) => c.calls.filter(x => x === k).length;
 const out = {};
@@ -58,24 +58,35 @@ const n0 = count(bc, "fillRect");
 t.p.drawBands(markers, win1, 3);
 out.cleared = [count(bc, "fillRect") === n0, count(bc, "clearRect") > 0, st.m["ab-wf-bands"]];
 
-// 3. level control: a saved range only counts while the switch is on; "off" restores the design's range
-st = mem({ "ab-wf-range": "-110,-60", "ab-wf-level": "0" });
-t = boot(st, canvas(400, 100));
-out.ignoredRange = t.AB.waterfall.range();
-st = mem({ "ab-wf-range": "-110,-60", "ab-wf-level": "1", "ab-wf-bands": "1" });
+// 3. levels: automatic by default (nothing read from the browser any more: the configuration holds them, AB.levels); the
+// manual range is set by the sliders, refused closer than 10 dB, and every change made here is announced to the saver
+st = mem({ "ab-wf-range": "-110,-60", "ab-wf-level": "1" });
 t = boot(st, canvas(400, 100));
 const W = t.AB.waterfall;
-out.restoredRange = [W.range(), W.levelControl(), W.bands()];
-out.refused = [W.setRange(-100, -95), W.range()];
-out.accepted = [W.setRange(-100, -60), W.range(), st.m["ab-wf-range"]];
+let saves = 0;
+W.onLevels(() => saves++);
+out.ignoredStorage = [W.range(), W.levelControl()];
+W.setLevelControl(true, true);
+W.setRange(-110, -60, true);
+out.loaded = [W.range(), W.levelControl(), saves];
+out.refused = [W.setRange(-100, -95), W.range(), saves];
+out.accepted = [W.setRange(-100, -60), W.range(), saves, st.m["ab-wf-range"]];
 W.resetRange();
-out.reset = W.range();
-W.setRange(-100, -60);
+out.reset = [W.range(), saves];
 t.events.length = 0;
 W.setLevelControl(false);
-out.off = [W.range(), st.m["ab-wf-level"], st.m["ab-wf-range"], t.events.length > 0 && t.events[t.events.length - 1].on === false];
-W.setLevelControl(true);
-out.on = [st.m["ab-wf-level"], t.events[t.events.length - 1].on];
+out.off = [W.levelControl(), saves, t.events.length > 0 && t.events[t.events.length - 1].on === false];
+// automatic: the colours follow the band's smoothed floor and move only by whole 3 dB steps
+const frame = n => ({ centreHz: 118e6, spanHz: 2048000, noiseDb: n, floorDb: -120, stepDb: 0.5, bins: new Uint8Array(8) });
+const key = W.keyOf(118e6, 2048000);
+out.autoBefore = W.autoLevels(key);
+t.win.pushFrame(frame(-100));
+const a1 = W.autoLevels(key);
+for (let i = 0; i < 30; i++) t.win.pushFrame(frame(-100 + (i % 2 ? 1.5 : -1.5))); // jitter of ±1.5 dB: no move
+const a2 = W.autoLevels(key);
+for (let i = 0; i < 60; i++) t.win.pushFrame(frame(-90));                          // a 10 dB gain step: it follows
+const a3 = W.autoLevels(key);
+out.auto = [a1.wf, a1.spec, JSON.stringify(a2) === JSON.stringify(a1), a3.wf.minDb > -99 && a3.wf.minDb <= -96]; // the base moved by whole 3 dB steps to within 3 dB of -90
 out.index = [W.colorIndex(-95, { minDb: -95, maxDb: -45 }), W.colorIndex(-45, { minDb: -95, maxDb: -45 }), W.colorIndex(-70, { minDb: -80, maxDb: -60 })];
 console.log(JSON.stringify(out));
 `
@@ -83,21 +94,22 @@ console.log(JSON.stringify(out));
 func TestWaterfallBandsAndLevelControlRuntime(t *testing.T) {
 	got := runNode(t, b7Script)
 	expect(t, got, map[string]any{
-		"defaults":      []any{false, false, map[string]any{"minDb": -95, "maxDb": -45}},
-		"offDraws":      0,
-		"savedBands":    "1",
-		"draw":          []any{6, 2, true},
-		"redrawn":       true,
-		"outside":       0,
-		"cleared":       []any{true, true, "0"},
-		"ignoredRange":  map[string]any{"minDb": -95, "maxDb": -45},
-		"restoredRange": []any{map[string]any{"minDb": -110, "maxDb": -60}, true, true},
-		"refused":       []any{false, map[string]any{"minDb": -110, "maxDb": -60}},
-		"accepted":      []any{true, map[string]any{"minDb": -100, "maxDb": -60}, "-100,-60"},
-		"reset":         map[string]any{"minDb": -95, "maxDb": -45},
-		"off":           []any{map[string]any{"minDb": -95, "maxDb": -45}, "0", "-95,-45", true},
-		"on":            []any{"1", true},
-		"index":         []any{0, 255, 128},
+		"defaults":       []any{false, false, map[string]any{"minDb": -95, "maxDb": -45}},
+		"offDraws":       0,
+		"savedBands":     "1",
+		"draw":           []any{6, 2, true},
+		"redrawn":        true,
+		"outside":        0,
+		"cleared":        []any{true, true, "0"},
+		"ignoredStorage": []any{map[string]any{"minDb": -95, "maxDb": -45}, false},
+		"loaded":         []any{map[string]any{"minDb": -110, "maxDb": -60}, true, 0},
+		"refused":        []any{false, map[string]any{"minDb": -110, "maxDb": -60}, 0},
+		"accepted":       []any{true, map[string]any{"minDb": -100, "maxDb": -60}, 1, "-110,-60"},
+		"reset":          []any{map[string]any{"minDb": -95, "maxDb": -45}, 2},
+		"off":            []any{false, 3, true},
+		"autoBefore":     nil,
+		"auto":           []any{map[string]any{"minDb": -106, "maxDb": -64}, map[string]any{"referenceDb": -20, "rangeDb": 100}, true, true},
+		"index":          []any{0, 255, 128},
 	})
 }
 
@@ -106,8 +118,8 @@ func TestWaterfallBandsAndLevelControlRuntime(t *testing.T) {
 func TestWaterfallOptionsMarkup(t *testing.T) {
 	files := readAll(t)
 	html, css := files["index.html"], files["css/airband.css"]
-	for _, want := range []string{`<div class="wf-stack">`, `<canvas class="bp-bands" aria-hidden="true"></canvas>`, `x-data="abWfRange"`, `x-show="on"`,
-		`@ab:wf-level.document="sync()"`, `data-i18n="wf.reset"`, `@click="reset()"`, `x-model="wfBands"`, `x-model="wfLevel"`, `data-i18n="set.wf_bands_hint"`,
+	for _, want := range []string{`<div class="wf-stack">`, `<canvas class="bp-bands" aria-hidden="true"></canvas>`, `<div class="lvl lvl-spec" hidden>`,
+		`<div class="lvl lvl-wf" hidden>`, `data-lvl="top"`, `data-lvl="range"`, `data-lvl="max"`, `data-lvl="min"`, `x-model="wfBands"`, `x-model="wfLevel"`, `data-i18n="set.wf_bands_hint"`,
 		`data-i18n="set.wf_level_hint"`, `data-i18n="set.wf_title"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
@@ -122,7 +134,7 @@ func TestWaterfallOptionsMarkup(t *testing.T) {
 		}
 	}
 	ui := files["js/ui.js"]
-	for _, want := range []string{`"abWfRange"`, "AB.waterfall.resetRange()", "wf.err"} {
+	for _, want := range []string{"AB.levels = {", "AB.config.update(", "c.display = disp", "AB.app.onStatus(readLevels)"} {
 		if !strings.Contains(ui, want) {
 			t.Errorf("ui.js lacks %s", want)
 		}
@@ -131,7 +143,7 @@ func TestWaterfallOptionsMarkup(t *testing.T) {
 		t.Error("the spectrum loop does not feed the waterfall bands")
 	}
 	st := files["js/settings.js"]
-	for _, want := range []string{"AB.waterfall.setBands(this.wfBands)", "AB.waterfall.setLevelControl(this.wfLevel)"} {
+	for _, want := range []string{"AB.waterfall.setBands(this.wfBands)", "AB.levels.setManual(this.wfLevel)"} {
 		if !strings.Contains(st, want) {
 			t.Errorf("settings.js lacks %s", want)
 		}

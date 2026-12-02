@@ -10,6 +10,13 @@
  * span, AB.waterfall keeps the history per band). A fixed dongle has one panel. The spectrum always shows the last real trace of the band at
  * normal brightness and glides to the next one (TraceSmoother); the panel header says "live" or "N s ago".
  *
+ * ONE BAND AT A TIME. Only the selected panel is shown and drawn, as tall as the screen allows (layout: the spectrum about a third,
+ * the waterfall the rest); the other bands keep their history and wait in the tabs above (#bandTabs: name, a dot while the dongle
+ * is on the band, a green dot while one of its channels talks). "Follow" (on by default, remembered per browser as ab-follow)
+ * moves to a band where somebody talks, and nothing else: it never leaves a band whose channel is open or talked within
+ * FOLLOW_MIN_MS, and never switches twice within FOLLOW_MIN_MS, so a busy scan cannot make the picture jump back and forth. Choosing a tab turns Follow off.
+ *   AB.spectrum.select(key) / selected() / setFollow(on) / follow()
+ *
  *   AB.spectrum.onClick(fn)   fn({hz, dev, marker}) when a plot is clicked (information only; marker: the channel under the click)
  *   AB.spectrum.view          the PlotView shared by every panel
  *   AB.spectrum.onFrame(fn)   fn(frame) for every decoded frame (latest values; the waterfall feeds on it)
@@ -21,8 +28,15 @@
  * (mouse only) opens a menu "Add channel at ..." that opens the Channels form with the frequency filled in; with a touch pointer
  * (pointer: coarse) there is no add from the spectrum at all.
  *
- * Keyboard (focus the level scale, the strip at the left of the plot): Up/Down move the top level, PageUp/PageDown
- * change the range, P toggles peak hold (also the "Peak hold" button of the bar), Home resets the scale.
+ * Levels: automatic by default, the scale follows the band's noise floor (AB.waterfall.autoLevels: top = floor + 80 dB, 100 dB tall,
+ * moving only by whole steps). With "Manual levels" (Settings > Waterfall) the scale is the operator's: the sliders beside the
+ * plots, the strip at the left and the keys below set it, and it is saved in the configuration (display, AB.levels in ui.js).
+ *   AB.spectrum.setLevels(manual, {referenceDb, rangeDb})  from the configuration (nothing is saved back)
+ *   AB.spectrum.setScale({referenceDb, rangeDb})            the manual scale (the sliders); ignored in automatic mode
+ *   AB.spectrum.scale() / manual() / onLevels(fn)           the manual scale, the mode, fn() after a change made here
+ *
+ * Keyboard (focus the level scale, the strip at the left of the plot), manual levels only: Up/Down move the top level,
+ * PageUp/PageDown change the range, Home resets the scale; P toggles peak hold (also the "Peak hold" button of the bar).
  * Advanced mode: dragging the edge of a channel band changes that channel's filter width (PUT channels/{id}).
  */
 (function (g) {
@@ -42,6 +56,8 @@
   var STRIP_PX = 46;               // the level scale: the labelled strip at the left of the plot
   var FPS = 15;                    // the design draws at 15 Hz
   var EDGE_PX = 4, MIN_BW = 2000, MAX_BW = 100000; // band-edge grab distance (css px), filter width limits (Hz)
+  var FOLLOW_MIN_MS = 10000;       // Follow: at least this long between two automatic band changes
+  var CHROME_PX = 240, CHROME_PHONE_PX = 200; // what the page keeps above and below the plots (header, bars, tabs, controls)
 
   /* ---------- frame decoder ---------- */
   var HEADER = 40;
@@ -280,7 +296,7 @@
     view: null, scale: { referenceDb: DEFAULT_SCALE.referenceDb, rangeDb: DEFAULT_SCALE.rangeDb },
     smoothing: PRESETS.medium, smoothingName: "medium", peakOn: false, raf: 0, last: 0,
     channels: [], channelSig: "", channelsAt: 0, open: {}, markersVersion: 0, statusDevs: {},
-    clickHooks: [], frameHooks: [], resetHooks: [], wantWidth: 0, edge: null, collapsed: {}, layoutKey: "", pinTimer: 0, pinned: false
+    clickHooks: [], frameHooks: [], resetHooks: [], levelHooks: [], manual: false, sel: "", follow: true, switchedAt: -1e12, selTalkAt: -1e12, tabsEl: null, tsig: null, wantWidth: 0, edge: null, collapsed: {}, layoutKey: "", pinTimer: 0, pinned: false
   };
 
   function $(id) { return d.getElementById(id); }
@@ -289,23 +305,38 @@
   function touchOnly() { return !!(g.matchMedia && g.matchMedia("(pointer: coarse)").matches); }
   function phone() { return !!(g.matchMedia && g.matchMedia("(max-width:560px)").matches); }
 
-  function loadScale() {
-    var raw = AB.lsGet("ab-spec-scale");
-    if (!raw) return;
-    var p = String(raw).split(",");
-    S.scale = clampScale({ referenceDb: +p[0], rangeDb: +p[1] });
-  }
   function clampScale(sc) {
     var r = isFinite(sc.referenceDb) ? sc.referenceDb : DEFAULT_SCALE.referenceDb;
     var g2 = isFinite(sc.rangeDb) ? sc.rangeDb : DEFAULT_SCALE.rangeDb;
     return { referenceDb: Math.round(Math.min(REFERENCE_LIMITS.max, Math.max(REFERENCE_LIMITS.min, r))),
       rangeDb: Math.round(Math.min(RANGE_LIMITS.max, Math.max(RANGE_LIMITS.min, g2))) };
   }
-  function setScale(sc) {
+  // setScale changes the manual scale (sliders, strip, keys); in automatic mode the scale is the band's and this does nothing.
+  // quiet = loaded from the configuration, nothing to save.
+  function setScale(sc, quiet) {
+    if (!S.manual && !quiet) return;
     S.scale = clampScale(sc);
-    AB.lsSet("ab-spec-scale", S.scale.referenceDb + "," + S.scale.rangeDb);
-    S.view.version++;
+    if (S.view) S.view.version++;
     updateSlider();
+    announceLevels();
+    if (!quiet) for (var i = 0; i < S.levelHooks.length; i++) S.levelHooks[i]();
+  }
+  function setLevels(manual, sc) {
+    S.manual = !!manual;
+    if (sc) setScale(sc, true);
+    else { if (S.view) S.view.version++; announceLevels(); }
+  }
+  function announceLevels() {
+    paintAllLevels();
+    var ev = null;
+    try { ev = new g.CustomEvent("ab:spec-level", { detail: { manual: S.manual, referenceDb: S.scale.referenceDb, rangeDb: S.scale.rangeDb } }); } catch (e) { /* no CustomEvent */ }
+    if (ev && d.dispatchEvent) d.dispatchEvent(ev);
+  }
+  // scaleOf: the scale a panel is drawn with: the manual one, or its band's automatic one (the default until the band has a floor).
+  function scaleOf(P) {
+    if (S.manual || !AB.waterfall || !AB.waterfall.autoLevels) return S.scale;
+    var a = P.key ? AB.waterfall.autoLevels(P.key) : null;
+    return a ? a.spec : S.scale;
   }
   function updateSlider() {
     var text = AB.t("spec.level_text", { top: S.scale.referenceDb, range: S.scale.rangeDb });
@@ -517,8 +548,41 @@
     P.level.addEventListener("keydown", levelKey);
     applyCollapsed(P);
     bindPointer(P);
+    bindLevels(P);
     return P;
   }
+  // bindLevels wires the panel's manual-level sliders (hidden in automatic mode): two beside the spectrum (top, range), two beside
+  // the waterfall (strongest, weakest; kept at least 10 dB apart).
+  function bindLevels(P) {
+    var inp = function (k) { return q(P.root, 'input[data-lvl="' + k + '"]'); };
+    P.lvl = { spec: q(P.root, ".lvl-spec"), wf: q(P.root, ".lvl-wf"), top: inp("top"), range: inp("range"), max: inp("max"), min: inp("min") };
+    var L = P.lvl;
+    L.top.addEventListener("input", function () { setScale({ referenceDb: +L.top.value, rangeDb: S.scale.rangeDb }); });
+    L.range.addEventListener("input", function () { setScale({ referenceDb: S.scale.referenceDb, rangeDb: +L.range.value }); });
+    L.max.addEventListener("input", function () {
+      var r = AB.waterfall.range(), hi = +L.max.value;
+      AB.waterfall.setRange(Math.min(r.minDb, hi - 10), hi);
+    });
+    L.min.addEventListener("input", function () {
+      var r = AB.waterfall.range(), lo = +L.min.value;
+      AB.waterfall.setRange(lo, Math.max(r.maxDb, lo + 10));
+    });
+    paintLevels(P);
+  }
+  // paintLevels shows the sliders in manual mode and puts the values in force on them.
+  function paintLevels(P) {
+    var L = P.lvl;
+    if (!L) return;
+    L.spec.hidden = L.wf.hidden = !S.manual;
+    if (!S.manual) return;
+    var r = AB.waterfall ? AB.waterfall.range() : { minDb: -95, maxDb: -45 };
+    var set = function (el, v, txt) { if (String(el.value) !== String(v)) el.value = String(v); el.setAttribute("aria-valuetext", txt); };
+    set(L.top, S.scale.referenceDb, S.scale.referenceDb + " dB");
+    set(L.range, S.scale.rangeDb, S.scale.rangeDb + " dB");
+    set(L.max, Math.round(r.maxDb), Math.round(r.maxDb) + " dB");
+    set(L.min, Math.round(r.minDb), Math.round(r.minDb) + " dB");
+  }
+  function paintAllLevels() { S.panels.forEach(paintLevels); }
   function applyCollapsed(P) {
     P.root.classList.toggle("collapsed", P.collapsed);
     P.title.setAttribute("aria-expanded", String(!P.collapsed));
@@ -549,24 +613,122 @@
     S.panels.forEach(function (P) { if (next.indexOf(P) < 0 && P.root.parentNode) P.root.parentNode.removeChild(P.root); });
     S.panels = next;
     next.forEach(function (P) { S.panelsEl.appendChild(P.root); });
+    if (next.every(function (P) { return P.key !== S.sel; })) S.sel = firstChoice();
+    showSelected();
     updateSlider();
     layout();
   }
-  // layout sizes the panels: one or two bands keep the size of the single plot (170 + 190 px); with three or more, all of them share the
-  // height of the screen below the panels' top (so they fit a 1920x1080 PC without scrolling); a phone stacks them smaller.
+  // firstChoice: the band where somebody talks, else the band the dongle is on now, else the lowest.
+  function firstChoice() {
+    var talk = talking();
+    for (var i = 0; i < S.panels.length; i++) if (talk[S.panels[i].key]) return S.panels[i].key;
+    var live = AB.waterfall.windows().filter(function (b) { return b.live; })[0];
+    return live ? live.key : (S.panels[0] ? S.panels[0].key : "");
+  }
+  function showSelected() {
+    S.panels.forEach(function (P) {
+      var on = P.key === S.sel || S.panels.length === 1;
+      if (P.root.classList.contains("off") === !on) return;
+      P.root.classList.toggle("off", !on);
+      P.drawn = {};
+    });
+    renderTabs();
+  }
+  // select shows band key; auto = Follow chose it (a person choosing turns Follow off).
+  function select(key, auto) {
+    if (!auto && S.follow) setFollow(false);
+    S.switchedAt = AB.waterfall.now();
+    if (key === S.sel) return;
+    S.sel = key;
+    S.selTalkAt = -1e12;
+    showSelected();
+    layout();
+  }
+  function setFollow(on) {
+    S.follow = !!on;
+    AB.lsSet("ab-follow", S.follow ? "1" : "0");
+    S.tsig = "";
+    renderTabs();
+  }
+  // talking: the bands (keys) holding a channel whose squelch is open now.
+  function talking() {
+    var out = {}, list = AB.waterfall.windows();
+    S.channels.forEach(function (c) {
+      if (!S.open[c.id]) return;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (Math.abs(c.freq_hz - b.centreHz) <= b.spanHz / 2) { out[b.key] = true; break; }
+      }
+    });
+    return out;
+  }
+  // followStep: Follow moves to a band where somebody talks; it never leaves a band whose channel is open nor one that talked
+  // within FOLLOW_MIN_MS (a reply usually follows), and never changes twice within FOLLOW_MIN_MS (automatic or chosen).
+  function followStep() {
+    if (!S.follow || S.panels.length < 2) return;
+    var talk = talking(), now = AB.waterfall.now();
+    if (talk[S.sel]) { S.selTalkAt = now; return; }
+    if (now - S.switchedAt < FOLLOW_MIN_MS || now - S.selTalkAt < FOLLOW_MIN_MS) return;
+    for (var i = 0; i < S.panels.length; i++) {
+      if (talk[S.panels[i].key]) { select(S.panels[i].key, true); return; }
+    }
+  }
+  // renderTabs draws the band tabs (hidden with a single band); cheap when nothing changed.
+  function renderTabs() {
+    var el = S.tabsEl;
+    if (!el) return;
+    var many = S.panels.length > 1, talk = many ? talking() : {}, wf = AB.waterfall, now = wf.now();
+    var sig = !many ? "" : S.panels.map(function (P) {
+      var age = wf.ageMs(P.key);
+      return P.key + "=" + P.label + (P.key === S.sel ? "*" : "") + (age >= 0 && age < 1500 ? "L" : "") + (talk[P.key] ? "T" : "");
+    }).join("|") + (S.follow ? "|F" : "") + "|" + (AB.i18n && AB.i18n.lang ? AB.i18n.lang() : "en");
+    if (sig === S.tsig) return;
+    S.tsig = sig;
+    el.hidden = !many;
+    el.textContent = "";
+    if (!many) return;
+    S.panels.forEach(function (P) {
+      var b = d.createElement("button"), age = wf.ageMs(P.key);
+      b.type = "button";
+      b.className = "band-tab";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(P.key === S.sel));
+      b.classList.toggle("live", age >= 0 && age < 1500);
+      b.classList.toggle("talk", !!talk[P.key]);
+      var dot = d.createElement("span");
+      dot.className = "bt-dot";
+      dot.setAttribute("aria-hidden", "true");
+      var name = d.createElement("span");
+      name.className = "bt-name";
+      name.textContent = P.label || "—";
+      b.appendChild(dot);
+      b.appendChild(name);
+      if (talk[P.key]) {
+        var t = d.createElement("span");
+        t.className = "bt-talk";
+        t.textContent = AB.t("bands.talking");
+        b.appendChild(t);
+      }
+      b.addEventListener("click", function () { select(P.key, false); });
+      el.appendChild(b);
+    });
+    var f = d.createElement("button");
+    f.type = "button";
+    f.className = "band-follow";
+    f.setAttribute("aria-pressed", String(S.follow));
+    f.setAttribute("title", AB.t("bands.follow_hint"));
+    f.textContent = AB.t("bands.follow");
+    f.addEventListener("click", function () { setFollow(!S.follow); if (S.follow) { S.switchedAt = -1e12; followStep(); } });
+    el.appendChild(f);
+    void now;
+  }
+  // layout sizes the panel shown: the spectrum about a third and the waterfall the rest of the screen height left by the page around
+  // the plots (CHROME_PX: header, bars, tabs, controls). The same rule on a PC, a tablet and a phone (shorter minimums there).
   function layout() {
     if (!S.panelsEl || !S.panelsEl.clientWidth) return;
-    var total = S.panels.length, open = S.panels.filter(function (P) { return !P.collapsed; }).length || 1;
-    var specH = 170, wfH = 190;
-    if (phone()) {
-      specH = total >= 3 ? 72 : 96;
-      wfH = total >= 3 ? 84 : 104;
-    } else if (total >= 3) {
-      var top = S.panelsEl.getBoundingClientRect().top + (g.pageYOffset || 0);
-      var per = Math.floor(((g.innerHeight || 1080) - top - 12) / open) - 32;
-      specH = Math.min(170, Math.max(44, Math.round(per * 0.36)));
-      wfH = Math.min(190, Math.max(56, per - specH));
-    }
+    var small = phone(), avail = (g.innerHeight || 1080) - (small ? CHROME_PHONE_PX : CHROME_PX);
+    var specH = Math.min(340, Math.max(small ? 90 : 120, Math.round(avail * 0.35)));
+    var wfH = Math.min(1400, Math.max(small ? 120 : 160, avail - specH));
     var key = specH + "x" + wfH;
     if (key === S.layoutKey) return;
     S.layoutKey = key;
@@ -629,7 +791,8 @@
     var full = fullWindow(P), win = AB.viewWindow(full, S.view);
     var dpr = Math.min(g.devicePixelRatio || 1, 2);
     var lang = AB.i18n && AB.i18n.lang ? AB.i18n.lang() : "en";
-    var axesKey = [cw, ch, dpr, S.scale.referenceDb, S.scale.rangeDb, win ? win.startHz : "", win ? win.endHz : "", lang].join("|");
+    var sc = scaleOf(P);
+    var axesKey = [cw, ch, dpr, sc.referenceDb, sc.rangeDb, win ? win.startHz : "", win ? win.endHz : "", lang].join("|");
     P.painter.draw(win);
     var msg = message(P), markers = visibleMarkers(full);
     P.painter.drawBands(markers, win, S.markersVersion); // optional bands over the waterfall
@@ -638,12 +801,12 @@
     if (axesKey === dr.axes && traceKey === dr.trace) return;
     if (axesKey !== dr.axes) {
       fit(P.axes);
-      drawAxes(P.axes.getContext("2d"), P.axes.width, P.axes.height, dpr, S.scale, win, cw, ch);
+      drawAxes(P.axes.getContext("2d"), P.axes.width, P.axes.height, dpr, sc, win, cw, ch);
       dr.axes = axesKey;
     }
     fit(P.trace);
     drawTrace(P.trace.getContext("2d"), P.trace.width, P.trace.height, dpr, {
-      win: win, scale: S.scale, markers: markers, frame: sm.frame, levels: sm.ready ? sm.levels : null,
+      win: win, scale: sc, markers: markers, frame: sm.frame, levels: sm.ready ? sm.levels : null,
       peak: P.peak.on ? P.peak : null, peakFrame: P.peak.on && P.frame ? P.frame : null, message: msg, pool: pool
     });
     dr.trace = traceKey;
@@ -656,7 +819,9 @@
     if (!S.panelsEl.clientWidth) return;
     AB.waterfall.advance(); // the bands the dongle has left keep scrolling
     syncPanels();
-    for (var i = 0; i < S.panels.length; i++) drawPanel(S.panels[i], elapsed);
+    followStep();
+    renderTabs();
+    for (var i = 0; i < S.panels.length; i++) if (S.panels[i].key === S.sel || S.panels.length === 1) drawPanel(S.panels[i], elapsed);
   }
 
   /* ----- pointer: hover tooltip, click (information only), right click (add a channel), pan, level scale ----- */
@@ -930,8 +1095,9 @@
     if (!host || !tpl || !AB.app || !AB.PlotView) return;
     S.panelsEl = host;
     S.tpl = tpl;
+    S.tabsEl = $("bandTabs");
+    S.follow = AB.lsGet("ab-follow") !== "0";
     S.view = new AB.PlotView();
-    loadScale();
     initBar();
     if (g.ResizeObserver) new g.ResizeObserver(function () { redrawAll(); negotiate(); layout(); }).observe(host);
     g.addEventListener("resize", function () { redrawAll(); negotiate(); layout(); });
@@ -945,6 +1111,7 @@
       if (m && !m.hidden && !m.contains(e.target)) closeMenu();
     });
     if (AB.events) AB.events.on(onEvent);
+    d.addEventListener("ab:wf-level", paintAllLevels);
     // the canvas text uses the web font: draw again once it is loaded (the first draw may have used the fallback)
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(redrawAll);
   }
@@ -960,6 +1127,10 @@
     setPeak: setPeak, peak: function () { return S.peakOn; },
     setSmoothing: setSmoothing, smoothing: function () { return S.smoothingName; },
     setZoom: setZoom, zoom: function () { return S.view ? S.view.factor : 1; },
+    select: function (key) { select(key, false); }, selected: function () { return S.sel; },
+    setFollow: setFollow, follow: function () { return S.follow; }, FOLLOW_MIN_MS: FOLLOW_MIN_MS,
+    setLevels: setLevels, setScale: function (sc) { setScale(sc); }, scale: function () { return { referenceDb: S.scale.referenceDb, rangeDb: S.scale.rangeDb }; },
+    manual: function () { return S.manual; }, onLevels: function (fn) { S.levelHooks.push(fn); }, DEFAULT_SCALE: DEFAULT_SCALE,
     get view() { return S.view; }
   };
 

@@ -154,9 +154,9 @@
           this.write(function (cfg) { cfg.audio.stream_codec = codec; });
         },
         saveDuck: function () { AB.mixer.setDucking(this.duck); },
-        // the Waterfall card: two switches kept in this browser (ab-wf-bands, ab-wf-level), nothing is written to the server
+        // the Waterfall card: the channel bands are kept in this browser (ab-wf-bands); manual levels go to the configuration (AB.levels)
         saveWfBands: function () { AB.waterfall.setBands(this.wfBands); },
-        saveWfLevel: function () { AB.waterfall.setLevelControl(this.wfLevel); },
+        saveWfLevel: function () { AB.levels.setManual(this.wfLevel); },
         saveEmergency: function () {
           var on = this.emg;
           this.write(function (cfg) { AB.config.setEmergency(cfg, on, AB.t("set.emg_label")); });

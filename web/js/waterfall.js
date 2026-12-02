@@ -25,13 +25,19 @@
  *   AB.waterfall.indicator(st, key, nowMs)  the panel's live / "N s ago" state, text refreshed at most once per second
  *   AB.waterfall.setScanning(on)      the dongle scans (from the status): bands the dongle has left are "held"
  *   AB.waterfall.setPalette(name)     "receiver" | "classic" | "viridis" | "heat" | "grayscale"
- *   AB.waterfall.setRange(min, max)   level range painted (default -95..-45 dBFS, the design's)
+ *   AB.waterfall.setRange(min, max)   the manual level range painted (default -95..-45 dBFS, the design's); false when refused
  *
- * Two optional additions, each with its own switch in Settings > Waterfall and both OFF by default (off = the design):
+ * Levels. Automatic by default: every band follows its own noise floor (the frames' noiseDb, smoothed), and the colours run from
+ * AUTO_BELOW dB under it to AUTO_ABOVE dB over it; the base moves only when the floor has moved AUTO_STEP dB or more, so a
+ * smart-gain step or a new band repaints once instead of trembling. autoLevels(key) also gives the spectrum its automatic scale.
+ * Manual (Settings > Waterfall, "Manual levels"): the range the sliders beside the waterfall set. The mode and the values live in
+ * the configuration (display, see AB.levels in ui.js), not in the browser:
+ *   AB.waterfall.setLevelControl(on)  manual (true) or automatic levels
+ *   AB.waterfall.onLevels(fn)         fn() after a change made here (the sliders): AB.levels saves it
+ * Both announce themselves with the document event "ab:wf-level" ({on, minDb, maxDb}) for the sliders.
+ *
+ * One optional addition with its own switch in Settings > Waterfall, OFF by default (off = the design):
  *   AB.waterfall.setBands(on)         the channel bands over every waterfall (a transparent canvas over each); remembered as ab-wf-bands
- *   AB.waterfall.setLevelControl(on)  the visible "Waterfall level" bar (minimum/maximum dB, Restore default); remembered as
- *                                     ab-wf-level. Turning it off restores the default range, so the picture is the design's again.
- * Both announce themselves with the document event "ab:wf-level" ({on, minDb, maxDb}) for the bar.
  */
 (function (g) {
   "use strict";
@@ -43,6 +49,10 @@
   var DEFAULT_RANGE = { minDb: -95, maxDb: -45 };
   var MAX_LIVE_ROWS = 6;                     // more new rows than this and the image is repainted instead of scrolled
   var NAMES = ["receiver", "classic", "viridis", "heat", "grayscale"];
+  var AUTO_BELOW = 6, AUTO_ABOVE = 36;       // automatic colours: from the floor - 6 dB to the floor + 36 dB
+  var AUTO_STEP = 3;                         // the automatic base moves when the smoothed floor moved this much (dB)
+  var AUTO_ALPHA = 0.1;                      // smoothing of the floor, per frame
+  var SPEC_ABOVE = 80, SPEC_RANGE = 100;     // automatic spectrum: top = floor + 80 dB, 100 dB tall
 
   // Colour stops. "receiver" is copied from the design (PAL); the others are the extra palettes of the Advanced bar.
   var STOPS = {
@@ -137,7 +147,7 @@
   var LIVE_MS = 4000;                        // windows(): a band is live while its frames are this fresh
   var LIVE_GRACE_MS = 1500;                  // the panel says "live" until the band has been silent this long (a fast scan revisits every band within it)
   var S = { wins: {}, liveKey: "", scanning: false, clock: null, bands: false, levelCtl: false, table: colorTable("receiver"), palette: "receiver",
-    range: { minDb: DEFAULT_RANGE.minDb, maxDb: DEFAULT_RANGE.maxDb } };
+    range: { minDb: DEFAULT_RANGE.minDb, maxDb: DEFAULT_RANGE.maxDb }, levelHooks: [] };
 
   function keyOf(centreHz, spanHz) { return Math.round(centreHz / 1000) + "/" + Math.round(spanHz / 1000); }
   function nowMs() { return S.clock ? S.clock() : Date.now(); }
@@ -216,6 +226,7 @@
     if (w.last && gap > 0 && gap < 250) w.iv = w.iv ? w.iv * 0.8 + gap * 0.2 : gap; // two frames of one dwell: the pace of this band (a longer gap is the scan away)
     w.at = w.rowAt = now;
     w.last = f;
+    follow(w, f.noiseDb);
     w.heldRow = null;
     var row = w.fade ? fadeRow(w.fade, f) : null;
     if (!row) { row = f; w.fade = null; }
@@ -224,6 +235,26 @@
     S.liveKey = key;
     prune(now);
   }
+  // follow smooths the band's noise floor and moves its automatic base only by whole AUTO_STEP jumps (no trembling repaint).
+  function follow(w, noiseDb) {
+    if (!isFinite(noiseDb)) return;
+    w.noise = w.noise == null ? noiseDb : w.noise + AUTO_ALPHA * (noiseDb - w.noise);
+    if (w.base == null || Math.abs(w.noise - w.base) >= AUTO_STEP) w.base = Math.round(w.noise);
+  }
+  // autoLevels: the automatic levels of a band ({wf: {minDb, maxDb}, spec: {referenceDb, rangeDb}}), or null before its first floor.
+  function autoLevels(key) {
+    var w = S.wins[key];
+    if (!w || w.base == null) return null;
+    var top = Math.round((w.base + SPEC_ABOVE) / 5) * 5;
+    return { wf: { minDb: w.base - AUTO_BELOW, maxDb: w.base + AUTO_ABOVE }, spec: { referenceDb: Math.min(20, Math.max(-60, top)), rangeDb: SPEC_RANGE } };
+  }
+  // rangeOf: the colours a band is painted with: the manual range, or the band's automatic one (the default before its first floor).
+  function rangeOf(w) {
+    if (S.levelCtl || !w) return S.range;
+    var a = autoLevels(w.key);
+    return a ? a.wf : S.range;
+  }
+
   // advance keeps every band that the dongle has left scrolling at its own pace: the rows that are due are the last row pushed, at full
   // brightness (flagged `held` only so that tests and the history can tell them from real rows). The next real frame follows them.
   function advance() {
@@ -295,6 +326,7 @@
   }
   // show makes the painter draw the history of one band (null: nothing yet).
   Painter.prototype.show = function (w) {
+    this.w = w || null;
     if ((w ? w.hist : EMPTY) === this.hist) return;
     this.hist = w ? w.hist : EMPTY;
     this.key = "";
@@ -313,7 +345,7 @@
       if (age !== last) {
         last = age;
         row = this.hist.at(age);
-        if (row) this.perPx = rowColors(row, win, W, S.table, S.range, cols);
+        if (row) this.perPx = rowColors(row, win, W, S.table, rangeOf(this.w), cols);
       }
       var o = y * W, x;
       if (row) for (x = 0; x < W; x++) u32[o + x] = cols[x];
@@ -327,7 +359,7 @@
   Painter.prototype.scrollIn = function (W, H, dpr, win, row) {
     if (this.cols.length < W) this.cols = new Uint32Array(W);
     var cols = this.cols, lines = Math.max(1, Math.round(dpr)), ctx = this.ctx;
-    this.perPx = rowColors(row, win, W, S.table, S.range, cols);
+    this.perPx = rowColors(row, win, W, S.table, rangeOf(this.w), cols);
     ctx.drawImage(this.el, 0, 0, W, H - dpr, 0, dpr, W, H - dpr);
     var img = ctx.createImageData(W, lines), u32 = new Uint32Array(img.data.buffer);
     for (var r = 0; r < lines; r++) u32.set(cols.subarray(0, W), r * W);
@@ -348,7 +380,7 @@
       return;
     }
     this.blankKey = "";
-    var key = [W, H, dpr, win.startHz, win.endHz, S.palette, S.range.minDb, S.range.maxDb, this.hist.generation].join("|");
+    var r = rangeOf(this.w), key = [W, H, dpr, win.startHz, win.endHz, S.palette, r.minDb, r.maxDb, this.hist.generation].join("|");
     var fresh = this.hist.pushed - this.painted;
     if (key !== this.key || resized || fresh > MAX_LIVE_ROWS || fresh < 0) {
       this.repaint(W, H, dpr, win);
@@ -381,24 +413,27 @@
     S.table = colorTable(name);
     AB.lsSet("ab-wf-palette", name);
   }
-  function setRange(minDb, maxDb) {
-    if (!(maxDb - minDb >= 10)) return false;
+  // setRange sets the manual range (the sliders); quiet = loaded from the configuration, nothing to save.
+  function setRange(minDb, maxDb, quiet) {
+    if (!(maxDb - minDb >= 10) || !isFinite(minDb) || !isFinite(maxDb)) return false;
     S.range = { minDb: minDb, maxDb: maxDb };
-    AB.lsSet("ab-wf-range", minDb + "," + maxDb);
     announce();
+    if (!quiet) levelsChanged();
     return true;
   }
   function resetRange() { return setRange(DEFAULT_RANGE.minDb, DEFAULT_RANGE.maxDb); }
+  function levelsChanged() { for (var i = 0; i < S.levelHooks.length; i++) S.levelHooks[i](); }
 
   function announce() {
     var ev = null;
     try { ev = new g.CustomEvent("ab:wf-level", { detail: { on: S.levelCtl, minDb: S.range.minDb, maxDb: S.range.maxDb } }); } catch (e) { /* no CustomEvent */ }
     if (ev && d.dispatchEvent) d.dispatchEvent(ev);
   }
-  function setLevelControl(on) {
+  // setLevelControl: manual levels (the sliders) or automatic; quiet = loaded from the configuration, nothing to save.
+  function setLevelControl(on, quiet) {
     S.levelCtl = !!on;
-    AB.lsSet("ab-wf-level", S.levelCtl ? "1" : "0");
-    if (!S.levelCtl) resetRange(); else announce();
+    announce();
+    if (!quiet) levelsChanged();
   }
   function setBands(on) {
     S.bands = !!on;
@@ -447,12 +482,8 @@
   function init() {
     if (!AB.spectrum) return;
     S.bands = AB.lsGet("ab-wf-bands") === "1";
-    S.levelCtl = AB.lsGet("ab-wf-level") === "1";
     var saved = AB.lsGet("ab-wf-palette");
     if (saved && NAMES.indexOf(saved) >= 0) setPalette(saved);
-    var r = String(AB.lsGet("ab-wf-range") || "").split(",");
-    // a saved range only counts while the level bar is switched on: with it off the picture is the design's
-    if (S.levelCtl && r.length === 2 && isFinite(+r[0]) && isFinite(+r[1]) && +r[1] - +r[0] >= 10) S.range = { minDb: +r[0], maxDb: +r[1] };
     AB.spectrum.onFrame(push);
     AB.spectrum.onReset(clear);
   }
@@ -462,7 +493,8 @@
     setPalette: setPalette, palette: function () { return S.palette; }, setRange: setRange, resetRange: resetRange, clear: clear,
     range: function () { return { minDb: S.range.minDb, maxDb: S.range.maxDb }; }, DEFAULT_RANGE: DEFAULT_RANGE,
     setBands: setBands, bands: function () { return S.bands; },
-    setLevelControl: setLevelControl, levelControl: function () { return S.levelCtl; },
+    setLevelControl: setLevelControl, levelControl: function () { return S.levelCtl; }, autoLevels: autoLevels,
+    onLevels: function (fn) { S.levelHooks.push(fn); },
     windows: windows, band: band, keyOf: keyOf, ageMs: ageMs, hold: hold, advance: advance, indicator: indicator,
     setScanning: setScanning, scanning: function () { return S.scanning; },
     now: nowMs, setClock: function (fn) { S.clock = fn; }, MAX_WINS: MAX_WINS, FADE_ROWS: FADE_ROWS

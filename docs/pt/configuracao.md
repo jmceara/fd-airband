@@ -19,6 +19,7 @@
 | `scan` | `dwell_ms` (20–10000), `max_hold_s` (0–600), `priority_revisit_ms` (100–60000) | `120`, `30`, `1000` |
 | `web` | `listen`, `auth.enabled`, `auth.password_hash` (gravado só pela API) | `:8090`, ligado |
 | `transcription` | `mode`, `model`, `language`, `channels`, `url`; a transcrição ainda não existe | `off` |
+| `display` | `levels` (`auto` ou `manual`), `spectrum_top_db` (-60–20), `spectrum_range_db` (20–140), `waterfall_min_db` e `waterfall_max_db` (-160–0, ao menos 10 dB de diferença). Só a interface web lê: em `auto` a escala do espectro e as cores do waterfall seguem o piso de ruído da banda mostrada; em `manual` valem os sliders ao lado dos gráficos. Fica igual em qualquer navegador | `auto`, `-15`, `90`, `-95`, `-45` |
 | `watch` | `emergency` (ausente = ligado), `aircraft` (ausente = ligado), `radius_km` (0–500), `iq_snippet` (ausente = desligado), `iq_snippet_max_mb` (0–100000), `discovery` (ausente = ligado), `discovery_min_hits` (0–10000), `vad` (ausente = desligado), `rf_health` (ausente = ligado), `rf_health_rise_db` (0–40), `rf_health_minutes` (0–1440) | ligado, ligado, `50`, desligado, `512`, ligado, `3`, desligado, ligado, `6`, `10` |
 
 ### `watch`

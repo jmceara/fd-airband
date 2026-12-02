@@ -31,7 +31,7 @@ function El(name, w, h) {
     fire(n, ev) { ev = Object.assign({ type: n, preventDefault() { this.defaultPrevented = true; }, defaultPrevented: false }, ev); (e.listeners[n] || []).forEach(fn => fn(ev)); return ev; } };
   return e;
 }
-const els = { panels: El("panels", 400, 600), tip: El("tip"), specMenu: El("specMenu"), specWrap: El("specWrap", 400, 900), devSeg: El("devSeg") };
+const els = { panels: El("panels", 400, 600), tip: El("tip"), specMenu: El("specMenu"), specWrap: El("specWrap", 400, 900), devSeg: El("devSeg"), bandTabs: El("bandTabs") };
 els.specMenu.hidden = true;
 els.bandPanelTpl = { content: { firstElementChild: { cloneNode: () => El("panel") } } };
 const docListeners = {};
@@ -70,6 +70,7 @@ SP.feed(buf(A, 30, 1));
 step();
 out.fixed = [SP.panels().length, SP.panels()[0].root.classList.contains("single"), SP.panels()[0].key, els.panels.children.length];
 out.fixedSize = [els.panels.style.props["--spec-h"], els.panels.style.props["--wf-h"]];
+out.fixedTabs = els.bandTabs.hidden;
 
 // 2. the dongle scans: one panel per band, lowest first, each with the frames of its own band only
 statusHook({ engine: { devices: [{ id: "d1", state: "running", mode: "scan" }], channels: [] } });
@@ -78,17 +79,18 @@ step();
 const ps = () => SP.panels();
 out.socket = sockets.length ? sockets[0] : null;
 out.panels = [ps().length, ps().map(p => p.key), ps().map(p => p.root.classList.contains("single"))];
-out.routed = ps().map(p => [p.frame.centreHz, p.frame.bins[0]]);
+const last = k => W.band(k).last;
+out.routed = ps().map(p => [last(p.key).centreHz, last(p.key).bins[0]]);
 SP.feed(buf(C, 90, 4));
 step();
-out.routedAgain = ps().map(p => p.frame.bins[0]);          // only C moved
-out.three = [els.panels.style.props["--spec-h"], els.panels.style.props["--wf-h"]];
+out.routedAgain = ps().map(p => last(p.key).bins[0]);       // only C moved
+// one band at a time: the selected one is shown and drawn, the others are hidden (their history is kept)
+out.shown = [SP.selected(), ps().map(p => p.root.classList.contains("off")), ps().filter(p => p.frame).map(p => p.key)];
 
-// 3. three or more panels are shorter so that they fit the screen
+// 3. the panel shown takes the screen height (1080 - 240 = 840: a third for the spectrum, the rest for the waterfall)
 SP.feed(buf(D, 20, 5));
 step();
-const hs = [els.panels.style.props["--spec-h"], els.panels.style.props["--wf-h"]].map(s => parseInt(s));
-out.four = [ps().length, hs[0] < 170, hs[1] < 190, hs[0] >= 44, hs[1] >= 56, 4 * (hs[0] + hs[1] + 32) <= 1080 - 300];
+out.size = [ps().length, els.panels.style.props["--spec-h"], els.panels.style.props["--wf-h"]];
 
 
 // 4. the left click only shows information; the right click opens the menu (calibrate, add); the menu adds
@@ -126,13 +128,14 @@ func TestBandPanelsRouteFramesAndHandleClicks(t *testing.T) {
 	got := runNode(t, bandPanelsScript)
 	expect(t, got, map[string]any{
 		"fixed":       []any{1, true, "118000/2048", 1},
-		"fixedSize":   []any{"170px", "190px"},
+		"fixedSize":   []any{"294px", "546px"},
+		"fixedTabs":   true,
 		"socket":      "ws/spectrum?device=d1&width=448&fps=15",
 		"panels":      []any{3, []any{"118000/2048", "124000/2048", "131000/2048"}, []any{false, false, false}},
 		"routed":      []any{[]any{118000000, 30}, []any{124000000, 55}, []any{131000000, 77}},
 		"routedAgain": []any{30, 55, 90},
-		"three":       []any{"81px", "143px"},
-		"four":        []any{4, true, true, true, true, true},
+		"shown":       []any{"118000/2048", []any{false, true, true}, []any{"118000/2048"}},
+		"size":        []any{4, "294px", "546px"},
 		"leftClick":   []any{[]any{}, true, true, "block", true},
 		"rightClick":  []any{true, false, 2, true, []any{}},
 		"calibrate":   []any{true, true, true, []any{}},
