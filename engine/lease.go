@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
 	"git.jonis.com.br/jmaurin/fd-sdr/dsp/spectrum"
 )
 
@@ -186,7 +187,7 @@ func (e *Engine) WatchSpectrum(dev string, fps int) (*Watch[SpectrumFrame], erro
 	if !known {
 		return nil, ErrUnknownDevice
 	}
-	fps = min(max(fps, 1), MaxSpectrumFPS)
+	fps = min(max(fps, 1), e.o.Profile.maxSpectrumFPS())
 	sw := &specWatch{interval: time.Second / time.Duration(fps)}
 	h := &e.hub
 	sw.w = newWatch[SpectrumFrame](func() {
@@ -224,9 +225,9 @@ func (e *Engine) WatchLevels() *Watch[LevelFrame] {
 	return w
 }
 
-// spectrum builds a frame from the last channelizer FFT for the watchers due.
+// spectrum builds a frame from the most recent samples for the watchers due.
 func (p *pipeline) spectrum(now time.Time) {
-	if p.bank.Hops() == 0 {
+	if !p.spec.full() {
 		return
 	}
 	h := &p.e.hub
@@ -243,7 +244,7 @@ func (p *pipeline) spectrum(now time.Time) {
 	if len(due) == 0 {
 		return
 	}
-	bins := p.bank.Bins()
+	bins := p.spec.transform()
 	n := len(bins)
 	if cap(p.specDB) < n {
 		p.specDB = make([]float32, n)
@@ -265,6 +266,62 @@ func (p *pipeline) spectrum(now time.Time) {
 	for _, sw := range due {
 		sw.w.offer(f)
 	}
+}
+
+// specTap keeps the most recent samples of a pipeline while someone watches
+// its spectrum and transforms them on demand (rectangular window, like the
+// channelizer FFT the frames used to come from). Only the pipeline goroutine
+// touches it; nothing is copied while nobody watches.
+type specTap struct {
+	ring  []complex64
+	pos   int
+	fill  int
+	plan  *fft.Plan
+	work  []complex64
+	ready bool
+}
+
+// specSize returns the transform size for rate: the power of two nearest to
+// rate/binHz (the profile's bin width; 16384 at 2.048 MS/s and 125 Hz), within
+// the spectrum package limits.
+func specSize(rate int, binHz float64) int {
+	n := spectrum.MinSize
+	for n < spectrum.MaxSize && float64(2*n) <= float64(rate)/binHz*1.5 {
+		n *= 2
+	}
+	return n
+}
+
+func (t *specTap) reset() { t.pos, t.fill = 0, 0 }
+
+// push appends x, allocating the ring and plan on first use.
+func (t *specTap) push(x []complex64, rate int, binHz float64) {
+	if !t.ready {
+		n := specSize(rate, binHz)
+		plan, err := fft.NewPlan(n)
+		if err != nil {
+			return
+		}
+		t.ring, t.work, t.plan, t.ready = make([]complex64, n), make([]complex64, n), plan, true
+	}
+	n := len(t.ring)
+	if len(x) >= n {
+		x = x[len(x)-n:]
+	}
+	k := copy(t.ring[t.pos:], x)
+	copy(t.ring, x[k:])
+	t.pos = (t.pos + len(x)) % n
+	t.fill = min(t.fill+len(x), n)
+}
+
+func (t *specTap) full() bool { return t.ready && t.fill == len(t.ring) }
+
+// transform returns the FFT of the ring in time order (valid until the next call).
+func (t *specTap) transform() []complex64 {
+	k := copy(t.work, t.ring[t.pos:])
+	copy(t.work[k:], t.ring[:t.pos])
+	t.plan.Forward(t.work, t.work)
+	return t.work
 }
 
 func (p *pipeline) publishLevels(now time.Time) {

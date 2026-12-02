@@ -24,6 +24,22 @@ const (
 	iqImbalanceTau = 1.0  // s
 )
 
+// The voice chains of a dongle run on its pipeline goroutine; they move to the
+// worker pool only while they cost more than parallelOn of real time (and back
+// below parallelOff). Handing eight chains to the pool and waiting for them
+// costs ~10 goroutine wake-ups per block, and on a Raspberry Pi the Go
+// scheduler's futex and spinning cost more than the chains themselves.
+const (
+	parallelOn  = 0.5
+	parallelOff = 0.25
+)
+
+// convChunk is the number of samples converted, corrected and channelized at a
+// time: 16 KiB of complex64, so a block streams through the L1 cache once
+// instead of being expanded fourfold in memory (a 64 KiB CU8 block is 256 KiB
+// of complex64) and read back by each stage.
+const convChunk = 2048
+
 // ringItem is one block in the ring with the wall time it was pushed.
 type ringItem struct {
 	b  *driver.Block
@@ -111,8 +127,11 @@ type pipeline struct {
 	lastSeq   uint64
 	haveSeq   bool
 	cx        []complex64
+	chainLoad float64 // EWMA of chain time ÷ block duration
+	parallel  bool
 	specDB    []float32
 	scratch   []float32
+	spec      specTap
 	dueBuf    []*specWatch
 	nextLevel time.Time
 
@@ -378,25 +397,39 @@ func (p *pipeline) process(it ringItem) {
 		return
 	}
 
-	t0 := time.Now()
-	if cap(p.cx) < n {
-		p.cx = make([]complex64, n)
-	}
-	cx := p.cx[:n]
-	dsp.Convert(cx, b.Format, b.Samples)
-	b.Release()
-	if p.iq != nil {
-		p.iq.Process(cx, cx) // disabled: measures only, samples untouched
-	}
-	t1 := time.Now()
 	for _, cs := range p.active {
 		cs.iq = cs.iq[:0]
 		cs.at = at
 	}
-	p.bank.Process(cx)
+	if cap(p.cx) < convChunk {
+		p.cx = make([]complex64, convChunk)
+	}
+	watched := p.e.hub.specN.Load() > 0
+	if !watched {
+		p.spec.reset()
+	}
+	bps := max(b.Format.BytesPerSample(), 1)
+	var conv, chz time.Duration
+	for off := 0; off < n; off += convChunk {
+		ta := time.Now()
+		cx := p.cx[:min(convChunk, n-off)]
+		dsp.Convert(cx, b.Format, b.Samples[off*bps:])
+		if p.iq != nil {
+			p.iq.Process(cx, cx) // disabled: measures only, samples untouched
+		}
+		if watched {
+			p.spec.push(cx, p.rate, p.e.o.Profile.spectrumBinHz())
+		}
+		tb := time.Now()
+		p.bank.Process(cx)
+		conv += tb.Sub(ta)
+		chz += time.Since(tb)
+	}
+	b.Release()
 	t2 := time.Now()
 	p.runChains()
 	t3 := time.Now()
+	p.adaptParallel(t3.Sub(t2), n)
 	if p.e.hub.specN.Load() > 0 {
 		p.spectrum(t3)
 	}
@@ -411,7 +444,7 @@ func (p *pipeline) process(it ringItem) {
 			break
 		}
 	}
-	p.m.record(p, t1.Sub(t0), t2.Sub(t1), t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
+	p.m.record(p, conv, chz, t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
 	p.scanStep(open)
 	p.blockDone()
 }
@@ -422,8 +455,25 @@ func (p *pipeline) blockDone() {
 	}
 }
 
-// runChains runs every active channel that got samples, on the worker pool
-// when there is more than one.
+// adaptParallel follows the chains' share of real time and decides whether
+// the next blocks use the worker pool (hysteresis between parallelOff and
+// parallelOn).
+func (p *pipeline) adaptParallel(chains time.Duration, samples int) {
+	if samples <= 0 || p.rate <= 0 {
+		return
+	}
+	load := chains.Seconds() * float64(p.rate) / float64(samples)
+	p.chainLoad += (load - p.chainLoad) / 16
+	switch {
+	case !p.parallel && p.chainLoad > parallelOn:
+		p.parallel = true
+	case p.parallel && p.chainLoad < parallelOff:
+		p.parallel = false
+	}
+}
+
+// runChains runs every active channel that got samples: on the pipeline
+// goroutine, or on the worker pool while the chains are heavy (adaptParallel).
 func (p *pipeline) runChains() {
 	ready := 0
 	for _, cs := range p.active {
@@ -434,7 +484,7 @@ func (p *pipeline) runChains() {
 	if ready == 0 {
 		return
 	}
-	if ready == 1 || p.e.o.Workers == 1 {
+	if ready == 1 || p.e.o.Workers == 1 || !p.parallel {
 		for _, cs := range p.active {
 			if len(cs.iq) > 0 {
 				p.runChain(cs)
