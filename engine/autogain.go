@@ -33,6 +33,15 @@ import (
 // antenna's and the tuner's, not the converter's: the extra gain bought no
 // sensitivity, only less headroom. The step is undone and no step up is tried
 // for gainCeilHold.
+//
+// The start: the gain this dongle last held for gainStableAfter since the
+// receiver started (a gain or switch change, a reconnect), else the table entry
+// nearest gainStartDB. Starting from below is the safe side: a step up is
+// judged by the ceiling, while a gain too high clips and lifts the noise until
+// the first step down. After a start from the remembered gain no step up is
+// tried for gainUpHold (it was already where the floor and the ceiling put it).
+// A configuration change that leaves the dongle's gain alone keeps the
+// controller as it is.
 const (
 	gainWindow        = 10 * time.Second
 	gainUpHold        = 2 * time.Minute
@@ -42,7 +51,8 @@ const (
 	gainOpenDefer     = 30 * time.Second
 	gainUselessRise   = 0.8
 	gainCeilHold      = 15 * time.Minute
-	gainStartDB       = 30.0
+	gainStartDB       = 25.0
+	gainStableAfter   = 2 * time.Minute
 	// gainStatsEvery: the statistics read one block in this many (they decide every 10 s; reading every
 	// byte of every block would cost the Raspberry Pi more than the decision is worth).
 	gainStatsEvery = 4
@@ -81,6 +91,7 @@ type gainController struct {
 	total    uint64
 	floor    float64 // quietest block's power (full scale), 0 = none yet
 	steps    uint64
+	lastStep time.Duration // stream time of the last step (or the start)
 
 	deferFrom time.Duration // stream time a finished window started waiting for the squelches (-1 = not waiting)
 	// after a step up: the floor before it and the step's size, judged by the next window
@@ -93,21 +104,27 @@ type gainController struct {
 	lastFloor float64
 }
 
-// newGainController starts at the table entry nearest gainStartDB; nil when
-// there is no table.
-func newGainController(table []float64) *gainController {
+// newGainController starts at the table entry nearest startDB at stream time
+// now; nil when there is no table.
+func newGainController(table []float64, startDB float64, now time.Duration) *gainController {
 	if len(table) < 2 {
 		return nil
 	}
 	t := slices.Clone(table)
 	slices.Sort(t)
-	c := &gainController{table: t, lastFloor: math.Inf(-1), deferFrom: -1}
+	c := &gainController{table: t, lastFloor: math.Inf(-1), deferFrom: -1, winStart: now, lastStep: now}
 	for i, v := range t {
-		if math.Abs(v-gainStartDB) < math.Abs(t[c.idx]-gainStartDB) {
+		if math.Abs(v-startDB) < math.Abs(t[c.idx]-startDB) {
 			c.idx = i
 		}
 	}
 	return c
+}
+
+// stable reports whether the gain has held for gainStableAfter at stream time
+// now, with no step up waiting for its judgement.
+func (c *gainController) stable(now time.Duration) bool {
+	return !c.upJudge && now-c.lastStep >= gainStableAfter
 }
 
 // gainDB is the gain the controller wants set.
@@ -163,6 +180,7 @@ func (c *gainController) decide(now time.Duration, open bool) (db float64, why s
 		return 0, "", false
 	}
 	c.steps++
+	c.lastStep = now
 	return c.gainDB(), why, true
 }
 
@@ -223,13 +241,53 @@ func (p *pipeline) gainStats(b *driver.Block) {
 	p.gc.observe(c, len(raw), pw)
 }
 
+// startGain makes the smart-gain controller of the dongle (nil without a gain
+// table) and logs where it starts: the gain it last held for gainStableAfter
+// since the receiver started, else the default (pipeline goroutine, or before it
+// runs).
+func (p *pipeline) startGain() *gainController {
+	start, from := gainStartDB, "default"
+	if p.e.o.gainStart != 0 {
+		start = p.e.o.gainStart
+	}
+	now := p.streamTime()
+	remembered := false
+	if v, ok := p.e.gainMemo.Load(p.gainKey()); ok {
+		start, from, remembered = v.(float64), "last stable", true
+	}
+	gc := newGainController(p.m.caps.GainsDB, start, now)
+	if gc == nil {
+		return nil
+	}
+	if remembered {
+		gc.upAfter = now + gainUpHold
+	}
+	p.gainMemoDB = gc.gainDB()
+	p.e.logf("airband: device %s smart gain starts at %.1f dB (%s)", p.id, gc.gainDB(), from)
+	return gc
+}
+
+// gainKey names the dongle in the engine's memory of stable gains: the same
+// configured device on the same unit.
+func (p *pipeline) gainKey() string {
+	d := p.devCfg
+	return d.ID + "|" + d.Driver + "|" + d.Serial + "|" + d.URL
+}
+
 // gainStep applies the controller's decision after a block.
 func (p *pipeline) gainStep(open bool, at time.Time) {
 	prev := p.gc.gainDB()
-	db, why, ok := p.gc.decide(p.streamTime(), open)
+	now := p.streamTime()
+	db, why, ok := p.gc.decide(now, open)
 	if !ok {
+		if p.gc.gainDB() != p.gainMemoDB && p.gc.stable(now) {
+			p.gainMemoDB = p.gc.gainDB()
+			p.e.gainMemo.Store(p.gainKey(), p.gainMemoDB)
+		}
 		return
 	}
+	p.e.logf("airband: device %s gain %.1f -> %.1f dB (%s, clip %.3f %%, floor %.1f dBFS)", p.id, prev, db, why,
+		p.gc.lastClip*100, p.gc.lastFloor)
 	// The squelches move with the step, at the side of the settle that never raises their SNR: a step up at once
 	// (the blocks still at the old gain only look quieter), a step down once the blocks captured at the old gain are
 	// through (before, they would look louder than the lowered floor and open the channel).

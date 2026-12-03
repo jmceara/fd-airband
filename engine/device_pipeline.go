@@ -159,6 +159,8 @@ type pipeline struct {
 	gainBlocks int
 	gainSettle int     // blocks still captured at the previous gain after a step (ring + one in the driver's hand)
 	gainShift  float64 // dB of a step down still to hand to the squelches once gainSettle ran out
+	gainMemoDB float64 // the stable gain last handed to the engine's memory (startGain, gainStep)
+	cutWhy     string  // why open transmissions are being cut now, for the log ("" = not logged)
 	notCU8     bool    // the stream is not 8-bit: smart gain does not apply
 	drift      *calib.Drift
 	driftEst   float64
@@ -232,13 +234,13 @@ func (p *pipeline) applyDeviceSettings(d config.Device, first bool) {
 	if p.iq != nil {
 		p.iq.SetEnabled(d.IQCorrectionOn())
 	}
-	if first || old.Gain != d.Gain || old.SmartGainOn() != d.SmartGainOn() {
+	if first || gainChanged(old, d) {
 		if g, err := parseGain(d.Gain); err != nil {
 			p.e.logf("airband: device %s: %v", p.id, err)
 		} else {
 			p.gc = nil
 			if g.Mode == driver.GainAuto && d.SmartGainOn() && !p.notCU8 {
-				if p.gc = newGainController(p.m.caps.GainsDB); p.gc != nil {
+				if p.gc = p.startGain(); p.gc != nil {
 					g = driver.GainSpec{Mode: driver.GainDB, DB: p.gc.gainDB()}
 				}
 			}
@@ -258,6 +260,21 @@ func (p *pipeline) applyDeviceSettings(d config.Device, first bool) {
 		}
 	}
 	p.readBackBiasTee()
+}
+
+// gainChanged reports whether the dongle's gain setting changed: another value
+// ("auto" and "AUTO", "25.4" and "25.40" are the same) or the smart-gain switch.
+// Any other change leaves the smart-gain controller and what it learned alone.
+func gainChanged(old, d config.Device) bool {
+	if old.SmartGainOn() != d.SmartGainOn() {
+		return true
+	}
+	a, errA := parseGain(old.Gain)
+	b, errB := parseGain(d.Gain)
+	if errA != nil || errB != nil {
+		return old.Gain != d.Gain
+	}
+	return a.Mode != b.Mode || a.DB != b.DB // parseGain sets only these
 }
 
 // applyPPM sets the frequency correction: the configured value plus what drift tracking added. A new

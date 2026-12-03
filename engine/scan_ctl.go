@@ -122,7 +122,11 @@ func (p *pipeline) scanStep(open bool) {
 		return
 	}
 	if wi, changed := p.scanner.Step(p.streamTime(), open); changed {
+		if open { // the scanner leaves a window with a squelch still open only when its max hold ran out
+			p.cutWhy = "scan max hold"
+		}
 		p.setWindow(wi)
+		p.cutWhy = ""
 	}
 }
 
@@ -287,7 +291,9 @@ func (p *pipeline) leaveWindow(cut bool) {
 	p.m.mu.Unlock()
 }
 
-// cutOpen closes an open transmission of cs (the dongle moves away).
+// cutOpen closes an open transmission of cs (the dongle moves away): it counts as a
+// transmission, or as no voice when the channel's detector heard none, exactly like
+// a close of the squelch. A cut by the scanner's max hold is logged with the verdict.
 func (p *pipeline) cutOpen(cs *chanState) {
 	sq := cs.chain.Squelch()
 	if cs.div != nil {
@@ -313,6 +319,13 @@ func (p *pipeline) cutOpen(cs *chanState) {
 		cs.noVoice++
 	} else {
 		cs.transmissions++
+	}
+	if p.cutWhy != "" {
+		verdict := "transmission"
+		if noVoice {
+			verdict = "no voice"
+		}
+		p.e.logf("airband: device %s channel %s cut by the %s (%s)", p.id, cs.id, p.cutWhy, verdict)
 	}
 	cs.chain.Reset()
 	cs.warm = p.warmSamples()

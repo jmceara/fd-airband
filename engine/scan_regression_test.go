@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -58,5 +60,104 @@ func TestSetWindow_RegressionPriorityDoubleActive(t *testing.T) {
 	}
 	if dups > 0 {
 		t.Errorf("%d channels entered p.active twice: %v", dups, bad)
+	}
+}
+
+// logLines collects the engine's log (Options.Logf) for the tests.
+type logLines struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *logLines) logf(format string, args ...any) {
+	l.mu.Lock()
+	l.lines = append(l.lines, fmt.Sprintf(format, args...))
+	l.mu.Unlock()
+}
+
+// count returns how many lines contain sub.
+func (l *logLines) count(sub string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for _, s := range l.lines {
+		if strings.Contains(s, sub) {
+			n++
+		}
+	}
+	return n
+}
+
+// TestScan_MaxHoldCutCountsTheTransmission_Regression072: a channel that holds
+// the scanner until its max hold runs out is cut when the dongle moves on. The
+// cut closes the opening like the squelch would: a transmission is credited (or
+// no voice, when the detector heard none, never neither), the close event says
+// Cut, and the log names the channel and the verdict, so a long opening that
+// never shows as a transmission can be told apart in the journal.
+func TestScan_MaxHoldCutCountsTheTransmission_Regression072(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		vad     bool
+		toneHz  float64
+		verdict string
+	}{
+		{"tone, no detector", false, 800, "transmission"},
+		{"empty carrier, detector on", true, 0, "no voice"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkGoroutines(t)
+			dev := newSynth("d0", testRate, 2048,
+				carrier{freqHz: 123_450_000, amp: 0.1, toneHz: tc.toneHz, from: 3, to: 7})
+			var lg logLines
+			e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 2, Logf: lg.logf})
+			ev, cancel := e.Subscribe(8192)
+			defer cancel()
+			cfg := baseConfig(testRate, "d0")
+			cfg.Watch.VAD = tc.vad
+			cfg.Scan.MaxHoldS = 1
+			cfg.Channels = []config.Channel{channel("a", 118_100_000), channel("b", 123_450_000), channel("c", 127_000_000)}
+			if err := e.Apply(cfg); err != nil {
+				t.Fatal(err)
+			}
+			if p := e.Plan(); p.Mode != planner.ModeScan || len(p.Windows) != 3 {
+				t.Fatalf("plan %s: %s", p.Mode, p.Summary)
+			}
+			k.waitFor(t, "10 s of stream", func() bool { return k.at("d0") >= 10*time.Second })
+			var cuts, kept, noVoice int
+			for len(ev) > 0 {
+				x := <-ev
+				if x.Kind != EventSquelch || x.Open || x.Channel != "b" {
+					continue
+				}
+				if x.Cut {
+					cuts++
+					if x.NoVoice != tc.vad {
+						t.Errorf("cut verdict %+v", x)
+					}
+				}
+				switch {
+				case x.NoVoice:
+					noVoice++
+				case !x.Short:
+					kept++
+				}
+			}
+			// a carrier of 4 s and a max hold of 1 s: cut (after the cut the chain restarts and its noise floor learns
+			// the carrier, as it would for a stuck one)
+			if cuts < 1 {
+				t.Fatalf("%d max-hold cuts of channel b", cuts)
+			}
+			c := chanMetrics(e, "b")
+			if int(c.Transmissions) != kept || int(c.NoVoice) != noVoice {
+				t.Errorf("metrics %d transmissions, %d no voice; events %d kept, %d no voice", c.Transmissions, c.NoVoice,
+					kept, noVoice)
+			}
+			if tc.vad && c.Transmissions != 0 || !tc.vad && c.Transmissions < uint64(cuts) {
+				t.Errorf("channel b: %d transmissions for %d cuts", c.Transmissions, cuts)
+			}
+			if n := lg.count("channel b cut by the scan max hold (" + tc.verdict + ")"); n != cuts {
+				t.Errorf("%d log lines for %d cuts", n, cuts)
+			}
+		})
 	}
 }

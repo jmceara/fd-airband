@@ -26,10 +26,10 @@ func TestCU8Stats_CountsClippedAndPower(t *testing.T) {
 }
 
 func TestGainController_StepsAtMostOncePerWindow(t *testing.T) {
-	if newGainController([]float64{10}) != nil {
+	if newGainController([]float64{10}, 30, 0) != nil {
 		t.Fatal("a one-entry table cannot be stepped")
 	}
-	c := newGainController([]float64{40, 0, 10, 20, 30}) // unsorted on purpose
+	c := newGainController([]float64{40, 0, 10, 20, 30}, 30, 0) // unsorted on purpose
 	if c.gainDB() != 30 {
 		t.Fatalf("start %v", c.gainDB())
 	}
@@ -104,7 +104,7 @@ func TestEngine_SmartGainStepsDownOnSimulatedSaturation(t *testing.T) {
 	dev := newSynth("d0", testRate, 4096)
 	dev.cu8, dev.gains = true, []float64{0, 10, 20, 30, 40}
 	dev.noise = 0.02 // σ = 0.63 of full scale at 30 dB: about 11 % of the samples clip; at 20 dB none
-	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4})
+	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4, gainStart: 30})
 	ev, cancel := e.Subscribe(256)
 	defer cancel()
 	cfg := baseConfig(testRate, "d0")
@@ -176,7 +176,7 @@ func TestEngine_SmartGainLeavesFixedGainAndWideFormats(t *testing.T) {
 // squelch that stays open (it opened on the noise of the previous step) used
 // to freeze the controller for good; now it waits gainOpenDefer and decides.
 func TestGainController_OpenSquelchDefersAStepUpAtMost30s_Regression1202(t *testing.T) {
-	c := newGainController([]float64{10, 20, 30, 40})
+	c := newGainController([]float64{10, 20, 30, 40}, 30, 0)
 	quiet := math.Pow(10, (adcNoiseDBFS+3)/10)
 	var now time.Duration
 	feed := func(d time.Duration, open bool) (bool, time.Duration) {
@@ -206,7 +206,7 @@ func TestGainController_OpenSquelchDefersAStepUpAtMost30s_Regression1202(t *test
 // goes back and does not try again for gainCeilHold. A step up that lifted
 // the floor by less (the converter's noise still mattered) stays.
 func TestGainController_UndoesAStepUpThatOnlyRaisedTheNoise(t *testing.T) {
-	c := newGainController([]float64{20, 30, 33})
+	c := newGainController([]float64{20, 30, 33}, 30, 0)
 	floorDB := adcNoiseDBFS + 5
 	var now time.Duration
 	window := func() (float64, string, bool) {
@@ -236,7 +236,7 @@ func TestGainController_UndoesAStepUpThatOnlyRaisedTheNoise(t *testing.T) {
 	}
 
 	// the same step lifting the floor 1 dB: the converter's noise still dominated, the step stays
-	d := newGainController([]float64{20, 30, 33})
+	d := newGainController([]float64{20, 30, 33}, 30, 0)
 	c, now, floorDB = d, 0, adcNoiseDBFS+2
 	if _, why, ok := window(); !ok || why != "floor" {
 		t.Fatalf("second controller first window: %q %v", why, ok)
@@ -262,7 +262,7 @@ func TestEngine_SmartGainStepUpDoesNotOpenTheSquelch_Regression1202(t *testing.T
 	dev := newSynth("d0", testRate, 4096)
 	dev.cu8, dev.gains = true, []float64{0, 10, 20, 30, 40, 50}
 	dev.noise = 1.8e-4 // the floor ~-40 dBFS at 30 dB (just under the converter's noise + 10 dB), 10 dB more at 40 dB
-	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4})
+	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4, gainStart: 30})
 	ev, cancel := e.Subscribe(4096)
 	defer cancel()
 	cfg := baseConfig(testRate, "d0")
@@ -288,5 +288,125 @@ func TestEngine_SmartGainStepUpDoesNotOpenTheSquelch_Regression1202(t *testing.T
 	}
 	if opens != 0 {
 		t.Fatalf("the squelch opened %d times on noise after the gain step", opens)
+	}
+}
+
+// TestGainController_StartsNearLastStable_Regression072: smart gain starts at the
+// table entry nearest 25 dB, logs every step, and once a gain has held for two
+// minutes a new controller of the same dongle (the switch turned off and on, a
+// fixed gain and back to auto) starts there instead of the default, with no step
+// up for gainUpHold. Before, every new controller started at 30 dB and probed up
+// first: minutes above the gain it settles at.
+func TestGainController_StartsNearLastStable_Regression072(t *testing.T) {
+	checkGoroutines(t)
+	dev := newSynth("d0", testRate, 4096)
+	dev.cu8, dev.gains = true, []float64{0, 10, 20, 25, 30, 40}
+	dev.noise = 0.02 // σ = 0.36 of full scale at 25 dB: about 0.5 % of the samples clip; at 20 dB none
+	var lg logLines
+	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4, Logf: lg.logf})
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("twr", 100_050_000)}
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "the step down and two stable minutes", func() bool {
+		return k.at("d0") >= gainWindow+gainStableAfter+5*time.Second
+	})
+	if calls := dev.gainCalls(); len(calls) != 2 || calls[0].DB != 25 || calls[1].DB != 20 {
+		t.Fatalf("gain calls %+v", calls)
+	}
+	if lg.count("device d0 smart gain starts at 25.0 dB (default)") != 1 ||
+		lg.count("device d0 gain 25.0 -> 20.0 dB (clip, clip ") != 1 {
+		t.Fatalf("log %q", lg.lines)
+	}
+
+	off := false
+	cfg.Devices[0].SmartGain = &off
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "the switch off", func() bool {
+		g := devMetrics(e, "d0").Gain
+		return g != nil && g.Mode == GainModeTuner
+	})
+	cfg.Devices[0].SmartGain = nil
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "the switch on", func() bool {
+		g := devMetrics(e, "d0").Gain
+		return g != nil && g.Mode == GainModeSmart
+	})
+	calls := dev.gainCalls()
+	if last := calls[len(calls)-1]; last.Mode != driver.GainDB || last.DB != 20 {
+		t.Fatalf("restart at %+v, want the stable 20 dB", last)
+	}
+	if lg.count("device d0 smart gain starts at 20.0 dB (last stable)") != 1 {
+		t.Fatalf("log %q", lg.lines)
+	}
+}
+
+// TestGainController_StartFromStableHoldsStepsUp: a controller started from the
+// remembered gain does not probe up before gainUpHold, even with a quiet floor.
+func TestGainController_StartFromStableHoldsStepsUp(t *testing.T) {
+	c := newGainController([]float64{10, 20, 30}, 20, 0)
+	c.upAfter = gainUpHold // what startGain sets for a remembered start
+	quiet := math.Pow(10, (adcNoiseDBFS+3)/10)
+	var now time.Duration
+	for now+100*time.Millisecond < gainUpHold {
+		now += 100 * time.Millisecond
+		c.observe(0, 1000, quiet)
+		if _, _, ok := c.decide(now, false); ok {
+			t.Fatalf("stepped up at %v, during the hold", now)
+		}
+	}
+	if c.stable(gainStableAfter-time.Millisecond) || !c.stable(gainStableAfter) {
+		t.Fatal("stable from two minutes without a step")
+	}
+	for i := 0; i < 2*int(gainWindow/(100*time.Millisecond)); i++ {
+		now += 100 * time.Millisecond
+		c.observe(0, 1000, quiet)
+		c.decide(now, false)
+	}
+	if c.gainDB() != 30 || c.stable(now) {
+		t.Fatalf("after the hold: gain %v, stable %v (a step up waits for its judgement)", c.gainDB(), c.stable(now))
+	}
+}
+
+// TestEngine_SmartGainSurvivesAConfigChangeThatKeepsTheGain_Regression072: a
+// configuration change that does not touch the dongle's gain (a channel added,
+// the frequency correction) keeps the controller: no new start, its steps and
+// holds stay.
+func TestEngine_SmartGainSurvivesAConfigChangeThatKeepsTheGain_Regression072(t *testing.T) {
+	checkGoroutines(t)
+	dev := newSynth("d0", testRate, 4096)
+	dev.cu8, dev.gains, dev.noise = true, []float64{0, 10, 20, 25, 30, 40}, 0.02
+	var lg logLines
+	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4, Logf: lg.logf})
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("twr", 100_050_000)}
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "the step down", func() bool { return k.at("d0") >= gainWindow+5*time.Second })
+	before := dev.gainCalls()
+	if len(before) != 2 || before[1].DB != 20 {
+		t.Fatalf("gain calls %+v", before)
+	}
+	cfg.Channels = append(cfg.Channels, channel("app", 100_080_000))
+	cfg.Devices[0].PPM = 3
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	at := k.at("d0")
+	k.waitFor(t, "the change and two windows", func() bool { return k.at("d0") >= at+2*gainWindow })
+	if calls := dev.gainCalls(); len(calls) != len(before) {
+		t.Fatalf("the change touched the gain: %+v", calls)
+	}
+	if g := devMetrics(e, "d0").Gain; g == nil || g.Mode != GainModeSmart || g.DB != 20 || g.Steps != 1 {
+		t.Fatalf("metrics %+v", g)
+	}
+	if n := lg.count("smart gain starts"); n != 1 {
+		t.Fatalf("%d starts", n)
 	}
 }

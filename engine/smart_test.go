@@ -283,7 +283,7 @@ func TestEngine_RFHealthIgnoresSmartGainStep(t *testing.T) {
 	dev.cu8, dev.gains, dev.noise = true, []float64{0, 10, 20, 30, 40}, 0.001 // −27 dBFS at 30 dB
 	dev.noiseStep, dev.noiseStepAt = 0.1, 30                                  // −47 dBFS: under the ADC noise + 15 dB
 	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4,
-		rfBucket: 500 * time.Millisecond, rfSettle: 25 * time.Second})
+		rfBucket: 500 * time.Millisecond, rfSettle: 25 * time.Second, gainStart: 30})
 	ev, cancel := e.Subscribe(1024)
 	defer cancel()
 	cfg := baseConfig(testRate, "d0")

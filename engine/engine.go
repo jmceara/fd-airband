@@ -169,11 +169,12 @@ type Options struct {
 	// defaults); see DetectProfile.
 	Profile Profile
 
-	onRetune func(dev string, window int, at time.Duration) // tests
-	onBlock  func(dev string, at time.Duration)             // tests: after every block
-	onActive func(dev string, active []string)              // tests: channels of the window just set
-	rfBucket time.Duration                                  // tests: RF-health bucket (0 = rfhealth default)
-	rfSettle time.Duration                                  // tests: RF-health settle time (0 = rfhealth default)
+	onRetune  func(dev string, window int, at time.Duration) // tests
+	onBlock   func(dev string, at time.Duration)             // tests: after every block
+	onActive  func(dev string, active []string)              // tests: channels of the window just set
+	rfBucket  time.Duration                                  // tests: RF-health bucket (0 = rfhealth default)
+	rfSettle  time.Duration                                  // tests: RF-health settle time (0 = rfhealth default)
+	gainStart float64                                        // tests: smart gain's default start (0 = gainStartDB)
 }
 
 // Device states shown by Metrics.
@@ -233,6 +234,10 @@ type Engine struct {
 
 	book  *discover.Book           // active-frequency discovery, shared by every dongle
 	smart atomic.Pointer[smartCfg] // discovery and RF-health switches in force
+
+	// gainMemo: the smart gain each dongle last held for gainStableAfter (gainKey → dB), where a new
+	// controller of the same dongle starts. Lives as long as the engine.
+	gainMemo sync.Map
 }
 
 // New returns an engine with no configuration; call Apply.
