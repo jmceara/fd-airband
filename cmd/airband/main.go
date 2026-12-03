@@ -106,7 +106,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		"path of airband.json (created with the defaults when missing); env "+envConfig)
 	dataDir := fs.String("data", os.Getenv(envData),
 		"directory for activity.db and relative recording paths (default: the directory of -config); env "+envData)
-	listen := fs.String("listen", "", "address to serve on, e.g. :8090 or 127.0.0.1:8090 (default: web.listen of airband.json)")
+	listen := fs.String("listen", "", "address to serve on, e.g. 0.0.0.0:8090 (every IPv4 address) or 127.0.0.1:8090 (default: web.listen of airband.json)")
 	noSetupCheck := fs.Bool("no-setup-check", false, "do not check the computer's libraries and drivers when starting")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	cpuProfile := fs.String("cpuprofile", "", "write a CPU profile of the run to this file (go tool pprof), completed at shutdown")
@@ -168,7 +168,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	if *listen != "" {
 		addr = *listen
 	}
-	ln, err := net.Listen("tcp", addr)
+	ln, err := net.Listen(listenNetwork(addr), addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
@@ -191,6 +191,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		serveErr <- srv.Serve(ln)
 	}()
 	log.Printf("airband %s listening on %s (config %s)", version.String(), ln.Addr(), cfgPath)
+	printBanner(stdout, version.String(), cfgPath, ln.Addr(), rec.Config().Web.Auth.Enabled)
 	if h.OnListen != nil {
 		h.OnListen(ln.Addr())
 	}

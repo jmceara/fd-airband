@@ -140,7 +140,7 @@ func TestDecodeRejectsUnknownKeysAndTrailingData(t *testing.T) {
 		t.Fatalf("future version: %v", err)
 	}
 	c, err := Decode([]byte(`{}`)) // no version: treated as v1, defaults applied
-	if err != nil || c.Version != 1 || c.Web.Listen != ":8090" {
+	if err != nil || c.Version != 1 || c.Web.Listen != "0.0.0.0:8090" {
 		t.Fatalf("minimal doc: %v %+v", err, c)
 	}
 }

@@ -183,13 +183,14 @@ func completeItems(items []item) bool {
 }
 
 func report(o Options, items []item) {
-	tags := map[status]string{statusOK: "[ok]      ", statusMissing: "[MISSING] ",
-		statusWanted: "[MISSING] ", statusOptional: "[optional]"}
-	fmt.Fprintf(o.Out, "Dependency check (%s)\n", o.System.OS)
+	st := NewStyle(o.Out)
+	tags := map[status]string{statusOK: st.Green("[ok]      "), statusMissing: st.Red("[MISSING] "),
+		statusWanted: st.Red("[MISSING] "), statusOptional: st.Yellow("[optional]")}
+	fmt.Fprintf(o.Out, "%s\n", st.Bold("Dependency check ("+o.System.OS+")"))
 	for _, i := range items {
 		fmt.Fprintf(o.Out, "  %s %s\n", tags[i.status], i.text)
 		for _, d := range i.details {
-			fmt.Fprintf(o.Out, "             %s\n", d)
+			fmt.Fprintf(o.Out, "             %s\n", st.Dim(d))
 		}
 	}
 }

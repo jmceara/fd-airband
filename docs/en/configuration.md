@@ -12,7 +12,7 @@ resolves relative recording folders. `-listen` overrides `web.listen`. A host ap
 paths through `app.Options` ([embedding](embedding.md)).
 
 - A missing file is created with the defaults on first start (empty but valid: no devices, no channels,
-  web on `:8090`, login on).
+  web on `0.0.0.0:8090` (every IPv4 address), login on).
 - **Decoding is strict**: an unknown key is an error (a typo does not vanish silently), as is trailing data
   after the JSON document. Unset fields with a default are filled in; every list is written as `[]`, never
   `null`. `advanced` keys are never written when automatic.
@@ -232,7 +232,7 @@ Used only by the standalone binary; a host application authenticates by itself a
 
 | Field | Type | Default | Validation | Description |
 |---|---|---|---|---|
-| `listen` | string | `":8090"` | not empty | Address the standalone server listens on (`-listen` overrides it). |
+| `listen` | string |`"0.0.0.0:8090"` | not empty | Address the standalone server listens on (`-listen` overrides it). |
 | `auth.enabled` | bool | `true` | - | Enforces the built-in admin login. With `false` the API is open: the binary logs a warning when it then listens outside the loopback. |
 | `auth.password_hash` | string (**secret**) | `""` | - | bcrypt hash of the admin password. Written only by `POST auth/setup` and `PUT auth/password`, never by hand or `PUT config`, never sent out. Until it is set, every API route answers `401 setup_required`. |
 
@@ -270,6 +270,6 @@ reports which are set in `secrets_set`; a `PUT` that leaves one empty keeps the 
      "icecast": {"url": "http://icecast.example:8000/both", "user": "source", "password": "...", "bitrate_kbps": 32}}
   ],
   "transcription": {"mode": "off", "model": "auto", "language": "auto", "channels": []},
-  "web": {"listen": ":8090", "auth": {"enabled": true}}
+  "web": {"listen": "0.0.0.0:8090", "auth": {"enabled": true}}
 }
 ```

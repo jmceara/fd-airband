@@ -32,8 +32,9 @@ func Offer(ctx context.Context, o Options, logf func(string, ...any)) {
 	default:
 		_, _ = o.Out.Write(buf.Bytes())
 		in := bufio.NewReader(o.In)
-		if !Confirm(ctx, in, o.Out, "\nSomething required is missing. Run the setup now?") {
-			fmt.Fprintln(o.Out, "Starting without it. Later: fd-airband setup")
+		if !Confirm(ctx, in, o.Out, "\n"+NewStyle(o.Out).Yellow("Something required is missing.")+" Run the setup now?") {
+			st := NewStyle(o.Out)
+			fmt.Fprintln(o.Out, st.Yellow("Starting without it.")+" Later, run: "+st.Cyan("fd-airband setup"))
 			return
 		}
 		next := o

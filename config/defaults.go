@@ -1,7 +1,7 @@
 package config
 
 // Default returns an empty but valid configuration: no devices, no channels,
-// the standard scan timing and the web server on :8090 with login enabled.
+// the standard scan timing and the web server on 0.0.0.0:8090 with login enabled.
 func Default() *Config {
 	c := &Config{Version: CurrentVersion}
 	c.Web.Auth.Enabled = true // a bool has no zero-value default: set here, not in ApplyDefaults
@@ -41,7 +41,7 @@ func (c *Config) ApplyDefaults() {
 		c.Transcription.Language = "auto"
 	}
 	if c.Web.Listen == "" {
-		c.Web.Listen = ":8090"
+		c.Web.Listen = "0.0.0.0:8090"
 	}
 	for i := range c.Devices {
 		if c.Devices[i].Gain == "" {
