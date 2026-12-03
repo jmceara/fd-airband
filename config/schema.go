@@ -284,6 +284,14 @@ type Transcription struct {
 	// groups, most useful first; each group is a sentence of the prompt (commas separate its words) and the end is
 	// cut when the prompt is full. Empty = the built-in groups of the language.
 	Vocabulary []string `json:"vocabulary,omitempty"`
+	// Correct writes the code numbers of a transcript as digits and fixes a callsign that is one character away from
+	// an aircraft heard near the channel (transcribe.Correct). Absent = on.
+	Correct *bool `json:"correct,omitempty"`
+}
+
+// CorrectOn reports whether the transcript correction is on (absent = on).
+func (t Transcription) CorrectOn() bool {
+	return t.Correct == nil || *t.Correct
 }
 
 // BuiltinKeywordsOn reports whether the built-in emergency phrases raise alerts (absent = on).

@@ -58,7 +58,7 @@ func TestKeywordsUIRuntime(t *testing.T) {
 		"parseMany":  float64(50),
 		"parseEmpty": []any{[]any{}, []any{}, []any{}},
 		"state": map[string]any{"mode": "local", "model": "tiny", "language": "auto", "url": "", "scope": "all", "channels": []any{},
-			"kw": "mayday2, TAM3054", "builtin": false, "vocab": ""},
+			"kw": "mayday2, TAM3054", "builtin": false, "vocab": "", "correct": true},
 		"stateDefault":    []any{"", true},
 		"applied":         []any{[]any{"gol", "azul"}, true},
 		"cleared":         []any{true, false},

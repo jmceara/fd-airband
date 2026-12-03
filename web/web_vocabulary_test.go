@@ -30,6 +30,10 @@ out.emptied = cfg.transcription.vocabulary === undefined;
 C.applyTranscription(cfg, Object.assign({}, base, { vocab: "A\nB", vocabDefault: def }));
 C.applyTranscription(cfg, base); // a caller that knows nothing of the vocabulary keeps it
 out.untouched = cfg.transcription.vocabulary;
+C.applyTranscription(cfg, Object.assign({}, base, { correct: false }));
+out.correctOff = [cfg.transcription.correct, C.transcription(cfg).correct];
+C.applyTranscription(cfg, Object.assign({}, base, { correct: true }));
+out.correctOn = [cfg.transcription.correct === undefined, C.transcription(cfg).correct, C.transcription({}).correct];
 console.log(JSON.stringify(out));
 `
 
@@ -45,13 +49,15 @@ func TestVocabularyUIRuntime(t *testing.T) {
 		"sameAsDefault": true,
 		"emptied":       true,
 		"untouched":     []any{"A", "B"},
+		"correctOff":    []any{false, false},
+		"correctOn":     []any{true, true, true},
 	})
 }
 
 func TestVocabularyUIMarkup(t *testing.T) {
 	all := readAll(t)
 	html := all["index.html"]
-	for _, want := range []string{`x-model="tr.vocab"`, `data-i18n="set.tr_vocab"`, `data-i18n="set.tr_vocab_hint"`, `@click="resetVocab()"`} {
+	for _, want := range []string{`x-model="tr.vocab"`, `data-i18n="set.tr_vocab"`, `data-i18n="set.tr_vocab_hint"`, `@click="resetVocab()"`, `x-model="tr.correct"`, `data-i18n="set.tr_correct"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}

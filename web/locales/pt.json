@@ -649,5 +649,7 @@
   "set.tr_kw_builtin_hint": "As chamadas de socorro e de urgência da radiotelefonia. Precisa da transcrição ligada.",
   "set.tr_vocab": "Palavras que o reconhecimento deve esperar",
   "set.tr_vocab_hint": "Um grupo por linha, o mais útil primeiro; vírgulas separam as palavras de um grupo e cada grupo é lido como uma frase. O fim de uma lista longa fica de fora. As aeronaves próximas ao canal (ADS-B) entram sempre na frente.",
-  "set.tr_vocab_reset": "Restaurar a lista padrão"
+  "set.tr_vocab_reset": "Restaurar a lista padrão",
+  "set.tr_correct": "Arrumar números e indicativos no texto",
+  "set.tr_correct_hint": "Escreve os números do rádio em dígitos (quatro meia nove cinco vira 4695) e, quando uma aeronave perto do canal tem um indicativo quase igual, usa o dela. As palavras nunca são reescritas."
 }

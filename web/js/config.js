@@ -170,7 +170,7 @@
     var t = cfg.transcription || {};
     var ch = t.channels || [];
     return { mode: t.mode || "off", model: t.model || "auto", language: t.language || "auto", url: t.url || "", scope: ch.length ? "some" : "all",
-      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false, vocab: (t.vocabulary || []).join("\n") };
+      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false, vocab: (t.vocabulary || []).join("\n"), correct: t.correct !== false };
   }
   // parseKeywords turns the alert words the operator typed (separated by commas, semicolons or lines) into the list the
   // configuration keeps: trimmed, without repeats (any case), at most 50 words of 40 characters.
@@ -213,6 +213,7 @@
       var vo = parseVocabulary(v.vocab), df = (v.vocabDefault || []).join("|").toLowerCase();
       if (vo.length && vo.join("|").toLowerCase() !== df) t.vocabulary = vo; else delete t.vocabulary;
     }
+    if (v.correct === false) t.correct = false; else if (v.correct !== undefined) delete t.correct;
     if (v.builtin === false) t.keywords_builtin = false; else if (v.builtin !== undefined) delete t.keywords_builtin;
   }
 

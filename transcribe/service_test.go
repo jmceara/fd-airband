@@ -20,6 +20,7 @@ type fakeEngine struct {
 	clips   []Clip
 	closed  bool
 	threads int
+	text    string // when set, the text every clip answers
 }
 
 func (f *fakeEngine) Transcribe(_ context.Context, c Clip) (Result, error) {
@@ -33,7 +34,11 @@ func (f *fakeEngine) Transcribe(_ context.Context, c Clip) (Result, error) {
 			return Result{}, err
 		}
 	}
-	return Result{Text: "text of " + c.Channel, Confidence: 0.8, Language: "en", ProcMs: 500, AudioMs: 2000,
+	txt := "text of " + c.Channel
+	if f.text != "" {
+		txt = f.text
+	}
+	return Result{Text: txt, Confidence: 0.8, Language: "en", ProcMs: 500, AudioMs: 2000,
 		Engine: "local", Model: "tiny"}, nil
 }
 

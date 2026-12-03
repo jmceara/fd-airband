@@ -378,7 +378,14 @@ func (s *Service) Step(ctx context.Context) (did, unavailable bool) {
 		s.o.Logf("airband transcription: %d: %v", e.ID, err)
 		return true, false
 	}
-	tr := activity.Transcript{Text: res.Text, Confidence: res.Confidence, Language: res.Language, ProcMs: res.ProcMs,
+	text := res.Text
+	if t.CorrectOn() {
+		if fixed, n := Correct(text, calls); n > 0 {
+			s.o.Logf("airband transcription: %d: corrected %d place(s): %q -> %q", e.ID, n, text, fixed)
+			text = fixed
+		}
+	}
+	tr := activity.Transcript{Text: text, Confidence: res.Confidence, Language: res.Language, ProcMs: res.ProcMs,
 		Engine: res.Engine, Model: res.Model, At: s.o.Now()}
 	if err := s.o.Store.SetTranscript(context.WithoutCancel(ctx), e.ID, tr); err != nil {
 		s.count(func(st *Status) { st.Failed++; st.LastError = err.Error() })

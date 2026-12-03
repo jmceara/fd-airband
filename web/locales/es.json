@@ -649,5 +649,7 @@
   "set.tr_kw_builtin_hint": "Las llamadas de socorro y de urgencia de la radiotelefonía. Necesita la transcripción activada.",
   "set.tr_vocab": "Palabras que el reconocimiento debe esperar",
   "set.tr_vocab_hint": "Un grupo por línea, el más útil primero; las comas separan las palabras de un grupo y cada grupo se lee como una frase. El final de una lista larga se omite. Las aeronaves cercanas al canal (ADS-B) siempre se añaden delante.",
-  "set.tr_vocab_reset": "Restaurar la lista predeterminada"
+  "set.tr_vocab_reset": "Restaurar la lista predeterminada",
+  "set.tr_correct": "Ordenar números e indicativos en el texto",
+  "set.tr_correct_hint": "Escribe los números de la radio con dígitos (cuatro seis nueve cinco pasa a 4695) y, cuando una aeronave cerca del canal tiene un indicativo casi igual, usa el suyo. Las palabras nunca se reescriben."
 }

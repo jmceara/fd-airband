@@ -10,7 +10,7 @@
  *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs);
  *                in Advanced the switches of the automatic watches (watch.emergency, watch.aircraft + radius_km, watch.iq_snippet),
  *                each with its default (on, on + 50 km, off) left out of the file
- *   Transcription  transcription.{mode (local, remote, auto = by device), model, language, channels, url, keywords, keywords_builtin, vocabulary} and the engine's state
+ *   Transcription  transcription.{mode (local, remote, auto = by device), model, language, channels, url, keywords, keywords_builtin, vocabulary, correct} and the engine's state
  *                from GET status (transcription:
  *                off / idle / working / paused because reception needs the CPU / unavailable with the reason, counters, RTF)
  *   Mixers       the server-side mixers (mixers[]): input volume (gain_db), balance shown, "+ New mixer", delete
@@ -100,7 +100,7 @@
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
         watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
-        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "" }, vocabDefault: [], models: MODELS, langs: LANGS, trSt: null,
+        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], models: MODELS, langs: LANGS, trSt: null,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
           var self = this;
@@ -192,7 +192,7 @@
           var self = this;
           if (self.tr.mode === "remote" && !String(self.tr.url || "").trim()) { self.err = AB.t("set.tr_url_needed"); return; }
           var v = { mode: self.tr.mode, model: self.tr.model, language: self.tr.language, url: self.tr.url, scope: self.tr.scope,
-            channels: self.tr.channels.slice(), kw: self.tr.kw, builtin: self.tr.builtin, vocab: self.tr.vocab, vocabDefault: self.vocabDefault };
+            channels: self.tr.channels.slice(), kw: self.tr.kw, builtin: self.tr.builtin, vocab: self.tr.vocab, vocabDefault: self.vocabDefault, correct: self.tr.correct };
           this.write(function (cfg) { AB.config.applyTranscription(cfg, v); });
         },
         resetVocab: function () { this.tr.vocab = this.vocabDefault.join("\n"); this.saveTranscription(); },
