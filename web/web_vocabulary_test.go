@@ -69,3 +69,23 @@ func TestVocabularyUIMarkup(t *testing.T) {
 		}
 	}
 }
+
+// Activity tells the reader that the transcript text may have been altered by the tidy-up, and explains what the
+// software decides (nearby aircraft or not, the rules).
+func TestTranscriptLegendMarkup(t *testing.T) {
+	all := readAll(t)
+	html := all["index.html"]
+	for _, k := range []string{"act.tx_legend", "act.tx_title", "act.tx_rec", "act.tx_air", "act.tx_fix", "act.tx_note"} {
+		if !strings.Contains(html, `data-i18n="`+k+`"`) {
+			t.Errorf("index.html lacks %s", k)
+		}
+		for _, l := range []string{"en", "pt", "es"} {
+			if !strings.Contains(all["locales/"+l+".json"], `"`+k+`"`) {
+				t.Errorf("%s lacks %s", l, k)
+			}
+		}
+	}
+	if !strings.Contains(html, "<details><summary") {
+		t.Error("the explanation is not a details block")
+	}
+}

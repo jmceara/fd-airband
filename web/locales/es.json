@@ -651,5 +651,11 @@
   "set.tr_vocab_hint": "Un grupo por línea, el más útil primero; las comas separan las palabras de un grupo y cada grupo se lee como una frase. El final de una lista larga se omite. Las aeronaves cercanas al canal (ADS-B) siempre se añaden delante.",
   "set.tr_vocab_reset": "Restaurar la lista predeterminada",
   "set.tr_correct": "Ordenar números e indicativos en el texto",
-  "set.tr_correct_hint": "Escribe los números de la radio con dígitos (cuatro seis nueve cinco pasa a 4695) y, cuando una aeronave cerca del canal tiene un indicativo casi igual, usa el suyo. Las palabras nunca se reescriben."
+  "set.tr_correct_hint": "Escribe los números de la radio con dígitos (cuatro seis nueve cinco pasa a 4695) y, cuando una aeronave cerca del canal tiene un indicativo casi igual, usa el suyo. Las palabras nunca se reescriben.",
+  "act.tx_legend": "El texto viene del reconocimiento de voz, y partes de él pueden haber sido cambiadas por el ajuste automático descrito abajo.",
+  "act.tx_title": "Cómo se hace el texto y qué decide el software",
+  "act.tx_rec": "Reconocimiento: la grabación se convierte en texto con un modelo de reconocimiento de voz. En radio con ruido puede equivocarse, sobre todo en indicativos y números. Lo guía una lista de palabras de radio (Ajustes, Transcripción de voz).",
+  "act.tx_air": "Aeronaves cercanas: cuando el equipo conoce la posición de las aeronaves (ADS-B), los indicativos de las que estaban cerca del canal cuando empezó la transmisión se dan al reconocimiento como pistas y se usan para corregir el texto. Sin aeronave cercana, o sin fuente ADS-B, no hay pista ni corrección de indicativo; el ajuste de números de abajo sigue funcionando.",
+  "act.tx_fix": "El ajuste se puede desactivar en Ajustes. Escribe los números de radio con dígitos cuando van dos o más seguidos (cuatro seis nueve cinco pasa a 4695; un \"uno\" o \"seis\" solo sigue siendo palabra), escribe tres o más palabras del alfabeto fonético como letras (Papa Romeu Fox Victor Charlie pasa a PR-FVC) y cambia una compañía con número, o una matrícula, solo cuando está a un carácter de exactamente una aeronave que estaba cerca. Nunca elige entre dos aeronaves y nunca reescribe las demás palabras. El texto original queda solo en el registro.",
+  "act.tx_note": "Una aeronave cercana es un indicio de quién pudo hablar, nunca una confirmación: un indicativo corregido es el candidato más cercano, no una prueba."
 }
