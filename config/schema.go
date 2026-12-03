@@ -275,7 +275,23 @@ type Transcription struct {
 	Threads int `json:"threads,omitempty"`
 	// MaxAgeH drops queued clips that waited longer than this many hours; 0 = 6.
 	MaxAgeH int `json:"max_age_h,omitempty"`
+	// Keywords are the words and phrases (a callsign too) that raise an alert when a transcript contains them, on
+	// top of the built-in emergency phrases unless KeywordsBuiltin is false.
+	Keywords []string `json:"keywords,omitempty"`
+	// KeywordsBuiltin: also alert on the emergency phrases (MAYDAY, PAN PAN). Absent = on.
+	KeywordsBuiltin *bool `json:"keywords_builtin,omitempty"`
 }
+
+// BuiltinKeywordsOn reports whether the built-in emergency phrases raise alerts (absent = on).
+func (t Transcription) BuiltinKeywordsOn() bool {
+	return t.KeywordsBuiltin == nil || *t.KeywordsBuiltin
+}
+
+// Limits of Transcription.Keywords.
+const (
+	MaxKeywords   = 50
+	MaxKeywordLen = 40
+)
 
 // WatchSettings holds the switches of the automatic watch features. Every switch has a documented default and the
 // zero value of the block is that default.

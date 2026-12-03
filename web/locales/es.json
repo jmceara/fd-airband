@@ -633,5 +633,18 @@
   "set.tr_auto_where": "Automático: aquí si el equipo alcanza, si no en el servidor",
   "set.tr_idle_remote": "Listo (servidor Whisper)",
   "set.tr_auto_local": "en este equipo",
-  "set.tr_auto_remote": "en el servidor"
+  "set.tr_auto_remote": "en el servidor",
+  "act.search": "Buscar en el texto",
+  "act.search_ph": "palabra o frase",
+  "act.has_text": "Con texto",
+  "kw.line": "{time} · {name}: palabra de alerta {words}",
+  "kw.open": "Abrir en Actividad",
+  "kw.dismiss": "Descartar",
+  "kw.clear": "Descartar todas",
+  "kw.hit": "Palabra de alerta",
+  "set.tr_kw": "Palabras de alerta",
+  "set.tr_kw_ph": "TAM3054, combustible, médico",
+  "set.tr_kw_hint": "Cuando una transcripción contiene una de estas palabras o frases (un indicativo también), aparece una alerta en la interfaz. Sepárelas con comas.",
+  "set.tr_kw_builtin": "Alertar siempre con MAYDAY y PAN PAN",
+  "set.tr_kw_builtin_hint": "Las llamadas de socorro y de urgencia de la radiotelefonía. Necesita la transcripción activada."
 }

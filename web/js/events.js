@@ -4,7 +4,7 @@
  *                         {t:"sq",ch,open,...}, {t:"plan",plan}, {t:"dev",dev,state}
  *   AB.events.connected() true while the socket is open
  *
- * The socket is open only while the Listen tab is shown in a visible page by a signed-in user (the engine
+ * The socket is open only while the Listen or Activity tab (the keyword alerts) is shown in a visible page by a signed-in user (the engine
  * computes levels only while somebody watches). It reconnects with exponential back-off (1 s to 10 s).
  */
 (function (g) {
@@ -18,7 +18,7 @@
   var open = false;
 
   function wanted() {
-    return !!(AB.app && AB.app.signedIn() && AB.app.tab() === "listen" && !d.hidden);
+    return !!(AB.app && AB.app.signedIn() && (AB.app.tab() === "listen" || AB.app.tab() === "activity") && !d.hidden);
   }
   function close() {
     if (timer) g.clearTimeout(timer);

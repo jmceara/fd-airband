@@ -92,3 +92,29 @@ func TestLogger_LinkedHook(t *testing.T) {
 		t.Fatalf("linked %+v", got)
 	}
 }
+
+// has_text keeps only the rows with a non-empty transcript, alone or together with the text search.
+func TestStore_HasTextFilter(t *testing.T) {
+	s := openStore(t)
+	seed(t, s)
+	ctx := context.Background()
+	all, err := s.List(ctx, Query{})
+	if err != nil || all.Total < 4 {
+		t.Fatalf("seed: %d %v", all.Total, err)
+	}
+	for id, text := range map[int64]string{2: "cleared to land", 3: ""} {
+		if err := s.SetTranscript(ctx, id, Transcript{Text: text, At: base}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := s.List(ctx, Query{HasText: true})
+	if err != nil || p.Total != 1 || p.Items[0].ID != 2 {
+		t.Fatalf("has text: %d %+v %v", p.Total, p.Items, err)
+	}
+	if p, _ = s.List(ctx, Query{HasText: true, Text: "mayday"}); p.Total != 0 {
+		t.Errorf("has text + q: %d", p.Total)
+	}
+	if p, _ = s.List(ctx, Query{HasText: true, Text: "LAND"}); p.Total != 1 {
+		t.Errorf("has text + q: %d", p.Total)
+	}
+}

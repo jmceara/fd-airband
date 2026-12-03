@@ -7,6 +7,7 @@ import (
 
 	"git.jonis.com.br/jmaurin/fd-airband/engine"
 	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"git.jonis.com.br/jmaurin/fd-airband/watch"
 )
 
 // eventsQueue is the engine event buffer per client; a client that falls
@@ -26,6 +27,7 @@ const eventsQueue = 256
 //	{"t":"emg","ch":"emg","dev":"rtl0","freq":121500000,"open":true,"ts":…,"lvl":…,"snr":…}   emergency watch channel
 //	{"t":"emg","ch":"emg","freq":121500000,"open":false,"ts":…,"dur_ms":…,"short":false,"cut":false}
 //	{"t":"div","ch":"twr","dev":"rtl1","ts":…,"lvl":…,"snr":…}   a diversity channel now heard through dongle rtl1
+//	{"t":"kw","ch":"twr","id":123,"ts":…,"label":"Tower","words":["mayday"],"text":"…","conf":0.81}   a transcript contains one of the alert words (ts = when the transmission began; id = the activity row)
 //	{"t":"rf","dev":"rtl0","ts":…,"state":"rise","db":8.1,"lvl":-62.0}           RF health: the dongle's floor rose 8.1 dB
 //	{"t":"rf","ch":"twr","dev":"rtl0","ts":…,"state":"ok","db":1.0,"lvl":-70.2}  a channel's floor is back ("reset": history restarted)
 //
@@ -54,6 +56,21 @@ type eventFrame struct {
 	Freq    int64         `json:"freq,omitempty"`
 	Err     string        `json:"err,omitempty"`
 	Plan    *planner.Plan `json:"plan,omitempty"`
+	ID      int64         `json:"id,omitempty"`
+	Label   string        `json:"label,omitempty"`
+	Words   []string      `json:"words,omitempty"`
+	Text    string        `json:"text,omitempty"`
+	Conf    *float64      `json:"conf,omitempty"`
+}
+
+// KeywordFeed publishes the keyword alerts (watch.Keywords).
+type KeywordFeed interface {
+	Subscribe(n int) (<-chan watch.KeywordAlert, func())
+}
+
+func keywordFrame(a watch.KeywordAlert) eventFrame {
+	return eventFrame{T: "kw", Ch: a.Channel, TS: ts(a.Start), ID: a.ID, Label: a.Label, Words: a.Words, Text: a.Text,
+		Conf: ptr(math.Round(a.Confidence*100) / 100)}
 }
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
@@ -127,6 +144,12 @@ func (h *Handler) wsEvents(w http.ResponseWriter, r *http.Request) {
 		defer unsub()
 		lv := h.o.Engine.WatchLevels()
 		defer lv.Close()
+		var kws <-chan watch.KeywordAlert
+		if h.o.Keywords != nil {
+			var unKw func()
+			kws, unKw = h.o.Keywords.Subscribe(16)
+			defer unKw()
+		}
 		plan := h.o.Engine.Plan()
 		if err := ws.writeJSON(eventFrame{T: "plan", Plan: &plan}); err != nil {
 			return err
@@ -145,6 +168,10 @@ func (h *Handler) wsEvents(w http.ResponseWriter, r *http.Request) {
 					if err := ws.writeJSON(f); err != nil {
 						return err
 					}
+				}
+			case a := <-kws: // nil channel when there is no feed: never ready
+				if err := ws.writeJSON(keywordFrame(a)); err != nil {
+					return err
 				}
 			case lf := <-lv.C():
 				if err := ws.writeJSON(levelsToFrame(lf)); err != nil {

@@ -88,3 +88,36 @@ func TestHTTP_TranscribeWithoutEngine(t *testing.T) {
 		t.Error("transcription block without an engine")
 	}
 }
+
+// GET activity?has_text=1 keeps the transcribed rows (and rejects a bad value); it combines with q.
+func TestHTTP_ActivityHasText(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	ctx := context.Background()
+	var ids []int64
+	for i := 0; i < 3; i++ {
+		e := activity.Entry{Start: time.Now().Add(-time.Duration(i+1) * time.Minute), DurationMs: 2000, Channel: "twr"}
+		if err := r.store.Insert(ctx, &e); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, e.ID)
+	}
+	for i, text := range []string{"cleared to land", "", "hold short"} {
+		if err := r.store.SetTranscript(ctx, ids[i], activity.Transcript{Text: text, At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var page activity.Page
+	r.expect("GET", "activity?has_text=1", nil, 200).json(t, &page)
+	if page.Total != 2 {
+		t.Fatalf("has_text: %+v", page)
+	}
+	r.expect("GET", "activity?has_text=1&q=hold", nil, 200).json(t, &page)
+	if page.Total != 1 || page.Items[0].ID != ids[2] {
+		t.Fatalf("has_text+q: %+v", page)
+	}
+	r.expect("GET", "activity?has_text=0", nil, 200).json(t, &page)
+	if page.Total != 3 {
+		t.Errorf("has_text=0: %d", page.Total)
+	}
+	r.expect("GET", "activity?has_text=maybe", nil, http.StatusBadRequest)
+}

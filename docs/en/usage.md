@@ -88,8 +88,11 @@ once, and switching it on opens it again. The other dongles keep working and not
 - **Outputs:** create recordings, Icecast streams, sound card, UDP or command outputs, and tick which
   channels each one receives.
 - **Settings:** retention, browser audio quality, waterfall options, emergency channel, mixers and voice transcription
-  (where it runs, language, channels; a line shows whether it is ready, transcribing or paused because reception needs
-  the processor). Transcripts appear under the channel name in **Activity**.
+  (where it runs, language, channels, alert words; a line shows whether it is ready, transcribing or paused because
+  reception needs the processor). Transcripts appear under the channel name in **Activity**, where you can search the
+  text and show only the transmissions that have text. When a transcript contains an alert word (MAYDAY and PAN PAN
+  always, unless you turn them off, plus your own words and callsigns), a red banner appears on **Listen** and
+  **Activity** and the row is marked.
   121.500 and 243.000 MHz are emergency watch channels by themselves (any channel can be marked in its
   advanced settings): their card carries an Emergency badge that turns red while they talk, each opening
   raises an alert (forwarded by the host application, for example by MQTT or a webhook) and is recorded

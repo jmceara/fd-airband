@@ -343,3 +343,6 @@ body.embed main{padding-block:12px 16px}
 .sugg .wr-err{font-size:12px;color:var(--danger)}
 /* transcript under the channel name (Activity) */
 .act-text{max-width:42ch;white-space:normal;line-height:1.35;margin-top:2px}
+.kw-alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.kw-alert{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:var(--radius);background:var(--surface2);border:1px solid color-mix(in srgb,var(--danger) 55%,transparent)}
+.kw-hit{border-color:color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);margin-right:6px}

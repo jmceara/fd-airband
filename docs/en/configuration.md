@@ -208,6 +208,8 @@ https://huggingface.co/ggerganov/whisper.cpp (MIT), in `<data>/whisper/` (models
 | `binary` | string | absent | - | Path of `whisper-server`; absent = `<data>/whisper`, the usual directories and the PATH. |
 | `threads` | int | absent = automatic | `0..64` | Whisper threads; automatic = the cores the receiver leaves free, minus one (at least one). |
 | `max_age_h` | int | absent = `6` | `0..168` | Clips that waited longer than this in the queue are dropped (counted). |
+| `keywords` | array of string | absent | at most 50, each 1–40 characters | Words and phrases (a callsign too) that raise an alert when a transcript contains them: a `{"t":"kw"}` event on `ws/events` (the interface shows a banner) and the host application's alert, when it has one. Whole words only; case, accents and punctuation do not matter (`"PAN-PAN"` finds "pan pan"); a callsign matches written together or apart (`"TAM3054"` finds "TAM 3054"). |
+| `keywords_builtin` | bool | absent = `true` | - | Also alert on the distress and urgency calls, MAYDAY and PAN PAN. |
 
 ## `display`
 

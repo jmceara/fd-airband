@@ -32,6 +32,9 @@ type ServiceOptions struct {
 	Now      func() time.Time
 	// NewEngine builds the engine of a configuration (tests); default Local or Remote from the mode.
 	NewEngine func(t config.Transcription, f Found, threads int) Engine
+	// OnTranscript is told about every transcript stored (the keyword alerts); it runs on the worker goroutine
+	// and should return quickly. Nil = nobody.
+	OnTranscript func(e activity.Entry, t activity.Transcript)
 	// Detect finds the binary and the model (tests); default Detect.
 	Detect func(binary, model, dataDir string) Found
 }
@@ -375,6 +378,9 @@ func (s *Service) Step(ctx context.Context) (did, unavailable bool) {
 		s.count(func(st *Status) { st.Failed++; st.LastError = err.Error() })
 		return true, false
 	}
+	if s.o.OnTranscript != nil {
+		s.notify(e, tr)
+	}
 	s.count(func(st *Status) {
 		st.Done++
 		if r := res.RTF(); r > 0 {
@@ -400,4 +406,14 @@ func (s *Service) setState(state, reason string, active bool) {
 		return // binary or model missing: stays unavailable until the configuration changes
 	}
 	s.st.State, s.st.Reason = state, reason
+}
+
+// notify calls OnTranscript; a panic of the hook is logged, never allowed to stop the worker.
+func (s *Service) notify(e activity.Entry, t activity.Transcript) {
+	defer func() {
+		if p := recover(); p != nil {
+			s.o.Logf("airband transcription: hook for %d: %v", e.ID, p)
+		}
+	}()
+	s.o.OnTranscript(e, t)
 }

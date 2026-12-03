@@ -276,6 +276,14 @@ func (c *Config) Validate() error {
 			v.add(fmt.Sprintf("transcription.channels[%d]", i), "unknown channel %q", id)
 		}
 	}
+	if n := len(c.Transcription.Keywords); n > MaxKeywords {
+		v.add("transcription.keywords", "at most %d words", MaxKeywords)
+	}
+	for i, k := range c.Transcription.Keywords {
+		if k = strings.TrimSpace(k); k == "" || len([]rune(k)) > MaxKeywordLen {
+			v.add(fmt.Sprintf("transcription.keywords[%d]", i), "must be 1 to %d characters", MaxKeywordLen)
+		}
+	}
 	if c.Web.Listen == "" {
 		v.add("web.listen", "must not be empty")
 	}

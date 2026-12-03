@@ -170,7 +170,19 @@
     var t = cfg.transcription || {};
     var ch = t.channels || [];
     return { mode: t.mode || "off", model: t.model || "auto", language: t.language || "auto", url: t.url || "", scope: ch.length ? "some" : "all",
-      channels: ch.slice() };
+      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false };
+  }
+  // parseKeywords turns the alert words the operator typed (separated by commas, semicolons or lines) into the list the
+  // configuration keeps: trimmed, without repeats (any case), at most 50 words of 40 characters.
+  function parseKeywords(text) {
+    var seen = {}, out = [];
+    String(text || "").split(/[,;\n]+/).forEach(function (w) {
+      w = w.trim().slice(0, 40).trim();
+      if (!w || seen[w.toLowerCase()] || out.length >= 50) return;
+      seen[w.toLowerCase()] = true;
+      out.push(w);
+    });
+    return out;
   }
   function applyTranscription(cfg, v) {
     var t = cfg.transcription;
@@ -179,6 +191,11 @@
     if (v.language) t.language = v.language;
     t.channels = v.scope === "some" ? v.channels.slice() : [];
     t.url = String(v.url || "").trim();
+    if (v.kw !== undefined) {
+      var kw = parseKeywords(v.kw);
+      if (kw.length) t.keywords = kw; else delete t.keywords;
+    }
+    if (v.builtin === false) t.keywords_builtin = false; else if (v.builtin !== undefined) delete t.keywords_builtin;
   }
 
   /* ---------- mixers ---------- */
@@ -193,7 +210,7 @@
     fileOutputs: fileOutputs, recordings: recordings, applyRecordings: applyRecordings, setRecorded: setRecorded,
     emergencyOn: emergencyOn, setEmergency: setEmergency, EMERGENCY_HZ: EMERGENCY_HZ,
     watchState: watchState, applyWatch: applyWatch, isGuard: isGuard, RADII: RADII, RISES: RISES, MINUTES: MINUTES,
-    transcription: transcription, applyTranscription: applyTranscription,
+    transcription: transcription, applyTranscription: applyTranscription, parseKeywords: parseKeywords,
     sliderOfGain: sliderOfGain, gainOfSlider: gainOfSlider, uniqueId: uniqueId
   };
 })(window);

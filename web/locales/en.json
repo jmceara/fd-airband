@@ -633,5 +633,18 @@
   "set.tr_auto_where": "Automatic: here if this device is fast enough, else the server",
   "set.tr_idle_remote": "Ready (Whisper server)",
   "set.tr_auto_local": "running on this device",
-  "set.tr_auto_remote": "running on the server"
+  "set.tr_auto_remote": "running on the server",
+  "act.search": "Search the text",
+  "act.search_ph": "word or phrase",
+  "act.has_text": "With text",
+  "kw.line": "{time} · {name}: alert word {words}",
+  "kw.open": "Open in Activity",
+  "kw.dismiss": "Dismiss",
+  "kw.clear": "Dismiss all",
+  "kw.hit": "Alert word",
+  "set.tr_kw": "Alert words",
+  "set.tr_kw_ph": "TAM3054, fuel, medical",
+  "set.tr_kw_hint": "When a transcript contains one of these words or phrases (a callsign too), an alert appears in the interface. Separate them with commas.",
+  "set.tr_kw_builtin": "Always alert on MAYDAY and PAN PAN",
+  "set.tr_kw_builtin_hint": "The distress and urgency calls of radiotelephony. Needs the transcription to be on."
 }

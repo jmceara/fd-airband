@@ -89,8 +89,11 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
 - **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência, mixers e
-  transcrição de voz (onde roda, idioma, canais; uma linha diz se está pronta, transcrevendo ou em pausa porque a
-  recepção precisa do processador). O texto aparece embaixo do nome do canal na **Atividade**.
+  transcrição de voz (onde roda, idioma, canais, palavras de alerta; uma linha diz se está pronta, transcrevendo ou em
+  pausa porque a recepção precisa do processador). O texto aparece embaixo do nome do canal na **Atividade**, onde
+  dá para buscar no texto e mostrar só as transmissões que têm texto. Quando uma transcrição contém uma palavra de
+  alerta (MAYDAY e PAN PAN sempre, a menos que você desligue, mais as suas palavras e indicativos), um aviso vermelho
+  aparece em **Ouvir** e em **Atividade** e a linha fica marcada.
   121,500 e 243,000 MHz são canais de vigia de emergência por si só (qualquer canal pode ser marcado nas
   configurações avançadas dele): o cartão ganha o selo Emergência, que fica vermelho enquanto há fala, cada
   abertura gera um alerta (repassado pelo aplicativo hospedeiro, por exemplo por MQTT ou webhook) e é gravada

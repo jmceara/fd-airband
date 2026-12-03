@@ -241,3 +241,24 @@ func TestServiceRun(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// OnTranscript is told about every stored transcript, with the row and the text; a panicking hook does not stop the worker.
+func TestServiceOnTranscriptHook(t *testing.T) {
+	r := newRig(t)
+	var got []string
+	r.svc.o.OnTranscript = func(e activity.Entry, tr activity.Transcript) {
+		got = append(got, e.Channel+":"+tr.Text)
+		panic("hook")
+	}
+	writeWAV(t, r.dir, "twr.wav", 1500)
+	r.svc.Linked(r.row(t, "twr", "twr.wav", 1500))
+	if did, _ := r.svc.Step(context.Background()); !did {
+		t.Fatal("nothing done")
+	}
+	if len(got) != 1 || got[0] != "twr:text of twr" {
+		t.Errorf("hook calls %v", got)
+	}
+	if st := r.svc.Status(); st.Done != 1 {
+		t.Errorf("status %+v", st)
+	}
+}

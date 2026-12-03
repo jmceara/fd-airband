@@ -14,7 +14,7 @@ import (
 // an operator action; new transmissions arrive through ws/events.
 //
 // Query: channel=twr,app · from, to (RFC 3339 or Unix ms; start in [from,to))
-// · min_ms · with_file=1 · aircraft=<hex or callsign prefix> · sort=start|duration|channel|level|snr ·
+// · min_ms · with_file=1 · has_text=1 · q=<text in the transcript> · aircraft=<hex or callsign prefix> · sort=start|duration|channel|level|snr ·
 // order=asc|desc (default desc) · limit (≤ activity.MaxLimit) · offset.
 func (h *Handler) getActivity(w http.ResponseWriter, r *http.Request) {
 	if h.o.Activity == nil {
@@ -93,6 +93,13 @@ func parseActivityQuery(r *http.Request) (activity.Query, string) {
 	}
 	if q.Text = strings.TrimSpace(v.Get("q")); len(q.Text) > 100 {
 		return q, "q must be at most 100 characters"
+	}
+	switch v.Get("has_text") {
+	case "", "0", "false":
+	case "1", "true":
+		q.HasText = true
+	default:
+		return q, "has_text must be 1 or 0"
 	}
 	switch v.Get("with_file") {
 	case "", "0", "false":

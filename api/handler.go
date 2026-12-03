@@ -57,6 +57,9 @@ type Options struct {
 	// Transcriber is the speech-to-text queue: POST transcribe/{id} and the transcription block of GET status
 	// (nil: 503 / absent).
 	Transcriber Transcriber
+	// Keywords feeds the "kw" frames of ws/events: the transcripts that contain one of the operator's words
+	// (nil: no such frames).
+	Keywords KeywordFeed
 	// Snippets serves the IQ snippets routes and their status (nil: 503).
 	Snippets *output.IQSnippets
 	// BaseDir resolves a relative file-output dir, exactly as

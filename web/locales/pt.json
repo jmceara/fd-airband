@@ -633,5 +633,18 @@
   "set.tr_auto_where": "Automático: aqui se o aparelho der conta, senão no servidor",
   "set.tr_idle_remote": "Pronto (servidor Whisper)",
   "set.tr_auto_local": "rodando neste aparelho",
-  "set.tr_auto_remote": "rodando no servidor"
+  "set.tr_auto_remote": "rodando no servidor",
+  "act.search": "Buscar no texto",
+  "act.search_ph": "palavra ou frase",
+  "act.has_text": "Com texto",
+  "kw.line": "{time} · {name}: palavra de alerta {words}",
+  "kw.open": "Abrir na Atividade",
+  "kw.dismiss": "Dispensar",
+  "kw.clear": "Dispensar todos",
+  "kw.hit": "Palavra de alerta",
+  "set.tr_kw": "Palavras de alerta",
+  "set.tr_kw_ph": "TAM3054, combustível, médico",
+  "set.tr_kw_hint": "Quando uma transcrição tem uma destas palavras ou frases (um indicativo também), um alerta aparece na interface. Separe por vírgulas.",
+  "set.tr_kw_builtin": "Sempre alertar para MAYDAY e PAN PAN",
+  "set.tr_kw_builtin_hint": "As chamadas de socorro e de urgência da radiotelefonia. Precisa da transcrição ligada."
 }

@@ -64,6 +64,9 @@ type Options struct {
 	// Alerts receives the openings and closings of the emergency watch
 	// channels (the host's MQTT, webhook…). Nil = only the UI shows them.
 	Alerts watch.AlertSink
+	// KeywordAlerts receives the transcripts that contain one of the alert words (transcription.keywords and
+	// the built-in emergency phrases); the UI shows them either way. Nil = only the UI.
+	KeywordAlerts watch.KeywordSink
 }
 
 // Directories under DataDir.
@@ -90,6 +93,7 @@ type Receiver struct {
 	mixers *output.Mixers
 	store  *activity.Store
 	trans  *transcribe.Service
+	kw     *watch.Keywords
 
 	watching  chan struct{} // closed when the airband.json watcher is up (tests)
 	cancel    context.CancelFunc
@@ -140,8 +144,9 @@ func New(o Options) (*Receiver, error) {
 	if corr := watch.NewCorrelator(o.Aircraft, r.Config); corr != nil {
 		lo.Aircraft = corr.Nearby
 	}
+	r.kw = watch.NewKeywords(r.Config, r.channelLabel, o.KeywordAlerts, o.Logf)
 	r.trans = transcribe.NewService(transcribe.ServiceOptions{Store: r.store, Config: r.Config, DataDir: o.DataDir,
-		Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
+		OnTranscript: r.kw.Observe, Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
 	lo.Linked = r.trans.Linked
 	logger := activity.NewLogger(r.store, lo)
 
@@ -213,7 +218,7 @@ func New(o Options) (*Receiver, error) {
 
 	r.h, err = api.New(api.Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
 		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
-		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans,
+		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw,
 		Station: stationOf(o.Aircraft)})
 	if err != nil {
 		return fail(err)

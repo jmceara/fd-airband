@@ -92,6 +92,8 @@ type Query struct {
 	Aircraft string
 	// Text keeps the transmissions whose transcript contains this text (case-insensitive for ASCII letters).
 	Text string
+	// HasText keeps only the transmissions that have a transcript with some text.
+	HasText bool
 }
 
 // Page is one page of List and the total matching rows.
@@ -354,6 +356,9 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 	if a := strings.ToUpper(strings.TrimSpace(q.Aircraft)); a != "" {
 		where = append(where, `id IN (SELECT activity_id FROM activity_aircraft WHERE hex = ? OR callsign LIKE ? ESCAPE '\')`)
 		args = append(args, a, likePrefix(a))
+	}
+	if q.HasText {
+		where = append(where, `id IN (SELECT activity_id FROM activity_text WHERE text <> '')`)
 	}
 	if t := strings.TrimSpace(q.Text); t != "" {
 		where = append(where, `id IN (SELECT activity_id FROM activity_text WHERE text LIKE ? ESCAPE '\')`)

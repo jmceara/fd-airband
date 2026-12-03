@@ -85,3 +85,31 @@ func TestTranscriptionValidation(t *testing.T) {
 		}
 	}
 }
+
+// transcription.keywords: at most MaxKeywords, each 1..MaxKeywordLen characters; the built-in phrases are on unless said.
+func TestTranscriptionKeywordsValidation(t *testing.T) {
+	long := make([]rune, MaxKeywordLen+1)
+	for i := range long {
+		long[i] = 'a'
+	}
+	many := make([]string, MaxKeywords+1)
+	for i := range many {
+		many[i] = "w"
+	}
+	for name, kw := range map[string][]string{"blank": {" "}, "long": {string(long)}, "many": many} {
+		c := Default()
+		c.Transcription.Keywords = kw
+		if err := c.Validate(); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	c := Default()
+	c.Transcription.Keywords = []string{"MAYDAY", "TAM3054", "emergência"}
+	if err := c.Validate(); err != nil {
+		t.Errorf("good words: %v", err)
+	}
+	off := false
+	if !c.Transcription.BuiltinKeywordsOn() || (Transcription{KeywordsBuiltin: &off}).BuiltinKeywordsOn() {
+		t.Error("BuiltinKeywordsOn")
+	}
+}
