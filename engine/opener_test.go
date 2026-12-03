@@ -63,6 +63,37 @@ func TestManagerOpener_RegressionDuplicateSerialNotOpened(t *testing.T) {
 	}
 }
 
+// A unit without a serial is found only by its place in the USB list, which
+// changes when cables move: a configured device that powers its antenna is
+// never opened there, while the same device without bias-tee still opens.
+func TestManagerOpener_RegressionBiasTeeNeedsASerial(t *testing.T) {
+	a := driver.Info{Driver: "fake", ID: "rtl-idx0"}
+	opened := 0
+	m := device.New(device.Options{Sources: []device.Source{device.SourceFuncs{
+		Name:   "fake",
+		ListFn: func(context.Context) ([]driver.Info, error) { return []driver.Info{a}, nil },
+		OpenFn: func(context.Context, device.Target) (driver.Device, error) {
+			opened++
+			return fake.New(fake.Config{ID: "x"}), nil
+		},
+	}}})
+	ctx := context.Background()
+	m.Discover(ctx)
+	d := config.Device{ID: "rtl-idx0", Driver: "fake", BiasTee: true}
+	if _, err := (ManagerOpener{Manager: m}).Open(ctx, d); !errors.Is(err, ErrBiasTeeNoSerial) {
+		t.Fatalf("err = %v, want ErrBiasTeeNoSerial", err)
+	}
+	if opened != 0 {
+		t.Fatalf("opened %d units with bias-tee and no serial", opened)
+	}
+	d.BiasTee = false
+	dev, err := (ManagerOpener{Manager: m}).Open(ctx, d)
+	if err != nil {
+		t.Fatalf("without bias-tee: %v", err)
+	}
+	dev.Close()
+}
+
 // A SoapySDR unit is found by the driver id the UI keeps in url (its id has
 // ':' '=' ',' and cannot be a config id).
 func TestManagerOpener_SoapyMatchedByURL(t *testing.T) {

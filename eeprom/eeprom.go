@@ -95,7 +95,7 @@ func (w Writer) SetSerial(ctx context.Context, index int, serial, backupDir stri
 	backup := filepath.Join(backupDir, "eeprom-"+time.Now().UTC().Format("20060102-150405")+"-dev"+dev+".bin")
 
 	out, err := w.run(ctx, prog, []string{"-d", dev, "-r", backup}, "")
-	if err != nil {
+	if err != nil && !dumped(out) {
 		return Result{}, fmt.Errorf("eeprom: reading the EEPROM failed: %w: %s", err, tail(out))
 	}
 	old, ok := serialOf(out)
@@ -116,7 +116,7 @@ func (w Writer) SetSerial(ctx context.Context, index int, serial, backupDir stri
 	out, err = w.run(ctx, prog, []string{"-d", dev, "-r", verify}, "")
 	_ = os.Remove(verify)
 	got, ok := serialOf(out)
-	if err != nil || !ok || got != serial {
+	if (err != nil && !dumped(out)) || !ok || got != serial {
 		return res, fmt.Errorf("eeprom: the EEPROM reads back serial %q, not %q (backup in %s): %s", got, serial, backup, tail(out))
 	}
 	return res, nil
@@ -138,6 +138,13 @@ func (w Writer) run(ctx context.Context, prog string, args []string, stdin strin
 	cmd.Stdout, cmd.Stderr = &b, &b
 	err := cmd.Run()
 	return b.String(), err
+}
+
+// dumped reports whether a read-only run saved the EEPROM. rtl_eeprom ends a
+// run that changes nothing with exit status 1 even after a good dump, so the
+// exit status alone cannot tell a failed read.
+func dumped(out string) bool {
+	return strings.Contains(out, "Dump to ") && strings.Contains(out, " successful.")
 }
 
 // serialOf reads "Serial number:  X" from rtl_eeprom's report of the current

@@ -68,9 +68,16 @@ type ManagerOpener struct {
 // unit is not opened until each dongle has its own serial.
 var ErrAmbiguous = errors.New("several dongles report this serial: give each one its own serial number")
 
+// ErrBiasTeeNoSerial: the device powers its antenna (bias_tee) but the unit
+// reports no serial, so it is known only by its place in the USB list. The
+// power could reach another antenna after a cable moves; it is not opened
+// until the dongle has its own serial (or bias_tee is turned off).
+var ErrBiasTeeNoSerial = errors.New("bias-tee needs a dongle with its own serial number")
+
 // Open finds the manager entry of d (by serial, then by id, key or — for
 // SoapySDR — the driver id kept in url) and claims it. A unit whose serial is
-// shared (Duplicate) is never opened: ErrAmbiguous.
+// shared (Duplicate) is never opened: ErrAmbiguous; nor is a unit without a
+// serial when d turns its bias-tee on: ErrBiasTeeNoSerial.
 func (o ManagerOpener) Open(ctx context.Context, d config.Device) (driver.Device, error) {
 	owner := o.Owner
 	if owner == "" {
@@ -84,6 +91,9 @@ func (o ManagerOpener) Open(ctx context.Context, d config.Device) (driver.Device
 			(d.URL != "" && en.Info.ID == d.URL) {
 			if en.Duplicate {
 				return nil, fmt.Errorf("%w: %s (serial %q)", ErrAmbiguous, d.ID, en.Info.Serial)
+			}
+			if d.BiasTee && en.Info.Serial == "" {
+				return nil, fmt.Errorf("%w: %s", ErrBiasTeeNoSerial, d.ID)
 			}
 			return o.Manager.Claim(ctx, en.Key, owner)
 		}

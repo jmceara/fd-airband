@@ -21,6 +21,9 @@ type fakeTool struct {
 	calls   [][]string
 	stdin   []string
 	failSet bool
+	// readExit1: like the real tool, a read-only run ends with exit status 1
+	// even after "Dump to ... successful."
+	readExit1 bool
 }
 
 func (f *fakeTool) run(_ context.Context, _ string, args []string, stdin string) (string, error) {
@@ -31,7 +34,11 @@ func (f *fakeTool) run(_ context.Context, _ string, args []string, stdin string)
 		if err := os.WriteFile(args[3], []byte(strings.Repeat("\x28", 256)), 0o600); err != nil {
 			return "", err
 		}
-		return report(f.serial) + "Dump to " + args[3] + " successful.\n", nil
+		out := report(f.serial) + "Dump to " + args[3] + " successful.\n"
+		if f.readExit1 {
+			return out, errors.New("exit status 1")
+		}
+		return out, nil
 	case "-s":
 		if f.failSet {
 			return report(f.serial) + "Error while writing EEPROM: -1\n", errors.New("exit status 1")
@@ -107,9 +114,49 @@ func TestSetSerial_SameSerialWritesNothing(t *testing.T) {
 	}
 }
 
+// The real rtl_eeprom (checked on an RTL-SDR Blog V3) exits with status 1
+// after a successful read-only dump; that must not be taken as a failed read.
+func TestSetSerial_RegressionReadExitsOneAfterADump(t *testing.T) {
+	f := &fakeTool{serial: "00000001", readExit1: true}
+	res, err := (Writer{Run: f.run}).SetSerial(context.Background(), 0, "00000003", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Old != "00000001" || f.serial != "00000003" || len(f.calls) != 3 {
+		t.Errorf("res %+v serial %s calls %v", res, f.serial, f.calls)
+	}
+}
+
 func TestSetSerial_NoTool(t *testing.T) {
 	_, err := Writer{Program: "no-such-rtl_eeprom-tool"}.SetSerial(context.Background(), 0, "00000002", t.TempDir())
 	if !errors.Is(err, ErrNoTool) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// TestSetSerial_RealDongleSameSerial runs the real rtl_eeprom against a
+// dongle without changing it: asked for the serial it already has, SetSerial
+// reads and backs up the EEPROM and writes nothing. It runs only when
+// FD_EEPROM_PROGRAM (the tool), FD_EEPROM_INDEX and
+// FD_EEPROM_SERIAL (the dongle's current serial) are set.
+func TestSetSerial_RealDongleSameSerial(t *testing.T) {
+	prog, idx, serial := os.Getenv("FD_EEPROM_PROGRAM"), os.Getenv("FD_EEPROM_INDEX"), os.Getenv("FD_EEPROM_SERIAL")
+	if prog == "" || idx == "" || serial == "" {
+		t.Skip("set FD_EEPROM_PROGRAM, FD_EEPROM_INDEX and FD_EEPROM_SERIAL to run against a real dongle")
+	}
+	index := 0
+	for _, c := range idx {
+		index = index*10 + int(c-'0')
+	}
+	dir := t.TempDir()
+	res, err := Writer{Program: prog}.SetSerial(context.Background(), index, serial, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Old != serial || res.Serial != serial {
+		t.Fatalf("result %+v, want serial %q unchanged", res, serial)
+	}
+	if st, err := os.Stat(res.Backup); err != nil || st.Size() == 0 {
+		t.Fatalf("backup %q: %v", res.Backup, err)
 	}
 }
