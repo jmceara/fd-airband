@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"git.jonis.com.br/jmaurin/fd-airband/config"
 )
 
 var t0 = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
@@ -156,5 +158,54 @@ func TestSuggestForBoards(t *testing.T) {
 		if m, mo := suggestFor(c.board, c.cores, c.arch); m != c.mode || mo != c.model {
 			t.Errorf("%q %s %d: %s %s", c.board, c.arch, c.cores, m, mo)
 		}
+	}
+}
+
+// The board profile: mode, automatic model and the cap of the automatic thread count.
+func TestProfileForBoards(t *testing.T) {
+	for _, c := range []struct {
+		board, arch string
+		cores       int
+		want        Profile
+	}{
+		{"Raspberry Pi 3 Model B Plus Rev 1.3", "arm64", 4, Profile{"remote", "tiny", 1}},
+		{"Raspberry Pi Zero 2 W Rev 1.0", "arm64", 4, Profile{"remote", "tiny", 1}},
+		{"Raspberry Pi 4 Model B Rev 1.5", "arm64", 4, Profile{"local", "tiny", 0}},
+		{"Raspberry Pi 400 Rev 1.0", "arm64", 4, Profile{"local", "tiny", 0}},
+		{"Raspberry Pi 5 Model B Rev 1.0", "arm64", 4, Profile{"local", "base", 0}},
+		{"", "amd64", 8, Profile{"local", "small", 0}},
+		{"", "amd64", 2, Profile{"remote", "tiny", 1}},
+		{"", "arm", 4, Profile{"remote", "tiny", 1}},
+	} {
+		if got := profileFor(c.board, c.cores, c.arch); got != c.want {
+			t.Errorf("%q %s %d: %+v, want %+v", c.board, c.arch, c.cores, got, c.want)
+		}
+	}
+}
+
+// Detect reports the board's thread cap; the service applies it to the automatic thread count only: a configured
+// count is the operator's choice.
+func TestServiceCapsAutomaticThreads(t *testing.T) {
+	r := newRig(t)
+	r.svc.o.Detect = func(string, string, string) Found {
+		return Found{Binary: "b", Model: "m", Name: "tiny", Suggest: "remote", MaxThreads: 1}
+	}
+	r.cfg.Transcription = config.Transcription{Mode: "local", Model: "tiny", Language: "pt"} // another language: a rebuild
+	r.svc.Apply(r.cfg)
+	if st := r.svc.Status(); st.Threads != 1 { // the budget alone would give 2
+		t.Errorf("automatic threads on a capped board: %d", st.Threads)
+	}
+	r.cfg.Transcription.Threads = 3
+	r.svc.Apply(r.cfg)
+	if st := r.svc.Status(); st.Threads != 3 {
+		t.Errorf("configured threads: %d", st.Threads)
+	}
+	r.svc.o.Detect = func(string, string, string) Found {
+		return Found{Binary: "b", Model: "m", Name: "tiny", Suggest: "local"}
+	}
+	r.cfg.Transcription.Threads, r.cfg.Transcription.Language = 0, "en"
+	r.svc.Apply(r.cfg)
+	if st := r.svc.Status(); st.Threads != 2 {
+		t.Errorf("uncapped board: %d", st.Threads)
 	}
 }

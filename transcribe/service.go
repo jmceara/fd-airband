@@ -154,6 +154,9 @@ func (s *Service) Apply(c *config.Config) {
 		if s.o.Budget != nil {
 			threads = s.o.Budget.Threads()
 		}
+		if f.MaxThreads > 0 {
+			threads = min(threads, f.MaxThreads)
+		}
 	}
 	s.found, s.threads = f, threads
 	s.st.Board, s.st.Suggest, s.st.Binary, s.st.ModelFound = f.Board, f.Suggest, f.Binary != "", f.Model != ""

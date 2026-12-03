@@ -23,6 +23,8 @@ type Found struct {
 	Suggest string `json:"suggest"`
 	// AutoModel is what "auto" means here.
 	AutoModel string `json:"auto_model"`
+	// MaxThreads caps the automatic thread count of this board (0 = no cap); a configured thread count is never capped.
+	MaxThreads int `json:"max_threads,omitempty"`
 }
 
 // Detect looks for whisper-server and the model. binary and model are the
@@ -31,7 +33,8 @@ type Found struct {
 // this OS (detect_<os>.go) and the PATH.
 func Detect(binary, model, dataDir string) Found {
 	f := Found{Board: boardName()}
-	f.Suggest, f.AutoModel = suggestFor(f.Board, runtime.NumCPU(), runtime.GOARCH)
+	p := profileFor(f.Board, runtime.NumCPU(), runtime.GOARCH)
+	f.Suggest, f.AutoModel, f.MaxThreads = p.Mode, p.Model, p.MaxThreads
 	if binary != "" {
 		if isFile(binary) {
 			f.Binary = binary
@@ -54,21 +57,43 @@ func Detect(binary, model, dataDir string) Found {
 	return f
 }
 
-// suggestFor picks the mode and the automatic model of a board.
-func suggestFor(board string, cores int, arch string) (mode, model string) {
+// Profile is what a board does by default, from the measurements in docs (RTF and dropped blocks per model).
+type Profile struct {
+	Mode       string // "local" or "remote"
+	Model      string // what the model "auto" means
+	MaxThreads int    // cap of the automatic thread count, 0 = none
+}
+
+// profileFor picks the default profile of a board.
+//
+// Measured with q5_1 models, the audio_ctx floor 768 and clips of 2-6 s:
+//   - Raspberry Pi 3B+ (4x Cortex-A53): tiny with ONE thread takes about 17 s per clip (RTF 3 to 9), with two threads
+//     about 9 s, and the board climbs to 75 C at nice 19 beside the ADS-B decoder; base and small are out of reach.
+//     Local is never suggested there and the automatic thread count is capped at 1.
+//   - Raspberry Pi 4 (4x Cortex-A72) with an 8-channel receiver running: tiny RTF 1.08 with 2 threads and 0.82 with 3,
+//     base 1.63 and 1.13, small 6.4 with 3; no dropped block in any run. tiny is the default.
+func profileFor(board string, cores int, arch string) Profile {
 	b := strings.ToLower(board)
 	switch {
 	case arch != "arm64" && arch != "amd64":
-		return "remote", "tiny"
-	case cores < 4 || strings.Contains(b, "raspberry pi 3") || strings.Contains(b, "raspberry pi 2") ||
+		return Profile{"remote", "tiny", 1}
+	case strings.Contains(b, "raspberry pi 3") || strings.Contains(b, "raspberry pi 2") ||
 		strings.Contains(b, "raspberry pi zero"):
-		return "remote", "tiny"
+		return Profile{"remote", "tiny", 1}
+	case cores < 4:
+		return Profile{"remote", "tiny", max(1, cores-1)}
 	case strings.Contains(b, "raspberry pi 4") || strings.Contains(b, "raspberry pi 400") || strings.Contains(b, "compute module 4"):
-		return "local", "tiny"
+		return Profile{"local", "tiny", 0}
 	case strings.Contains(b, "raspberry pi 5") || arch == "arm64":
-		return "local", "base"
+		return Profile{"local", "base", 0}
 	}
-	return "local", "small"
+	return Profile{"local", "small", 0}
+}
+
+// suggestFor picks the mode and the automatic model of a board.
+func suggestFor(board string, cores int, arch string) (mode, model string) {
+	p := profileFor(board, cores, arch)
+	return p.Mode, p.Model
 }
 
 // modelFiles are the file names a model name may have, best first (quantized q5_1 is what the docs recommend).
