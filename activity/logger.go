@@ -19,6 +19,9 @@ type LoggerOptions struct {
 	// Aircraft, when set, lists the aircraft near channel's area at the moment a transmission opens (lowest
 	// first, then nearest). Runs on the logger goroutine: it must answer from memory. Nil = none stored.
 	Aircraft func(channel string, at time.Time) []Aircraft
+	// Linked, when set, is told every row that got its recording (ID, Channel, Start, DurationMs, File): the
+	// transcription queue. Runs on the logger goroutine: it must not block.
+	Linked func(Entry)
 }
 
 // DefaultMaxAge is the activity retention when none is configured.
@@ -57,6 +60,7 @@ type pending struct {
 
 type linked struct {
 	id   int64
+	dur  int64 // duration_ms of the row
 	file string
 	at   time.Time
 }
@@ -216,7 +220,9 @@ func (l *Logger) insert(ctx context.Context, p *pending) {
 	}
 	l.written.Add(1)
 	if p.e.File == "" {
-		l.recent[k] = linked{id: p.e.ID, at: l.o.Now()}
+		l.recent[k] = linked{id: p.e.ID, dur: p.e.DurationMs, at: l.o.Now()}
+	} else if l.o.Linked != nil {
+		l.o.Linked(p.e)
 	}
 }
 
@@ -238,6 +244,8 @@ func (l *Logger) file(ctx context.Context, n fileNote) {
 		if err := l.s.SetFile(ctx, r.id, n.path); err != nil {
 			l.failed.Add(1)
 			l.o.Logf("airband activity: link %s: %v", n.path, err)
+		} else if l.o.Linked != nil {
+			l.o.Linked(Entry{ID: r.id, Channel: n.ch, Start: n.start, DurationMs: r.dur, File: n.path})
 		}
 		return
 	}

@@ -169,12 +169,14 @@
   function transcription(cfg) {
     var t = cfg.transcription || {};
     var ch = t.channels || [];
-    return { mode: t.mode || "off", model: t.model || "auto", url: t.url || "", scope: ch.length ? "some" : "all", channels: ch.slice() };
+    return { mode: t.mode || "off", model: t.model || "auto", language: t.language || "auto", url: t.url || "", scope: ch.length ? "some" : "all",
+      channels: ch.slice() };
   }
   function applyTranscription(cfg, v) {
     var t = cfg.transcription;
     t.mode = v.mode;
     t.model = v.model || "auto";
+    if (v.language) t.language = v.language;
     t.channels = v.scope === "some" ? v.channels.slice() : [];
     t.url = String(v.url || "").trim();
   }

@@ -150,6 +150,19 @@ Both answer `503 no_snippets` where the receiver has no snippet capturer. A snip
 16-bit I/Q (`.cs16`) with an IQ-file sidecar (`center_hz` = the channel's frequency, `rate`, `captured_at`, `samples`,
 `source`): it replays through the fd-sdr `iqfile` driver.
 
+## Transcription
+
+- `GET activity?q=<text>` (at most 100 characters) keeps the transmissions whose transcript contains the text (ASCII
+  letters case-insensitive; `%` and `_` are literal). Every row has `transcript`
+  `{"text","confidence","language","proc_ms","engine","model","at"}` once it was transcribed (`confidence` 0..1).
+- `POST transcribe/{id}` queues that transmission now, whatever its channel: `202 {"queued": true, "position": n}`;
+  `400 bad_id`, `404 not_found`, `409 transcription_off`, `409 no_recording`, `422 unsupported` (not a WAV recording),
+  `503 no_transcription` (the host runs no engine).
+- `GET status` has `transcription`: `{"mode","state","reason","queue","done","failed","skipped","dropped_full",
+  "dropped_age","threads","rtf","model","binary_found","model_found","board","suggest","last_error"}`. `state` is `off`,
+  `idle`, `working`, `paused` (`reason` `drops` or `cpu`: reception comes first) or `unavailable`; `rtf` is the mean
+  processing time over audio length; `suggest` is `remote` on boards too slow for Whisper.
+
 ## Nearby airports
 
 `GET suggest?km&max&lat&lon` lists the airports near the station with their airband frequencies, from an embedded

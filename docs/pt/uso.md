@@ -88,7 +88,9 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
   máximo 2 PPM por dia).
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
-- **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência e mixers.
+- **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência, mixers e
+  transcrição de voz (onde roda, idioma, canais; uma linha diz se está pronta, transcrevendo ou em pausa porque a
+  recepção precisa do processador). O texto aparece embaixo do nome do canal na **Atividade**.
   121,500 e 243,000 MHz são canais de vigia de emergência por si só (qualquer canal pode ser marcado nas
   configurações avançadas dele): o cartão ganha o selo Emergência, que fica vermelho enquanto há fala, cada
   abertura gera um alerta (repassado pelo aplicativo hospedeiro, por exemplo por MQTT ou webhook) e é gravada

@@ -264,11 +264,17 @@ type PipeOut struct {
 
 // Transcription configures speech-to-text.
 type Transcription struct {
-	Mode     string   `json:"mode"` // "off", "local", "remote"
-	Model    string   `json:"model"`
-	Language string   `json:"language"`
-	Channels []string `json:"channels"`
+	Mode     string   `json:"mode"`          // "off", "local", "remote"
+	Model    string   `json:"model"`         // "auto", "tiny", "base", "small" or a model file (.bin)
+	Language string   `json:"language"`      // "auto" (or empty), "en", "pt", … (Whisper language codes)
+	Channels []string `json:"channels"`      // empty = every channel
 	URL      string   `json:"url,omitempty"` // remote engine
+	// Binary is the whisper-server program; empty = looked for in <data>/whisper, the usual places and the PATH.
+	Binary string `json:"binary,omitempty"`
+	// Threads given to Whisper; 0 = the cores the receiver leaves free, minus one (at least one).
+	Threads int `json:"threads,omitempty"`
+	// MaxAgeH drops queued clips that waited longer than this many hours; 0 = 6.
+	MaxAgeH int `json:"max_age_h,omitempty"`
 }
 
 // WatchSettings holds the switches of the automatic watch features. Every switch has a documented default and the

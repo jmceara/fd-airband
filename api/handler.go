@@ -54,6 +54,9 @@ type Options struct {
 	// Station gives the host's own station position, the centre of GET suggest when the configuration has no
 	// station (nil: only the configured one).
 	Station func() (lat, lon float64, ok bool)
+	// Transcriber is the speech-to-text queue: POST transcribe/{id} and the transcription block of GET status
+	// (nil: 503 / absent).
+	Transcriber Transcriber
 	// Snippets serves the IQ snippets routes and their status (nil: 503).
 	Snippets *output.IQSnippets
 	// BaseDir resolves a relative file-output dir, exactly as
@@ -153,6 +156,7 @@ func (h *Handler) routes() {
 	r("GET iq-snippets", h.getSnippets)
 	r("GET iq-snippets/file", h.getSnippetFile)
 	r("GET suggest", h.getSuggest)
+	r("POST transcribe/{id}", h.postTranscribe)
 	r("GET discovery", h.getDiscovery)
 	r("DELETE discovery/{freq}", h.deleteDiscovery)
 	r("POST import/rtl-airband", h.postImportRTLAirband)

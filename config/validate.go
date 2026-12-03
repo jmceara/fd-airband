@@ -30,6 +30,12 @@ func (e *ValidationError) Error() string {
 
 var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
+// modelPattern is a Whisper model name (ggml-<name>.bin is looked for); langPattern a Whisper language code.
+var (
+	modelPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,40}$`)
+	langPattern  = regexp.MustCompile(`^[a-z]{2,3}$`)
+)
+
 var (
 	deviceDrivers = set("rtlsdr", "airspy", "soapy", "rtltcp", "spyserver", "sdrpp", "iqfile")
 	// remoteDrivers need a url.
@@ -252,6 +258,18 @@ func (c *Config) Validate() error {
 	}
 	if c.Transcription.Mode == "remote" && c.Transcription.URL == "" {
 		v.add("transcription.url", "required for mode remote")
+	}
+	if t := c.Transcription; t.Threads < 0 || t.Threads > 64 {
+		v.add("transcription.threads", "must be within 0..64")
+	}
+	if t := c.Transcription; t.MaxAgeH < 0 || t.MaxAgeH > 168 {
+		v.add("transcription.max_age_h", "must be within 0..168")
+	}
+	if m := c.Transcription.Model; m != "" && !modelPattern.MatchString(m) && !strings.HasSuffix(strings.ToLower(m), ".bin") {
+		v.add("transcription.model", "must be auto, a model name (tiny, base, small, …) or a .bin model file")
+	}
+	if l := c.Transcription.Language; l != "" && l != "auto" && !langPattern.MatchString(l) {
+		v.add("transcription.language", "must be auto or a two- or three-letter language code")
 	}
 	for i, id := range c.Transcription.Channels {
 		if !chIDs[id] {

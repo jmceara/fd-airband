@@ -5,6 +5,7 @@ import (
 
 	"git.jonis.com.br/jmaurin/fd-airband/engine"
 	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"git.jonis.com.br/jmaurin/fd-airband/transcribe"
 )
 
 // statusBody is GET status: everything the UI header and overview poll.
@@ -13,6 +14,8 @@ type statusBody struct {
 	Outputs []output.Status   `json:"outputs"`
 	Live    *output.LiveStats `json:"live,omitempty"`
 	Watch   watchStatus       `json:"watch"`
+	// Transcription is the speech-to-text queue (absent when the host runs none).
+	Transcription *transcribe.Status `json:"transcription,omitempty"`
 }
 
 // watchStatus is the state of the automatic watches.
@@ -47,6 +50,10 @@ func (h *Handler) getStatus(w http.ResponseWriter, _ *http.Request) {
 	if h.o.Live != nil {
 		s := h.o.Live.Stats()
 		b.Live = &s
+	}
+	if h.o.Transcriber != nil {
+		s := h.o.Transcriber.Status()
+		b.Transcription = &s
 	}
 	writeJSON(w, http.StatusOK, b)
 }

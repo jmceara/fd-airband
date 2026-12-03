@@ -91,6 +91,9 @@ func parseActivityQuery(r *http.Request) (activity.Query, string) {
 	if q.Aircraft = strings.TrimSpace(v.Get("aircraft")); len(q.Aircraft) > 16 {
 		return q, "aircraft must be at most 16 characters"
 	}
+	if q.Text = strings.TrimSpace(v.Get("q")); len(q.Text) > 100 {
+		return q, "q must be at most 100 characters"
+	}
 	switch v.Get("with_file") {
 	case "", "0", "false":
 	case "1", "true":

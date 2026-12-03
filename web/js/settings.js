@@ -10,7 +10,8 @@
  *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs);
  *                in Advanced the switches of the automatic watches (watch.emergency, watch.aircraft + radius_km, watch.iq_snippet),
  *                each with its default (on, on + 50 km, off) left out of the file
- *   Transcription  transcription.{mode, model, channels, url}: the choice is stored; the transcription engine is not available yet
+ *   Transcription  transcription.{mode, model, language, channels, url} and the engine's state from GET status (transcription:
+ *                off / idle / working / paused because reception needs the CPU / unavailable with the reason, counters, RTF)
  *   Mixers       the server-side mixers (mixers[]): input volume (gain_db), balance shown, "+ New mixer", delete
  *
  * Other planned controls have no field in airband.json yet and are not drawn: minimum transmission length, "Automatic"
@@ -24,6 +25,21 @@
   var DAYS = [1, 7, 30];
   var GBS = [0.5, 2, 10];
   var MODELS = ["auto", "tiny", "base", "small"];
+  var LANGS = ["auto", "pt", "en", "es"];
+
+  // trState: the transcription line of Settings from GET status (absent = the host runs no engine)
+  function trState(st) {
+    if (!st || !st.mode || st.mode === "off") return null;
+    var s = st.state, cls = s === "unavailable" || s === "paused" ? "warn" : "ok", key;
+    if (s === "unavailable") key = st.mode === "local" && !st.binary_found ? "set.tr_no_binary" : st.mode === "local" && !st.model_found ? "set.tr_no_model" : "set.tr_unavailable";
+    else if (s === "paused") key = st.reason === "cpu" ? "set.tr_paused_cpu" : "set.tr_paused_drops";
+    else if (s === "working") key = "set.tr_working";
+    else key = "set.tr_idle";
+    var counts = AB.t("set.tr_counts", { done: st.done || 0, queue: st.queue || 0 });
+    if (st.rtf) counts += " · " + AB.t("set.tr_rtf", { rtf: String(st.rtf).replace(".", ",") });
+    return { cls: cls, text: AB.t(key, { model: st.model || "", error: st.last_error || "" }), counts: counts,
+      suggest: st.mode === "local" && st.suggest === "remote" };
+  }
   var OUT_CHIP = { file: "set.chip_rec", icecast: "set.chip_icecast", soundcard: "set.chip_sound", udp: "set.chip_udp", pipe: "set.chip_pipe" };
 
   function num1(v) {
@@ -72,7 +88,7 @@
     (cfg.outputs || []).forEach(function (o) { o.sources = (o.sources || []).filter(function (s) { return s !== "mix:" + id; }); });
   }
 
-  AB.settings = { mixerViews: mixerViews, newMixer: newMixer, dropMixer: dropMixer, options: options, gbLabel: gbLabel, signed: signed, DAYS: DAYS, GBS: GBS, MODELS: MODELS };
+  AB.settings = { mixerViews: mixerViews, newMixer: newMixer, dropMixer: dropMixer, options: options, gbLabel: gbLabel, signed: signed, DAYS: DAYS, GBS: GBS, MODELS: MODELS, LANGS: LANGS, trState: trState };
 
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abSettings", function () {
@@ -82,13 +98,13 @@
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
         watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
-        tr: { mode: "off", model: "auto", url: "", scope: "all", channels: [] }, models: MODELS,
+        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [] }, models: MODELS, langs: LANGS, trSt: null,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
           var self = this;
           AB.app.onTab(function (name) { if (name === "settings") self.load(); });
           AB.channels.onChange(function () { self.syncChans(); });
-          AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); });
+          AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); self.trSt = trState(s && s.transcription); });
           this.duck = AB.mixer.ducking();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
@@ -170,7 +186,8 @@
         saveTranscription: function () {
           var self = this;
           if (self.tr.mode === "remote" && !String(self.tr.url || "").trim()) { self.err = AB.t("set.tr_url_needed"); return; }
-          var v = { mode: self.tr.mode, model: self.tr.model, url: self.tr.url, scope: self.tr.scope, channels: self.tr.channels.slice() };
+          var v = { mode: self.tr.mode, model: self.tr.model, language: self.tr.language, url: self.tr.url, scope: self.tr.scope,
+            channels: self.tr.channels.slice() };
           this.write(function (cfg) { AB.config.applyTranscription(cfg, v); });
         },
         toggleTrChannel: function (id) {
@@ -203,7 +220,11 @@
           self.delId = "";
           this.write(function (cfg) { dropMixer(cfg, m.id); });
         },
-        get trUrlShown() { return this.tr.mode === "remote"; }
+        get trUrlShown() { return this.tr.mode === "remote"; },
+        langName: function (l) {
+          void this.$store.app.i18n;
+          return AB.t({ auto: "set.tr_lang_auto", pt: "set.tr_lang_pt", en: "set.tr_lang_en", es: "set.tr_lang_es" }[l] || "set.tr_lang_auto");
+        }
       };
     });
   });

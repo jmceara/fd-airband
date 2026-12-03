@@ -30,6 +30,19 @@ type Entry struct {
 	// Aircraft were near the channel's area when the transmission opened, lowest first, then nearest: an
 	// indication of who may have spoken, never a claim. Empty without an aircraft source.
 	Aircraft []Aircraft `json:"aircraft,omitempty"`
+	// Transcript is the text of the recording (speech-to-text), absent until one is made.
+	Transcript *Transcript `json:"transcript,omitempty"`
+}
+
+// Transcript is the speech-to-text result of a transmission's recording.
+type Transcript struct {
+	Text       string    `json:"text"`
+	Confidence float64   `json:"confidence"`         // 0..1
+	Language   string    `json:"language,omitempty"` // detected or configured
+	ProcMs     int64     `json:"proc_ms"`            // processing time
+	Engine     string    `json:"engine,omitempty"`   // "local" or "remote"
+	Model      string    `json:"model,omitempty"`
+	At         time.Time `json:"at"`
 }
 
 // Aircraft is one aircraft stored with a transmission.
@@ -77,6 +90,8 @@ type Query struct {
 	// Aircraft keeps the transmissions with this aircraft nearby: an ICAO address (hex) or the start of a
 	// callsign, any case.
 	Aircraft string
+	// Text keeps the transmissions whose transcript contains this text (case-insensitive for ASCII letters).
+	Text string
 }
 
 // Page is one page of List and the total matching rows.
@@ -188,8 +203,57 @@ func (s *Store) Get(ctx context.Context, id int64) (Entry, error) {
 		return e, err
 	}
 	items := []Entry{e}
-	err = s.attachAircraft(ctx, items)
+	if err = s.attachAircraft(ctx, items); err == nil {
+		err = s.attachTranscripts(ctx, items)
+	}
 	return items[0], err
+}
+
+// SetTranscript stores (or replaces) the transcript of row id.
+func (s *Store) SetTranscript(ctx context.Context, id int64, t Transcript) error {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO activity_text (activity_id, text, confidence, language, proc_ms, engine, model, at_ms)
+		SELECT id, ?, ?, ?, ?, ?, ?, ? FROM activity WHERE id = ?
+		ON CONFLICT(activity_id) DO UPDATE SET text = excluded.text, confidence = excluded.confidence,
+			language = excluded.language, proc_ms = excluded.proc_ms, engine = excluded.engine, model = excluded.model,
+			at_ms = excluded.at_ms`, t.Text, t.Confidence, t.Language, t.ProcMs, t.Engine, t.Model, t.At.UnixMilli(), id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// attachTranscripts fills the Transcript of items with one query.
+func (s *Store) attachTranscripts(ctx context.Context, items []Entry) error {
+	if len(items) == 0 {
+		return nil
+	}
+	idx := make(map[int64]int, len(items))
+	args := make([]any, len(items))
+	for i, e := range items {
+		idx[e.ID] = i
+		args[i] = e.ID
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT activity_id, text, confidence, language, proc_ms, engine, model, at_ms
+		FROM activity_text WHERE activity_id IN (?`+strings.Repeat(",?", len(items)-1)+`)`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, at int64
+		var t Transcript
+		if err := rows.Scan(&id, &t.Text, &t.Confidence, &t.Language, &t.ProcMs, &t.Engine, &t.Model, &at); err != nil {
+			return err
+		}
+		t.At = time.UnixMilli(at).UTC()
+		if i, ok := idx[id]; ok {
+			items[i].Transcript = &t
+		}
+	}
+	return rows.Err()
 }
 
 // attachAircraft fills the Aircraft of items with one query.
@@ -234,9 +298,11 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 		return 0, err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
-	if _, err := tx.ExecContext(ctx, `DELETE FROM activity_aircraft WHERE activity_id IN
-		(SELECT id FROM activity WHERE start_ms < ?)`, before.UnixMilli()); err != nil {
-		return 0, err
+	for _, t := range []string{"activity_aircraft", "activity_text"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+t+` WHERE activity_id IN
+			(SELECT id FROM activity WHERE start_ms < ?)`, before.UnixMilli()); err != nil {
+			return 0, err
+		}
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM activity WHERE start_ms < ?`, before.UnixMilli())
 	if err != nil {
@@ -289,6 +355,10 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 		where = append(where, `id IN (SELECT activity_id FROM activity_aircraft WHERE hex = ? OR callsign LIKE ? ESCAPE '\')`)
 		args = append(args, a, likePrefix(a))
 	}
+	if t := strings.TrimSpace(q.Text); t != "" {
+		where = append(where, `id IN (SELECT activity_id FROM activity_text WHERE text LIKE ? ESCAPE '\')`)
+		args = append(args, "%"+likePrefix(t))
+	}
 	cond := ""
 	if len(where) > 0 {
 		cond = " WHERE " + strings.Join(where, " AND ")
@@ -320,7 +390,10 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 		return Page{}, err
 	}
 	rows.Close()
-	return p, s.attachAircraft(ctx, p.Items)
+	if err := s.attachAircraft(ctx, p.Items); err != nil {
+		return Page{}, err
+	}
+	return p, s.attachTranscripts(ctx, p.Items)
 }
 
 // likePrefix is a LIKE pattern (escape character '\') matching the strings that start with s.

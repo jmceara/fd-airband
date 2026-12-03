@@ -341,3 +341,5 @@ body.embed main{padding-block:12px 16px}
 .sugg #sugPos{min-width:14em}
 .sugg .wr-hint{font-size:12px;color:var(--success)}
 .sugg .wr-err{font-size:12px;color:var(--danger)}
+/* transcript under the channel name (Activity) */
+.act-text{max-width:42ch;white-space:normal;line-height:1.35;margin-top:2px}

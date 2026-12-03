@@ -62,3 +62,26 @@ func TestStationValidation(t *testing.T) {
 		t.Error("the default has a station")
 	}
 }
+
+// transcription: threads, queue age, model names and language codes are validated; the zero values are the defaults.
+func TestTranscriptionValidation(t *testing.T) {
+	bad := []Transcription{{Mode: "local", Threads: -1}, {Mode: "local", Threads: 65}, {Mode: "local", MaxAgeH: 169},
+		{Mode: "local", Model: "Base Model"}, {Mode: "local", Language: "portuguese"}, {Mode: "remote"}}
+	for _, tr := range bad {
+		c := Default()
+		c.Transcription = tr
+		if c.Validate() == nil {
+			t.Errorf("accepted %+v", tr)
+		}
+	}
+	good := []Transcription{{Mode: "local", Model: "auto", Language: "auto"}, {Mode: "local", Model: "small", Language: "pt", Threads: 2, MaxAgeH: 12},
+		{Mode: "local", Model: "/opt/models/ggml-base-q5_1.bin", Binary: "/opt/whisper/whisper-server"},
+		{Mode: "remote", URL: "http://10.0.0.2:8080", Model: "large-v3"}, {Mode: "off"}}
+	for _, tr := range good {
+		c := Default()
+		c.Transcription = tr
+		if err := c.Validate(); err != nil {
+			t.Errorf("%+v: %v", tr, err)
+		}
+	}
+}

@@ -37,3 +37,5 @@
 | ffmpeg | LGPL/GPL | optional MP3 output (separate process) |
 | aplay (alsa-utils), ffplay | GPL / LGPL | sound card output (separate process) |
 | rtl_eeprom | GPL-2.0-or-later | giving a dongle its own serial (separate process) |
+| whisper.cpp (`whisper-server`) | MIT | voice transcription (separate process, installed by the operator) |
+| Whisper GGML models (`ggml-*.bin`) | MIT (OpenAI Whisper weights, converted by the whisper.cpp project) | voice transcription (data file read by whisper-server, installed by the operator) |

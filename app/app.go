@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/eeprom"
 	"git.jonis.com.br/jmaurin/fd-airband/engine"
 	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"git.jonis.com.br/jmaurin/fd-airband/transcribe"
 	"git.jonis.com.br/jmaurin/fd-airband/watch"
 	"git.jonis.com.br/jmaurin/fd-airband/web"
 	"git.jonis.com.br/jmaurin/fd-sdr/device"
@@ -87,6 +89,7 @@ type Receiver struct {
 	live   *output.LiveHub
 	mixers *output.Mixers
 	store  *activity.Store
+	trans  *transcribe.Service
 
 	watching  chan struct{} // closed when the airband.json watcher is up (tests)
 	cancel    context.CancelFunc
@@ -137,6 +140,9 @@ func New(o Options) (*Receiver, error) {
 	if corr := watch.NewCorrelator(o.Aircraft, r.Config); corr != nil {
 		lo.Aircraft = corr.Nearby
 	}
+	r.trans = transcribe.NewService(transcribe.ServiceOptions{Store: r.store, Config: r.Config, DataDir: o.DataDir,
+		Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
+	lo.Linked = r.trans.Linked
 	logger := activity.NewLogger(r.store, lo)
 
 	factories := output.StreamFactories(output.StreamOptions{Logf: o.Logf, Title: func(source string) string {
@@ -197,6 +203,7 @@ func New(o Options) (*Receiver, error) {
 		r.snips.SetEnabled(c.Watch.IQSnippet, c.Watch.IQSnippetMaxBytes())
 		r.mixers.Apply(c.Mixers, c.Channels)
 		r.live.SetCodec(c.Audio.StreamCodec)
+		r.trans.Apply(c)
 		return r.eng.Apply(c)
 	}
 	r.cfg = api.NewConfigStore(o.ConfigPath, initial, apply)
@@ -206,7 +213,7 @@ func New(o Options) (*Receiver, error) {
 
 	r.h, err = api.New(api.Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
 		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
-		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips,
+		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans,
 		Station: stationOf(o.Aircraft)})
 	if err != nil {
 		return fail(err)
@@ -224,6 +231,7 @@ func New(o Options) (*Receiver, error) {
 		r.goroutine(func() { defer unsubEmg(); emg.Run(ctx, evs) })
 	}
 	r.goroutine(func() { r.mgr.Run(ctx) })
+	r.goroutine(func() { r.trans.Run(ctx) })
 	r.goroutine(func() { r.followDevices(ctx) })
 	r.goroutine(func() {
 		err := config.Watch(ctx, o.ConfigPath, config.WatchOptions{
@@ -339,6 +347,9 @@ func (r *Receiver) Close() error {
 		case <-time.After(10 * time.Second):
 			r.o.Logf("airband: background goroutines did not stop within 10 s")
 		}
+		if r.trans != nil {
+			_ = r.trans.Close()
+		}
 		if r.mixers != nil {
 			r.mixers.Close()
 		}
@@ -364,4 +375,19 @@ func stationOf(src watch.AircraftSource) func() (lat, lon float64, ok bool) {
 		return s.Station
 	}
 	return nil
+}
+
+// engineDrops is the transcription budget's view of reception: the blocks every dongle lost (monotonic) and the
+// DSP load in cores.
+func (r *Receiver) engineDrops() (uint64, float64) {
+	if r.eng == nil {
+		return 0, 0
+	}
+	var drops uint64
+	var load float64
+	for _, d := range r.eng.Metrics().Devices {
+		drops += d.Dropped
+		load += d.Load.Total
+	}
+	return drops, load
 }

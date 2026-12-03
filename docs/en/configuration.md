@@ -38,7 +38,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `scan` | object | see below | Timing of the automatic scan. |
 | `mixers` | array | `[]` | Server-side mixers of several channels. |
 | `outputs` | array | `[]` | Where audio goes (recordings, Icecast, soundcard, UDP, pipe). |
-| `transcription` | object | off | Speech-to-text settings (read and validated; transcription is not available yet). |
+| `transcription` | object | off | Speech-to-text with Whisper (whisper.cpp), on this machine or on a server (see below). |
 | `watch` | object | see below | The automatic watches: emergency alerts, aircraft nearby, IQ snippets. |
 | `display` | object | absent = automatic | How the web interface draws the spectrum and the waterfall (see below). |
 | `station` | object | absent | Where the antenna is, `{"lat","lon","radius_km"?}` in decimal degrees (`lat` `-90..90`, `lon` `-180..180`, `radius_km` `0..300`, 0 or absent = 50 km): the centre of the nearby-airport suggestions. Absent = the host application's station position, when it gives one. Written by "Use this position" in the suggestions panel. |
@@ -185,15 +185,29 @@ Advanced mode.
 
 ## `transcription`
 
-Validated and kept in the file; transcription is not available yet.
+Each recorded transmission (a WAV file per transmission, see `outputs[]`) of the chosen channels is turned into text
+by whisper.cpp's HTTP server, `whisper-server`, which runs as a separate program. With `local` the receiver starts it
+itself at the lowest CPU and disk priority, listening on 127.0.0.1 only, with the threads the receiver leaves free;
+the queue holds at most 64 clips, one at a time, and pauses for a minute whenever reception loses a block or the
+whole CPU passes 85 %. The prompt of each clip carries the channel's name, radiotelephony vocabulary and the callsigns
+of the aircraft that were near (when the host application supplies them). With voice detection on (`watch.vad`), only
+transmissions that carried a voice are recorded, so only those are transcribed. Opus recordings and transmissions
+shorter than 0.4 s are skipped. Changes apply at once (the local server restarts).
+
+Installing whisper.cpp: build `whisper-server` from https://github.com/ggml-org/whisper.cpp (MIT; `cmake -B build &&
+cmake --build build --target whisper-server`) and put it, with a quantized model such as `ggml-tiny-q5_1.bin` from
+https://huggingface.co/ggerganov/whisper.cpp (MIT), in `<data>/whisper/` (models may go in `<data>/whisper/models/`).
 
 | Field | Type | Default | Validation | Description |
 |---|---|---|---|---|
 | `mode` | string | `"off"` | `off`, `local`, `remote` | Where speech-to-text runs. |
-| `model` | string | `"auto"` | - | Whisper model (`auto` = chosen per board). |
-| `language` | string | `"auto"` | - | Language hint. |
-| `channels` | array of string | `[]` | each an existing channel id | Channels to transcribe. |
-| `url` | string | `""` | **required** for `remote` | Remote engine. |
+| `model` | string | `"auto"` | a model name or a `.bin` file | `ggml-<name>-q5_1.bin` (or `ggml-<name>.bin`, `-q8_0`, `.en`) is looked for in `<data>/whisper/models`, `<data>/whisper` and the usual directories; `auto` picks one for the board (Raspberry Pi 4: `tiny`; Pi 5 and other 64-bit ARM: `base`; x86-64: `small`). |
+| `language` | string | `"auto"` | `auto` or a 2–3 letter code | The language spoken on the radio (`pt`, `en`, …). `auto` detects it on every clip (slower). |
+| `channels` | array of string | `[]` | each an existing channel id | Channels to transcribe; empty = all. |
+| `url` | string | `""` | **required** for `remote` | Whisper server, `http://host:port` (the form is posted to `/inference`) or a full endpoint URL. |
+| `binary` | string | absent | - | Path of `whisper-server`; absent = `<data>/whisper`, the usual directories and the PATH. |
+| `threads` | int | absent = automatic | `0..64` | Whisper threads; automatic = the cores the receiver leaves free, minus one (at least one). |
+| `max_age_h` | int | absent = `6` | `0..168` | Clips that waited longer than this in the queue are dropped (counted). |
 
 ## `display`
 
