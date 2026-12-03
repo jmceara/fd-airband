@@ -163,6 +163,8 @@ func (h *Handler) routes() {
 	r("GET discovery", h.getDiscovery)
 	r("DELETE discovery/{freq}", h.deleteDiscovery)
 	r("POST import/rtl-airband", h.postImportRTLAirband)
+	r("GET export", h.getExport)
+	r("POST import/config", h.postImportConfig)
 
 	r("GET ws/spectrum", h.wsSpectrum)
 	r("GET ws/audio", h.wsAudio)

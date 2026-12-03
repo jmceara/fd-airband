@@ -17,7 +17,7 @@ func TestSortedChannels(t *testing.T) {
 		{ID: "d", FreqHz: 121_500_000},
 		{ID: "a0", FreqHz: 118_000_000, Label: "Torre"},
 	}
-	got := sortedChannels(in)
+	got := config.SortedChannels(in)
 	var ids []string
 	for _, c := range got {
 		ids = append(ids, c.ID)
