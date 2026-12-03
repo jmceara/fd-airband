@@ -99,6 +99,11 @@ aparece como um dongle novo.
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
 - **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência, mixers e
+  — e **Copiar para outra máquina**: *Baixar arquivo* salva os canais (em ordem de frequência), as configurações, os mixers e
+  saídas e, se marcado, os dongles (casados pelo número de série) em um arquivo JSON; *Escolher um arquivo* carrega um, mostra o
+  que ele adicionaria, atualizaria e pularia, e só *Aplicar* grava (*Somar* atualiza o canal que tem a mesma frequência e modo;
+  *Substituir* troca as listas e pede confirmação). Senhas, saídas pipe e o login da web nunca vão no arquivo, e as saídas
+  importadas entram desligadas.
   transcrição de voz (onde roda, idioma, canais, palavras de alerta; uma linha diz se está pronta, transcrevendo ou em
   pausa porque a recepção precisa do processador). O texto aparece embaixo do nome do canal na **Atividade**, onde
   dá para buscar no texto e mostrar só as transmissões que têm texto. Quando uma transcrição contém uma palavra de

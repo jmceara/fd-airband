@@ -97,6 +97,11 @@ saved settings). To delete the saved settings of an unplugged dongle, press **Re
 - **Outputs:** create recordings, Icecast streams, sound card, UDP or command outputs, and tick which
   channels each one receives.
 - **Settings:** retention, browser audio quality, waterfall options, emergency channel, mixers and voice transcription
+  — and **Copy to another machine**: *Download file* saves the channels (in frequency order), the settings, the mixers and
+  outputs and, if ticked, the dongles (matched by serial number) as one JSON file; *Choose a file* loads one, shows what it would
+  add, update and skip, and only *Apply* saves it (*Add* updates a channel that has the same frequency and mode; *Replace* swaps
+  the lists and asks first). Passwords, pipe outputs and the web login are never in the file, and imported outputs arrive
+  switched off.
   (where it runs, language, channels, alert words; a line shows whether it is ready, transcribing or paused because
   reception needs the processor). Transcripts appear under the channel name in **Activity**, where you can search the
   text and show only the transmissions that have text. When a transcript contains an alert word (MAYDAY and PAN PAN

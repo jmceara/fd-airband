@@ -105,6 +105,7 @@
         init: function () {
           var self = this;
           AB.app.onTab(function (name) { if (name === "settings") self.load(); });
+          d.addEventListener("ab:config-changed", function () { self.load(); }); // a configuration imported from a file
           AB.channels.onChange(function () { self.syncChans(); });
           AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); self.trSt = trState(s && s.transcription);
             var vd = s && s.transcription && s.transcription.vocabulary_default;
