@@ -52,7 +52,8 @@ type Service struct {
 
 // Status is what GET status shows of the transcription.
 type Status struct {
-	Mode        string  `json:"mode"`             // off, local, remote
+	Mode        string  `json:"mode"`             // off, local, remote, auto
+	Engine      string  `json:"engine,omitempty"` // local or remote: what runs (auto picks one per board)
 	State       string  `json:"state"`            // off, idle, working, paused, unavailable
 	Reason      string  `json:"reason,omitempty"` // why paused/unavailable
 	Queue       int     `json:"queue"`
@@ -109,7 +110,7 @@ func NewService(o ServiceOptions) *Service {
 
 func defaultEngine(o ServiceOptions) func(t config.Transcription, f Found, threads int) Engine {
 	return func(t config.Transcription, f Found, threads int) Engine {
-		if t.Mode == "remote" {
+		if t.Mode == "remote" { // Apply resolves "auto" to local or remote before building the engine
 			return &Remote{URL: t.URL, Model: t.Model}
 		}
 		return NewLocal(LocalOptions{Binary: f.Binary, Model: f.Model, Name: f.Name, Threads: threads,
@@ -146,6 +147,7 @@ func (s *Service) Apply(c *config.Config) {
 		return
 	}
 	f := s.o.Detect(t.Binary, t.Model, s.o.DataDir)
+	eff := effectiveMode(t, f)
 	threads := t.Threads
 	if threads <= 0 {
 		threads = 1
@@ -155,11 +157,11 @@ func (s *Service) Apply(c *config.Config) {
 	}
 	s.found, s.threads = f, threads
 	s.st.Board, s.st.Suggest, s.st.Binary, s.st.ModelFound = f.Board, f.Suggest, f.Binary != "", f.Model != ""
-	s.st.Model, s.st.Threads, s.st.LastError = f.Name, threads, ""
-	if t.Mode == "remote" {
+	s.st.Model, s.st.Threads, s.st.LastError, s.st.Engine = f.Name, threads, "", eff
+	if eff == "remote" {
 		s.st.Model, s.st.Threads = t.Model, 0
 	}
-	if t.Mode == "local" {
+	if eff == "local" {
 		if err := f.errNotFound(); err != nil {
 			s.st.State, s.st.Reason = StateUnavailable, err.Error()
 		} else {
@@ -168,11 +170,31 @@ func (s *Service) Apply(c *config.Config) {
 	} else {
 		s.st.State, s.st.Reason = StateIdle, ""
 	}
-	s.eng = s.o.NewEngine(t, f, threads)
+	te := t
+	te.Mode = eff
+	s.eng = s.o.NewEngine(te, f, threads)
 	s.mu.Unlock()
 	closeEngine(old)
 	s.poke()
 }
+
+// effectiveMode resolves "auto": local where the board runs Whisper well enough and whisper-server and the model are
+// installed; else remote when an address is configured; else local (reported unavailable with what is missing).
+func effectiveMode(t config.Transcription, f Found) string {
+	if t.Mode != "auto" {
+		return t.Mode
+	}
+	if f.Suggest == "local" && f.errNotFound() == nil {
+		return "local"
+	}
+	if t.URL != "" {
+		return "remote"
+	}
+	return "local"
+}
+
+// active reports whether a mode transcribes.
+func active(mode string) bool { return mode == "local" || mode == "remote" || mode == "auto" }
 
 func closeEngine(e Engine) {
 	if c, ok := e.(interface{ Close() error }); ok {
@@ -203,7 +225,7 @@ func (s *Service) Linked(e activity.Entry) {
 	s.mu.Lock()
 	t := s.cfg
 	s.mu.Unlock()
-	if t.Mode != "local" && t.Mode != "remote" {
+	if !active(t.Mode) {
 		return
 	}
 	if len(t.Channels) > 0 && !contains(t.Channels, e.Channel) {
@@ -223,7 +245,7 @@ func (s *Service) Request(ctx context.Context, id int64) (int, error) {
 	s.mu.Lock()
 	mode := s.cfg.Mode
 	s.mu.Unlock()
-	if mode != "local" && mode != "remote" {
+	if !active(mode) {
 		return 0, ErrOff
 	}
 	e, err := s.o.Store.Get(ctx, id)

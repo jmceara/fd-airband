@@ -264,7 +264,7 @@ type PipeOut struct {
 
 // Transcription configures speech-to-text.
 type Transcription struct {
-	Mode     string   `json:"mode"`          // "off", "local", "remote"
+	Mode     string   `json:"mode"`          // "off", "local", "remote", "auto" (local or remote by board)
 	Model    string   `json:"model"`         // "auto", "tiny", "base", "small" or a model file (.bin)
 	Language string   `json:"language"`      // "auto" (or empty), "en", "pt", … (Whisper language codes)
 	Channels []string `json:"channels"`      // empty = every channel

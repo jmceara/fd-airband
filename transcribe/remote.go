@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -37,6 +38,11 @@ type Remote struct {
 	// MinCtx/50 s is encoded as MinCtx frames instead of Whisper's whole 30 s window (1500), which cuts the encoder's
 	// cost. 0 = DefaultMinCtx; 1500 or more = always the whole window. Much below 768 the text degrades (measured).
 	MinCtx int
+	// Retries is how many times a request that failed for the server's sake (connection refused or reset, timeout,
+	// HTTP 5xx/429) is sent again, after RetryDelay, then 3×RetryDelay, … (default 2; < 0 = never).
+	Retries int
+	// RetryDelay is the first wait before a retry (default 1 s).
+	RetryDelay time.Duration
 }
 
 // DefaultMinCtx is the default MinCtx: 768 frames (15.4 s).
@@ -57,8 +63,36 @@ func (r *Remote) endpoint() (string, error) {
 	return u.String(), nil
 }
 
-// Transcribe uploads the clip and parses the verbose_json answer.
+// Transcribe uploads the clip and parses the verbose_json answer, retrying what failed for the server's sake.
 func (r *Remote) Transcribe(ctx context.Context, c Clip) (Result, error) {
+	retries, delay := r.Retries, r.RetryDelay
+	if retries == 0 {
+		retries = 2
+	}
+	if delay <= 0 {
+		delay = time.Second
+	}
+	for attempt := 0; ; attempt++ {
+		res, err := r.once(ctx, c)
+		if err == nil || !errors.Is(err, ErrUnavailable) || attempt >= retries || ctx.Err() != nil {
+			return res, err
+		}
+		if _, bad := r.endpoint(); bad != nil {
+			return res, err // a malformed address never gets better
+		}
+		t := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return res, err
+		case <-t.C:
+		}
+		delay *= 3
+	}
+}
+
+// once is one request.
+func (r *Remote) once(ctx context.Context, c Clip) (Result, error) {
 	ep, err := r.endpoint()
 	if err != nil {
 		return Result{}, err

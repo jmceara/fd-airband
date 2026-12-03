@@ -200,11 +200,11 @@ https://huggingface.co/ggerganov/whisper.cpp (MIT), in `<data>/whisper/` (models
 
 | Field | Type | Default | Validation | Description |
 |---|---|---|---|---|
-| `mode` | string | `"off"` | `off`, `local`, `remote` | Where speech-to-text runs. |
+| `mode` | string | `"off"` | `off`, `local`, `remote`, `auto` | Where speech-to-text runs. `remote` sends each clip to `url` (retried twice when the server is busy or unreachable). `auto` runs it here when this board is fast enough (not a Raspberry Pi 3, a 32-bit board or fewer than 4 cores) and `whisper-server` and the model are installed, else on `url` when one is set. |
 | `model` | string | `"auto"` | a model name or a `.bin` file | `ggml-<name>-q5_1.bin` (or `ggml-<name>.bin`, `-q8_0`, `.en`) is looked for in `<data>/whisper/models`, `<data>/whisper` and the usual directories; `auto` picks one for the board (Raspberry Pi 4: `tiny`; Pi 5 and other 64-bit ARM: `base`; x86-64: `small`). |
 | `language` | string | `"auto"` | `auto` or a 2–3 letter code | The language spoken on the radio (`pt`, `en`, …). `auto` detects it on every clip (slower). |
 | `channels` | array of string | `[]` | each an existing channel id | Channels to transcribe; empty = all. |
-| `url` | string | `""` | **required** for `remote` | Whisper server, `http://host:port` (the form is posted to `/inference`) or a full endpoint URL. |
+| `url` | string | `""` | **required** for `remote`, optional for `auto` | Whisper server, `http://host:port` (the form is posted to `/inference`) or a full endpoint URL. Any whisper.cpp `whisper-server` works, for example `whisper-server -m ggml-small-q5_1.bin --host 0.0.0.0 --port 8080` on a faster computer. |
 | `binary` | string | absent | - | Path of `whisper-server`; absent = `<data>/whisper`, the usual directories and the PATH. |
 | `threads` | int | absent = automatic | `0..64` | Whisper threads; automatic = the cores the receiver leaves free, minus one (at least one). |
 | `max_age_h` | int | absent = `6` | `0..168` | Clips that waited longer than this in the queue are dropped (counted). |

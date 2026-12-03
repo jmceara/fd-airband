@@ -10,7 +10,8 @@
  *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs);
  *                in Advanced the switches of the automatic watches (watch.emergency, watch.aircraft + radius_km, watch.iq_snippet),
  *                each with its default (on, on + 50 km, off) left out of the file
- *   Transcription  transcription.{mode, model, language, channels, url} and the engine's state from GET status (transcription:
+ *   Transcription  transcription.{mode (local, remote, auto = by device), model, language, channels, url} and the engine's state
+ *                from GET status (transcription:
  *                off / idle / working / paused because reception needs the CPU / unavailable with the reason, counters, RTF)
  *   Mixers       the server-side mixers (mixers[]): input volume (gain_db), balance shown, "+ New mixer", delete
  *
@@ -31,14 +32,15 @@
   function trState(st) {
     if (!st || !st.mode || st.mode === "off") return null;
     var s = st.state, cls = s === "unavailable" || s === "paused" ? "warn" : "ok", key;
-    if (s === "unavailable") key = st.mode === "local" && !st.binary_found ? "set.tr_no_binary" : st.mode === "local" && !st.model_found ? "set.tr_no_model" : "set.tr_unavailable";
+    var local = (st.engine || st.mode) === "local";
+    if (s === "unavailable") key = local && !st.binary_found ? "set.tr_no_binary" : local && !st.model_found ? "set.tr_no_model" : "set.tr_unavailable";
     else if (s === "paused") key = st.reason === "cpu" ? "set.tr_paused_cpu" : "set.tr_paused_drops";
     else if (s === "working") key = "set.tr_working";
-    else key = "set.tr_idle";
+    else key = local ? "set.tr_idle" : "set.tr_idle_remote";
     var counts = AB.t("set.tr_counts", { done: st.done || 0, queue: st.queue || 0 });
     if (st.rtf) counts += " · " + AB.t("set.tr_rtf", { rtf: String(st.rtf).replace(".", ",") });
     return { cls: cls, text: AB.t(key, { model: st.model || "", error: st.last_error || "" }), counts: counts,
-      suggest: st.mode === "local" && st.suggest === "remote" };
+      suggest: st.mode === "local" && st.suggest === "remote", auto: st.mode === "auto" ? AB.t(local ? "set.tr_auto_local" : "set.tr_auto_remote") : "" };
   }
   var OUT_CHIP = { file: "set.chip_rec", icecast: "set.chip_icecast", soundcard: "set.chip_sound", udp: "set.chip_udp", pipe: "set.chip_pipe" };
 
@@ -220,7 +222,7 @@
           self.delId = "";
           this.write(function (cfg) { dropMixer(cfg, m.id); });
         },
-        get trUrlShown() { return this.tr.mode === "remote"; },
+        get trUrlShown() { return this.tr.mode === "remote" || this.tr.mode === "auto"; },
         langName: function (l) {
           void this.$store.app.i18n;
           return AB.t({ auto: "set.tr_lang_auto", pt: "set.tr_lang_pt", en: "set.tr_lang_en", es: "set.tr_lang_es" }[l] || "set.tr_lang_auto");

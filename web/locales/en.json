@@ -629,5 +629,9 @@
   "set.tr_lang_en": "English",
   "set.tr_lang_es": "Spanish",
   "set.tr_lang_hint": "The language spoken on the radio; Automatic detects it on every transmission (slower and less accurate).",
-  "act.text_title": "Automatic transcription, {conf}% confidence ({engine}): it may contain mistakes."
+  "act.text_title": "Automatic transcription, {conf}% confidence ({engine}): it may contain mistakes.",
+  "set.tr_auto_where": "Automatic: here if this device is fast enough, else the server",
+  "set.tr_idle_remote": "Ready (Whisper server)",
+  "set.tr_auto_local": "running on this device",
+  "set.tr_auto_remote": "running on the server"
 }

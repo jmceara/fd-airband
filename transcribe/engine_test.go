@@ -88,7 +88,7 @@ func TestRemoteTranscribe(t *testing.T) {
 
 	for code, want := range map[int]error{500: ErrUnavailable, 503: ErrUnavailable, 400: ErrClip} {
 		bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "x", code) }))
-		_, err := (&Remote{URL: bad.URL}).Transcribe(context.Background(), Clip{Path: wav})
+		_, err := (&Remote{URL: bad.URL, Retries: -1}).Transcribe(context.Background(), Clip{Path: wav})
 		bad.Close()
 		if !errors.Is(err, want) {
 			t.Errorf("HTTP %d: %v", code, err)

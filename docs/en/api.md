@@ -158,10 +158,11 @@ Both answer `503 no_snippets` where the receiver has no snippet capturer. A snip
 - `POST transcribe/{id}` queues that transmission now, whatever its channel: `202 {"queued": true, "position": n}`;
   `400 bad_id`, `404 not_found`, `409 transcription_off`, `409 no_recording`, `422 unsupported` (not a WAV recording),
   `503 no_transcription` (the host runs no engine).
-- `GET status` has `transcription`: `{"mode","state","reason","queue","done","failed","skipped","dropped_full",
+- `GET status` has `transcription`: `{"mode","engine","state","reason","queue","done","failed","skipped","dropped_full",
   "dropped_age","threads","rtf","model","binary_found","model_found","board","suggest","last_error"}`. `state` is `off`,
   `idle`, `working`, `paused` (`reason` `drops` or `cpu`: reception comes first) or `unavailable`; `rtf` is the mean
-  processing time over audio length; `suggest` is `remote` on boards too slow for Whisper.
+  processing time over audio length; `suggest` is `remote` on boards too slow for Whisper; `engine` is what runs (`local` or
+  `remote`, the choice of `auto`).
 
 ## Nearby airports
 

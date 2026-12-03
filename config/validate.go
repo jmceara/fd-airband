@@ -47,7 +47,7 @@ var (
 	nrModes       = set("", "off", "light", "medium", "strong")
 	outputTypes   = set("file", "icecast", "soundcard", "udp", "pipe")
 	fileFormats   = set("", "wav", "opus", "mp3")
-	transModes    = set("off", "local", "remote")
+	transModes    = set("off", "local", "remote", "auto")
 	codecs        = set("adpcm", "pcm16")
 )
 
@@ -254,7 +254,7 @@ func (c *Config) Validate() error {
 	}
 
 	if !transModes[c.Transcription.Mode] {
-		v.add("transcription.mode", "must be off, local or remote")
+		v.add("transcription.mode", "must be off, local, remote or auto")
 	}
 	if c.Transcription.Mode == "remote" && c.Transcription.URL == "" {
 		v.add("transcription.url", "required for mode remote")
