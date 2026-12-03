@@ -280,9 +280,9 @@ type Transcription struct {
 	Keywords []string `json:"keywords,omitempty"`
 	// KeywordsBuiltin: also alert on the emergency phrases (MAYDAY, PAN PAN). Absent = on.
 	KeywordsBuiltin *bool `json:"keywords_builtin,omitempty"`
-	// Vocabulary is the list of words the recogniser is told to expect (callsign names, ATC units, phraseology,
-	// the phonetic alphabet), most useful first; the end is cut when the prompt is full. Empty = the built-in
-	// list of the language.
+	// Vocabulary is what the recogniser is told to expect (units, airlines, phraseology, the phonetic alphabet) as
+	// groups, most useful first; each group is a sentence of the prompt (commas separate its words) and the end is
+	// cut when the prompt is full. Empty = the built-in groups of the language.
 	Vocabulary []string `json:"vocabulary,omitempty"`
 }
 
@@ -299,8 +299,8 @@ const (
 
 // Limits of Transcription.Vocabulary.
 const (
-	MaxVocabulary    = 120
-	MaxVocabularyLen = 40
+	MaxVocabulary    = 20  // groups
+	MaxVocabularyLen = 300 // characters of one group
 )
 
 // WatchSettings holds the switches of the automatic watch features. Every switch has a documented default and the

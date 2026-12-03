@@ -170,7 +170,7 @@
     var t = cfg.transcription || {};
     var ch = t.channels || [];
     return { mode: t.mode || "off", model: t.model || "auto", language: t.language || "auto", url: t.url || "", scope: ch.length ? "some" : "all",
-      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false, vocab: (t.vocabulary || []).join(", ") };
+      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false, vocab: (t.vocabulary || []).join("\n") };
   }
   // parseKeywords turns the alert words the operator typed (separated by commas, semicolons or lines) into the list the
   // configuration keeps: trimmed, without repeats (any case), at most 50 words of 40 characters.
@@ -184,13 +184,14 @@
     });
     return out;
   }
-  // parseVocabulary turns the recognition vocabulary the operator typed (commas, semicolons or lines) into the list the
-  // configuration keeps: trimmed, in the order written, without repeats (any case), at most 120 terms of 40 characters.
+  // parseVocabulary turns the recognition vocabulary the operator typed (one group per line; commas separate the words of
+  // a group) into the list the configuration keeps: trimmed, in the order written, without repeats (any case), at most 20
+  // groups of 300 characters.
   function parseVocabulary(text) {
     var seen = {}, out = [];
-    String(text || "").split(/[,;\n]+/).forEach(function (w) {
-      w = w.trim().slice(0, 40).trim();
-      if (!w || seen[w.toLowerCase()] || out.length >= 120) return;
+    String(text || "").split(/\n+/).forEach(function (w) {
+      w = w.trim().slice(0, 300).trim();
+      if (!w || seen[w.toLowerCase()] || out.length >= 20) return;
       seen[w.toLowerCase()] = true;
       out.push(w);
     });

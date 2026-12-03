@@ -648,6 +648,6 @@
   "set.tr_kw_builtin": "Always alert on MAYDAY and PAN PAN",
   "set.tr_kw_builtin_hint": "The distress and urgency calls of radiotelephony. Needs the transcription to be on.",
   "set.tr_vocab": "Words the recogniser should expect",
-  "set.tr_vocab_hint": "Names of units, airlines, phraseology and the phonetic alphabet, most useful first, separated by commas. The end of a long list is left out. Aircraft near the channel (ADS-B) are always added in front.",
+  "set.tr_vocab_hint": "One group per line, most useful first; commas separate the words of a group, and each group is read as a sentence. The end of a long list is left out. Aircraft near the channel (ADS-B) are always added in front.",
   "set.tr_vocab_reset": "Restore the built-in list"
 }

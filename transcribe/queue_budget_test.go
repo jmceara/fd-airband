@@ -97,7 +97,7 @@ func TestBudgetPausesForReception(t *testing.T) {
 
 func TestPromptHasVocabularyAndCallsigns(t *testing.T) {
 	p := Prompt("SBGR TWR", "pt", []string{"tam3054", "GLO1234", "tam3054", "", "AZU4567"})
-	for _, want := range []string{"SBGR TWR. ", "Aircraft: TAM3054, GLO1234, AZU4567.", "Torre", "Alfa, Bravo"} {
+	for _, want := range []string{"SBGR TWR. ", "Aircraft: TAM3054, GLO1234, AZU4567.", "Torre", "Alfa Bravo"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q: %s", want, p)
 		}
@@ -211,12 +211,12 @@ func TestServiceCapsAutomaticThreads(t *testing.T) {
 }
 
 func TestPromptWithVocabulary(t *testing.T) {
-	// the operator's terms replace the built-in list; callsigns still come first
-	p := PromptWith("SBBR TWR", "pt", []string{"GLO1234"}, []string{" Brasília ", "arremetida", "<b>", ""})
+	// the operator's groups replace the built-in ones; callsigns still come first; every group is a sentence
+	p := PromptWith("SBBR TWR", "pt", []string{"GLO1234"}, []string{" Brasília,  arremetida ", "Alfa Bravo", "<b>", ""})
 	if i, j := strings.Index(p, "Aircraft: GLO1234."), strings.Index(p, "Rádio do controle"); i < 0 || j < i {
 		t.Errorf("callsigns not before the header: %s", p)
 	}
-	for _, want := range []string{"Brasília, arremetida, b.", "Rádio do controle de tráfego aéreo. Brasília"} {
+	for _, want := range []string{"Rádio do controle de tráfego aéreo. Brasília, arremetida. Alfa Bravo. b."} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q: %s", want, p)
 		}
@@ -224,28 +224,26 @@ func TestPromptWithVocabulary(t *testing.T) {
 	if strings.Contains(p, "Torre") || strings.ContainsAny(p, "<>") {
 		t.Errorf("built-in list used or a term not cleaned: %s", p)
 	}
-	// no terms of his own: the built-in list of the language
-	if d := PromptWith("", "pt", nil, nil); !strings.Contains(d, "uno, dois, três, quatro, cinco, meia") {
-		t.Errorf("built-in list lacks the code numbers: %s", d)
+	// no groups of his own: the built-in ones, in the form measured on real clips (sentences, alphabet then numbers)
+	want := "Rádio do controle de tráfego aéreo. Torre, solo, controle, aproximação, centro. Pista, táxi, livre pouso, livre decolagem, mantenha, nível de voo, proa, suba, desça, transponder, ciente, afirmo, negativo, prossiga, chame. Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeu Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu. Uno dois três quatro cinco meia sete oito nove zero."
+	if d := PromptWith("", "pt", nil, nil); d != want {
+		t.Errorf("built-in prompt changed: %s", d)
 	}
-	// a long list is cut at a whole term and the prompt never passes the bound
-	var long []string
-	for i := 0; i < 120; i++ {
-		long = append(long, "Termo"+strings.Repeat("x", 30))
-	}
+	// a long group is cut at a word and the prompt never passes the bound
+	long := []string{strings.Repeat("termo, ", 100), "Outro grupo"}
 	q := PromptWith(strings.Repeat("L", 200), "pt", []string{"TAM3054"}, long)
-	if len(q) > maxPromptChars || !strings.HasSuffix(q, "x.") {
-		t.Errorf("%d chars, ends %q", len(q), q[len(q)-6:])
+	if len(q) > maxPromptChars || !strings.HasSuffix(q, "termo.") || strings.Contains(q, "Outro") {
+		t.Errorf("%d chars: %s", len(q), q)
 	}
 }
 
 func TestDefaultVocabularyIsACopyPerLanguage(t *testing.T) {
 	pt, en := DefaultVocabulary("pt"), DefaultVocabulary("auto")
-	if len(pt) < 30 || len(en) < 30 || pt[0] != "Torre" || en[0] != "Tower" {
-		t.Fatalf("pt %v en %v", pt[:2], en[:2])
+	if len(pt) != 4 || len(en) != 4 || !strings.HasPrefix(pt[0], "Torre") || !strings.HasPrefix(en[0], "Tower") {
+		t.Fatalf("pt %v en %v", pt, en)
 	}
 	pt[0] = "x"
-	if DefaultVocabulary("pt")[0] != "Torre" {
+	if !strings.HasPrefix(DefaultVocabulary("pt")[0], "Torre") {
 		t.Error("the built-in list can be changed from outside")
 	}
 	if got := len(PromptWith("", "pt", nil, nil)); got > maxPromptChars {

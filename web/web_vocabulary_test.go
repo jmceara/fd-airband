@@ -12,22 +12,22 @@ const vocabularyScript = b5Stub + `
 AB.app.show = () => {};
 load("freq.js", "config.js");
 const C = AB.config;
-out.parse = C.parseVocabulary(" Brasília, arremetida ;Brasília\nTAM,, " + "x".repeat(60));
-out.parseMany = C.parseVocabulary(Array.from({ length: 200 }, (_, i) => "w" + i).join(",")).length;
-out.parseEmpty = [C.parseVocabulary(""), C.parseVocabulary(undefined), C.parseVocabulary(" , ; ")];
-const def = ["Torre", "solo", "Gol"];
+out.parse = C.parseVocabulary(" Torre, solo "+"\n"+"alfa bravo\n\n"+"TORRE, SOLO\n" + "x".repeat(400));
+out.parseMany = C.parseVocabulary(Array.from({ length: 50 }, (_, i) => "w" + i).join("\n")).length;
+out.parseEmpty = [C.parseVocabulary(""), C.parseVocabulary(undefined), C.parseVocabulary(" \n  \n")];
+const def = ["Torre, solo", "Alfa Bravo"];
 const cfg = { transcription: { mode: "local", model: "tiny", channels: [] } };
 out.stateDefault = C.transcription(cfg).vocab;
 const base = { mode: "local", model: "tiny", scope: "all", channels: [] };
-C.applyTranscription(cfg, Object.assign({}, base, { vocab: "Brasília, arremetida, Torre", vocabDefault: def }));
+C.applyTranscription(cfg, Object.assign({}, base, { vocab: "Brasília, arremetida\nTorre, solo", vocabDefault: def }));
 out.stored = cfg.transcription.vocabulary;
 out.state = C.transcription(cfg).vocab;
-C.applyTranscription(cfg, Object.assign({}, base, { vocab: "torre, SOLO, gol", vocabDefault: def })); // the built-in list again, any case
+C.applyTranscription(cfg, Object.assign({}, base, { vocab: "torre, SOLO\nalfa bravo", vocabDefault: def })); // the built-in list again, any case
 out.sameAsDefault = cfg.transcription.vocabulary === undefined;
-C.applyTranscription(cfg, Object.assign({}, base, { vocab: "A, B", vocabDefault: def }));
+C.applyTranscription(cfg, Object.assign({}, base, { vocab: "A\nB", vocabDefault: def }));
 C.applyTranscription(cfg, Object.assign({}, base, { vocab: " ", vocabDefault: def }));
 out.emptied = cfg.transcription.vocabulary === undefined;
-C.applyTranscription(cfg, Object.assign({}, base, { vocab: "A, B", vocabDefault: def }));
+C.applyTranscription(cfg, Object.assign({}, base, { vocab: "A\nB", vocabDefault: def }));
 C.applyTranscription(cfg, base); // a caller that knows nothing of the vocabulary keeps it
 out.untouched = cfg.transcription.vocabulary;
 console.log(JSON.stringify(out));
@@ -36,12 +36,12 @@ console.log(JSON.stringify(out));
 func TestVocabularyUIRuntime(t *testing.T) {
 	got := runNode(t, vocabularyScript)
 	expect(t, got, map[string]any{
-		"parse":         []any{"Brasília", "arremetida", "TAM", strings.Repeat("x", 40)},
-		"parseMany":     float64(120),
+		"parse":         []any{"Torre, solo", "alfa bravo", strings.Repeat("x", 300)},
+		"parseMany":     float64(20),
 		"parseEmpty":    []any{[]any{}, []any{}, []any{}},
 		"stateDefault":  "",
-		"stored":        []any{"Brasília", "arremetida", "Torre"},
-		"state":         "Brasília, arremetida, Torre",
+		"stored":        []any{"Brasília, arremetida", "Torre, solo"},
+		"state":         "Brasília, arremetida" + "\n" + "Torre, solo",
 		"sameAsDefault": true,
 		"emptied":       true,
 		"untouched":     []any{"A", "B"},

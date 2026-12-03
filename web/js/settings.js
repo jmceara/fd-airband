@@ -108,7 +108,7 @@
           AB.channels.onChange(function () { self.syncChans(); });
           AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); self.trSt = trState(s && s.transcription);
             var vd = s && s.transcription && s.transcription.vocabulary_default;
-            if (vd && vd.length) { self.vocabDefault = vd; if (!self.tr.vocab) self.tr.vocab = vd.join(", "); } });
+            if (vd && vd.length) { self.vocabDefault = vd; if (!self.tr.vocab) self.tr.vocab = vd.join("\n"); } });
           this.duck = AB.mixer.ducking();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
@@ -137,7 +137,7 @@
           this.minutesList = options(AB.config.MINUTES, this.watch.minutes);
           var t = AB.config.transcription(cfg);
           if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
-          if (!t.vocab && this.vocabDefault.length) t.vocab = this.vocabDefault.join(", "); // the field shows the built-in list until the operator writes his own
+          if (!t.vocab && this.vocabDefault.length) t.vocab = this.vocabDefault.join("\n"); // the field shows the built-in list until the operator writes his own
           this.tr = t;
           this.drawMixers();
         },
@@ -195,7 +195,7 @@
             channels: self.tr.channels.slice(), kw: self.tr.kw, builtin: self.tr.builtin, vocab: self.tr.vocab, vocabDefault: self.vocabDefault };
           this.write(function (cfg) { AB.config.applyTranscription(cfg, v); });
         },
-        resetVocab: function () { this.tr.vocab = this.vocabDefault.join(", "); this.saveTranscription(); },
+        resetVocab: function () { this.tr.vocab = this.vocabDefault.join("\n"); this.saveTranscription(); },
         toggleTrChannel: function (id) {
           var i = this.tr.channels.indexOf(id);
           if (i < 0) this.tr.channels.push(id); else this.tr.channels.splice(i, 1);

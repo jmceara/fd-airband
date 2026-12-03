@@ -648,6 +648,6 @@
   "set.tr_kw_builtin": "Sempre alertar para MAYDAY e PAN PAN",
   "set.tr_kw_builtin_hint": "As chamadas de socorro e de urgência da radiotelefonia. Precisa da transcrição ligada.",
   "set.tr_vocab": "Palavras que o reconhecimento deve esperar",
-  "set.tr_vocab_hint": "Nomes de órgãos e companhias, fraseologia e o alfabeto fonético, as mais úteis primeiro, separados por vírgulas. O fim de uma lista longa fica de fora. As aeronaves próximas ao canal (ADS-B) entram sempre na frente.",
+  "set.tr_vocab_hint": "Um grupo por linha, o mais útil primeiro; vírgulas separam as palavras de um grupo e cada grupo é lido como uma frase. O fim de uma lista longa fica de fora. As aeronaves próximas ao canal (ADS-B) entram sempre na frente.",
   "set.tr_vocab_reset": "Restaurar a lista padrão"
 }

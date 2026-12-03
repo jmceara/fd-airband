@@ -285,7 +285,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	if n := len(c.Transcription.Vocabulary); n > MaxVocabulary {
-		v.add("transcription.vocabulary", "at most %d terms", MaxVocabulary)
+		v.add("transcription.vocabulary", "at most %d groups", MaxVocabulary)
 	}
 	for i, k := range c.Transcription.Vocabulary {
 		if k = strings.TrimSpace(k); k == "" || len([]rune(k)) > MaxVocabularyLen {
