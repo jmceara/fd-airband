@@ -345,6 +345,7 @@
   "set.port_sec_outputs": "Mixers e saídas (entram desligadas)",
   "set.port_sec_devices": "Dongles (casados pelo número de série)",
   "set.port_download": "Baixar arquivo",
+  "set.port_download_csv": "Canais em planilha (CSV)",
   "set.port_choose": "Escolher um arquivo…",
   "set.port_mode": "Como",
   "set.port_merge": "Somar ao que já existe (mesma frequência: atualiza)",

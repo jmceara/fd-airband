@@ -97,11 +97,6 @@ saved settings). To delete the saved settings of an unplugged dongle, press **Re
 - **Outputs:** create recordings, Icecast streams, sound card, UDP or command outputs, and tick which
   channels each one receives.
 - **Settings:** retention, browser audio quality, waterfall options, emergency channel, mixers and voice transcription
-  — and **Copy to another machine**: *Download file* saves the channels (in frequency order), the settings, the mixers and
-  outputs and, if ticked, the dongles (matched by serial number) as one JSON file; *Choose a file* loads one, shows what it would
-  add, update and skip, and only *Apply* saves it (*Add* updates a channel that has the same frequency and mode; *Replace* swaps
-  the lists and asks first). Passwords, pipe outputs and the web login are never in the file, and imported outputs arrive
-  switched off.
   (where it runs, language, channels, alert words; a line shows whether it is ready, transcribing or paused because
   reception needs the processor). Transcripts appear under the channel name in **Activity**, where you can search the
   text and show only the transmissions that have text. When a transcript contains an alert word (MAYDAY and PAN PAN
@@ -119,10 +114,19 @@ saved settings). To delete the saved settings of an unplugged dongle, press **Re
     ("118.875 MHz heard 12× today"), with Add (opens the channel form with the frequency) and Dismiss.
   - "Keep only openings with a voice" (off): an opening without a voice — an empty carrier, noise, a steady
     tone — is neither recorded nor listed in Activity. Each channel can say otherwise in its advanced
-    settings ("Voice detection"); emergency channels are never filtered.
+    settings ("Voice detection"); emergency channels are never filtered. With it on, "Least audio to count as a voice"
+    (1.5 s by default) drops an opening with less audio than that, and a frequency heard for less time is not suggested.
   - "Watch the noise floor (RF health)" (on, 6 dB within 10 minutes): when the noise of a dongle or a
     channel rises suddenly — new interference, a broken antenna, a dead amplifier — the status line says
     so and the dongle's card shows the rise next to its noise floor. Gain steps and new corrections are
     not mistaken for a fault.
+
+  **Copy to another machine** (Settings): *Download file* saves the channels (in frequency order), the settings, the mixers and
+  outputs and, if ticked, the dongles (matched by serial number) as one JSON file; *Choose a file* loads one, shows what it would
+  add, update and skip, and only *Apply* saves it (*Add* updates a channel that has the same frequency and mode; *Replace* swaps
+  the lists and asks first). Passwords, pipe outputs and the web login are never in the file, and imported outputs arrive
+  switched off. The channels alone can also be saved as a spreadsheet (*Channels as a spreadsheet (CSV)*: frequency, name, mode,
+  spacing, priority, squelch), and a CSV file chosen with *Choose a file* is loaded the same way, row by row; a bad row is
+  left out and named.
 
 If the channels spread wider than the receivers can see at once, the receiver scans between groups.

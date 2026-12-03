@@ -42,8 +42,9 @@
   }
   AB.portable = { query: query, counts: counts, fileName: fileName, check: check, SECTIONS: SECTIONS };
 
-  function download(name, text) {
-    var blob = new g.Blob([text], { type: "application/json" });
+  function csvName(dt) { return fileName(dt).replace("airband-config-", "airband-channels-").replace(/\.json$/, ".csv"); }
+  function download(name, text, type) {
+    var blob = new g.Blob([text], { type: type || "application/json" });
     var a = d.createElement("a");
     a.href = g.URL.createObjectURL(blob);
     a.download = name;
@@ -59,7 +60,7 @@
       return {
         exp: { channels: true, settings: true, outputs: true, devices: false },
         imp: { channels: true, settings: true, outputs: true, devices: false }, mode: "merge",
-        busy: false, err: "", msg: "", doc: null, name: "", report: null,
+        busy: false, err: "", msg: "", doc: null, name: "", report: null, csvText: null,
         get summary() {
           void this.$store.app.i18n;
           return this.report ? AB.t("set.port_summary", AB.portable.counts(this.report)) : "";
@@ -78,6 +79,16 @@
           }).then(null, function (e) { self.err = AB.t("set.port_err", { msg: (e && e.message) || "" }); }).then(function () { self.busy = false; });
         },
         pick: function () { this.$refs.file.click(); },
+        // the channel list as a spreadsheet file (frequency, name, mode, spacing, priority, squelch)
+        doExportCsv: function () {
+          var self = this;
+          if (self.busy) return;
+          self.err = ""; self.msg = ""; self.busy = true;
+          AB.api.getText("export?format=csv").then(function (text) {
+            download(csvName(), text, "text/csv");
+            self.msg = AB.t("set.port_exported");
+          }).then(null, function (e) { self.err = AB.t("set.port_err", { msg: (e && e.message) || "" }); }).then(function () { self.busy = false; });
+        },
         cancel: function () { this.doc = null; this.report = null; this.name = ""; this.err = ""; },
         // preview reads the file and asks for a dry run: nothing is saved
         load: function (ev) {
@@ -85,6 +96,8 @@
           ev.target.value = "";
           if (!file) return;
           self.cancel(); self.msg = "";
+          if (/\.csv$/i.test(file.name) || file.type === "text/csv") { self.csvText = null; return file.text().then(function (text) { self.csvText = text; self.name = file.name; self.doc = { format: "airband-config", version: 1, sections: ["channels"] }; self.imp = { channels: true, settings: false, outputs: false, devices: false }; return self.preview(); }).then(null, function (e) { self.err = AB.t("set.port_err", { msg: (e && e.message) || "" }); }); }
+          self.csvText = null;
           file.text().then(function (text) {
             var doc;
             try { doc = JSON.parse(text); } catch (e) { self.err = AB.t("set.port_err_json"); return null; }
@@ -96,12 +109,18 @@
             return self.preview();
           }).then(null, function (e) { self.err = AB.t("set.port_err", { msg: (e && e.message) || "" }); });
         },
+        // send posts the file to the dry run or the real import: JSON to import/config, a CSV to import/channels-csv
+        send: function (apply) {
+          var q = query(picked(this.imp), this.mode, apply);
+          if (this.csvText != null) return AB.api.postText("import/channels-csv" + q.replace(/[?&]sections=[^&]*/, "").replace(/^&/, "?"), this.csvText);
+          return AB.api.post("import/config" + q, this.doc);
+        },
         has: function (s) { return !!this.doc && (this.doc.sections || []).indexOf(s) >= 0; },
         preview: function () {
           var self = this;
           if (!self.doc || self.noneImp) { self.report = null; return Promise.resolve(); }
           self.busy = true; self.err = "";
-          return AB.api.post("import/config" + query(picked(self.imp), self.mode, false), self.doc).then(function (r) {
+          return self.send(false).then(function (r) {
             self.report = r.report;
           }, function (e) { self.report = null; self.err = AB.t("set.port_err", { msg: e && e.fields && e.fields.length ? e.fields.map(function (x) { return x.msg; }).join("; ") : (e && e.message) || "" }); })
             .then(function () { self.busy = false; });
@@ -111,7 +130,7 @@
           if (!self.canApply) return;
           if (self.mode === "replace" && !g.confirm(AB.t("set.port_confirm_replace"))) return;
           self.busy = true; self.err = "";
-          AB.api.post("import/config" + query(picked(self.imp), self.mode, true), self.doc).then(function () {
+          self.send(true).then(function () {
             self.msg = AB.t("set.port_done", AB.portable.counts(self.report));
             self.cancel();
             if (AB.channels) AB.channels.reload();

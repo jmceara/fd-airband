@@ -93,3 +93,46 @@ func TestHTTP_ImportConfig(t *testing.T) {
 	r.expect("POST", "import/config?mode=sideways", string(doc), http.StatusBadRequest)
 	r.expect("POST", "import/config?sections=nope", string(doc), http.StatusBadRequest)
 }
+
+// GET export?format=csv and POST import/channels-csv: the spreadsheet form of the channel list, merged like the JSON.
+func TestHTTP_ChannelsCSV(t *testing.T) {
+	src := newRig(t, rigOpts{initial: exportRigConfig()})
+	got := src.expect2("GET", "export?format=csv")
+	if !strings.HasPrefix(got.ct, "text/csv") || !strings.Contains(got.hdr.Get("Content-Disposition"), "airband-channels-") ||
+		!strings.HasPrefix(string(got.body), "freq_mhz,name,mode,spacing,priority,squelch\n118.1,") {
+		t.Fatalf("csv: %q %q %s", got.ct, got.hdr.Get("Content-Disposition"), got.body)
+	}
+
+	r := newRig(t, rigOpts{})
+	var dry portableReply
+	res := r.postText("import/channels-csv", "Freq;Nome\n118,1;Torre\nabc;x\n121,9;Solo\n")
+	if res.code != http.StatusOK {
+		t.Fatalf("dry run: %d %s", res.code, res.body)
+	}
+	res.json(t, &dry)
+	if dry.Applied || len(dry.Report.Added) != 2 || len(dry.Report.Notes) != 1 || len(r.cfg.Current().Channels) != 0 {
+		t.Fatalf("dry run %+v", dry.Report)
+	}
+	if res := r.postText("import/channels-csv?apply=true", string(got.body)); res.code != http.StatusOK {
+		t.Fatalf("apply: %d %s", res.code, res.body)
+	}
+	if n := len(r.cfg.Current().Channels); n != 2 {
+		t.Fatalf("%d channels after the import", n)
+	}
+	if res := r.postText("import/channels-csv?apply=true", string(got.body)); res.code != http.StatusConflict {
+		t.Fatalf("again: %d %s", res.code, res.body)
+	}
+	if res := r.postText("import/channels-csv", "name\nTorre\n"); res.code != http.StatusBadRequest {
+		t.Fatalf("no frequency column: %d", res.code)
+	}
+}
+
+// expect2 is a plain GET returning the raw answer (any content type).
+func (r *rig) expect2(method, path string) resp {
+	r.t.Helper()
+	got := r.do(method, path, nil)
+	if got.code != http.StatusOK {
+		r.t.Fatalf("%s %s: %d %s", method, path, got.code, got.body)
+	}
+	return got
+}

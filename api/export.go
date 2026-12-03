@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +26,10 @@ func sectionsOf(r *http.Request) []string {
 // settings and outputs (default: channels, settings, outputs). Secrets, pipe outputs and program paths are never in
 // it; what was left out is listed in the X-Export-Notes header (JSON) for the interface.
 func (h *Handler) getExport(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("format") == "csv" {
+		h.writeChannelsCSV(w)
+		return
+	}
 	p, notes, err := config.ExportPortable(h.o.Config.Current(), sectionsOf(r), time.Now())
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_sections", err.Error())
@@ -84,6 +89,11 @@ func (h *Handler) postImportConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_document", err.Error())
 		return
 	}
+	h.importPortable(w, r, &doc, nil)
+}
+
+// importPortable merges doc as the query says (see postImportConfig); extra are notes of the reading step.
+func (h *Handler) importPortable(w http.ResponseWriter, r *http.Request, doc *config.Portable, extra []config.ImportNote) {
 	q := r.URL.Query()
 	mode := q.Get("mode")
 	if mode != "" && mode != "merge" && mode != "replace" {
@@ -92,9 +102,10 @@ func (h *Handler) postImportConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	opt := config.PortableOptions{Sections: sectionsOf(r), Replace: mode == "replace", Present: h.presentFunc()}
 	var rep config.PortableReport
+	var err error
 	if q.Get("apply") != "true" {
 		next := cloneConfig(h.o.Config.Current())
-		if rep, err = next.MergePortable(&doc, opt); err != nil {
+		if rep, err = next.MergePortable(doc, opt); err != nil {
 			writeError(w, http.StatusBadRequest, "bad_sections", err.Error())
 			return
 		}
@@ -103,12 +114,13 @@ func (h *Handler) postImportConfig(w http.ResponseWriter, r *http.Request) {
 			writeUpdateError(w, err)
 			return
 		}
+		rep.Notes = append(slices.Clone(extra), rep.Notes...)
 		writeJSON(w, http.StatusOK, portableReply{Report: rep, Config: next.Public()})
 		return
 	}
 	next, err := h.o.Config.Update(func(c *config.Config) error {
 		var e error
-		if rep, e = c.MergePortable(&doc, opt); e != nil {
+		if rep, e = c.MergePortable(doc, opt); e != nil {
 			return &httpError{status: http.StatusBadRequest, code: "bad_sections", msg: e.Error()}
 		}
 		if !rep.Changed {
@@ -124,8 +136,34 @@ func (h *Handler) postImportConfig(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.o.Logf("airband import: %v", err)
 	}
+	rep.Notes = append(slices.Clone(extra), rep.Notes...)
 	writeJSON(w, http.StatusOK, portableReply{Applied: true, Report: rep, Config: next.Public()})
 }
 
 // maxImportBody bounds a portable document (a few hundred channels are about 200 KB).
 const maxImportBody = 4 << 20
+
+// writeChannelsCSV serves the channel list as CSV (GET export?format=csv, handled by getExport).
+func (h *Handler) writeChannelsCSV(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="airband-channels-`+time.Now().Format("2006-01-02")+`.csv"`)
+	_, _ = w.Write(config.ExportChannelsCSV(h.o.Config.Current().Channels))
+}
+
+// postImportChannelsCSV reads a channel list from CSV (the body, text/csv or text/plain) and merges it like
+// import/config does (same query: apply, mode); only the channel list is touched.
+func (h *Handler) postImportChannelsCSV(w http.ResponseWriter, r *http.Request) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImportBody))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "too_large", err.Error())
+		return
+	}
+	chs, notes, err := config.ParseChannelsCSV(data)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_csv", err.Error())
+		return
+	}
+	doc := config.Portable{Format: config.PortableFormat, Version: config.PortableVersion,
+		Sections: []string{config.SectionChannels}, Channels: chs}
+	h.importPortable(w, r, &doc, notes)
+}

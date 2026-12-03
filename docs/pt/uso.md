@@ -99,11 +99,6 @@ aparece como um dongle novo.
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
 - **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência, mixers e
-  — e **Copiar para outra máquina**: *Baixar arquivo* salva os canais (em ordem de frequência), as configurações, os mixers e
-  saídas e, se marcado, os dongles (casados pelo número de série) em um arquivo JSON; *Escolher um arquivo* carrega um, mostra o
-  que ele adicionaria, atualizaria e pularia, e só *Aplicar* grava (*Somar* atualiza o canal que tem a mesma frequência e modo;
-  *Substituir* troca as listas e pede confirmação). Senhas, saídas pipe e o login da web nunca vão no arquivo, e as saídas
-  importadas entram desligadas.
   transcrição de voz (onde roda, idioma, canais, palavras de alerta; uma linha diz se está pronta, transcrevendo ou em
   pausa porque a recepção precisa do processador). O texto aparece embaixo do nome do canal na **Atividade**, onde
   dá para buscar no texto e mostrar só as transmissões que têm texto. Quando uma transcrição contém uma palavra de
@@ -121,11 +116,20 @@ aparece como um dongle novo.
     hoje"), com Adicionar (abre o formulário do canal com a frequência) e Dispensar.
   - "Só aberturas com voz" (desligado): uma abertura sem voz — portadora vazia, ruído, tom contínuo — não é
     gravada nem aparece na Atividade. Cada canal pode dizer o contrário nas configurações avançadas dele
-    ("Detecção de voz"); canais de emergência nunca são filtrados.
+    ("Detecção de voz"); canais de emergência nunca são filtrados. Com ele ligado, "Áudio mínimo para contar como voz"
+    (1,5 s por padrão) descarta a abertura com menos áudio que isso, e uma frequência ouvida por menos tempo não é sugerida.
   - "Vigiar o piso de ruído (saúde de RF)" (ligado, 6 dB em 10 minutos): quando o ruído de um dongle ou de um
     canal sobe de repente — interferência nova, antena com defeito, amplificador queimado — a linha de status
     avisa e o cartão do dongle mostra a subida ao lado do piso de ruído. Passos de ganho e correções novas não
     são confundidos com defeito.
+
+  **Copiar para outra máquina** (Ajustes): *Baixar arquivo* salva os canais (em ordem de frequência), as configurações, os mixers e
+  saídas e, se marcado, os dongles (casados pelo número de série) em um arquivo JSON; *Escolher um arquivo* carrega um, mostra o
+  que ele adicionaria, atualizaria e pularia, e só *Aplicar* grava (*Somar* atualiza o canal que tem a mesma frequência e modo;
+  *Substituir* troca as listas e pede confirmação). Senhas, saídas pipe e o login da web nunca vão no arquivo, e as saídas
+  importadas entram desligadas. Só os canais também podem ir para uma planilha (*Canais em planilha (CSV)*: frequência, nome,
+  modo, espaçamento, prioridade, squelch), e um arquivo CSV escolhido em *Escolher um arquivo* é carregado do mesmo jeito,
+  linha a linha; a linha ruim é pulada e citada.
 
 Se os canais ocuparem uma faixa maior do que os receptores enxergam de uma vez, o receptor faz varredura
 entre grupos.

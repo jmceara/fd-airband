@@ -508,9 +508,9 @@
               <label class="small"><input type="checkbox" x-model="exp.settings"> <span data-i18n="set.port_sec_settings">Settings (scan, alerts, transcription, audio)</span></label>
               <label class="small"><input type="checkbox" x-model="exp.outputs"> <span data-i18n="set.port_sec_outputs">Mixers and outputs (they arrive switched off)</span></label>
               <label class="small"><input type="checkbox" x-model="exp.devices"> <span data-i18n="set.port_sec_devices">Dongles (matched by serial number)</span></label>
-              <div class="row"><button class="btn sm primary" type="button" :disabled="busy || none" @click="doExport()" data-i18n="set.port_download">Download file</button></div></div>
+              <div class="row"><button class="btn sm primary" type="button" :disabled="busy || none" @click="doExport()" data-i18n="set.port_download">Download file</button><button class="btn sm" type="button" :disabled="busy" @click="doExportCsv()" data-i18n="set.port_download_csv">Channels as a spreadsheet (CSV)</button></div></div>
             <div class="stack" style="gap:6px"><b class="small" data-i18n="set.port_import">Import</b>
-              <input type="file" x-ref="file" accept=".json,application/json" hidden @change="load($event)">
+              <input type="file" x-ref="file" accept=".json,.csv,application/json,text/csv" hidden @change="load($event)">
               <div class="row"><button class="btn sm" type="button" :disabled="busy" @click="pick()" data-i18n="set.port_choose">Choose a file…</button><span class="small muted mono" x-text="name"></span></div>
               <div class="stack" x-show="doc" style="display:none;gap:6px">
                 <template x-for="s in ['channels','settings','outputs','devices']" :key="s"><label class="small" x-show="has(s)"><input type="checkbox" x-model="imp[s]" @change="preview()"> <span x-text="$t('set.port_sec_' + s)"></span></label></template>

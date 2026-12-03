@@ -33,7 +33,7 @@ func TestPortableRuntime(t *testing.T) {
 
 func TestPortableMarkup(t *testing.T) {
 	html := readAll(t)["index.html"]
-	for _, want := range []string{`x-data="abPortable"`, `src="js/portable.js"`, `@click="doExport()"`, `@click="apply()"`, `x-model="mode"`,
+	for _, want := range []string{`x-data="abPortable"`, `src="js/portable.js"`, `@click="doExport()"`, `@click="doExportCsv()"`, `.csv,application/json,text/csv"`, `@click="apply()"`, `x-model="mode"`,
 		`type="file" x-ref="file"`, `data-i18n="set.port_title"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)

@@ -345,6 +345,7 @@
   "set.port_sec_outputs": "Mixers and outputs (they arrive switched off)",
   "set.port_sec_devices": "Dongles (matched by serial number)",
   "set.port_download": "Download file",
+  "set.port_download_csv": "Channels as a spreadsheet (CSV)",
   "set.port_choose": "Choose a file…",
   "set.port_mode": "How",
   "set.port_merge": "Add to what is here (same frequency: update it)",

@@ -165,6 +165,7 @@ func (h *Handler) routes() {
 	r("POST import/rtl-airband", h.postImportRTLAirband)
 	r("GET export", h.getExport)
 	r("POST import/config", h.postImportConfig)
+	r("POST import/channels-csv", h.postImportChannelsCSV)
 
 	r("GET ws/spectrum", h.wsSpectrum)
 	r("GET ws/audio", h.wsAudio)

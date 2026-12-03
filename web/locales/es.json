@@ -345,6 +345,7 @@
   "set.port_sec_outputs": "Mezcladores y salidas (entran apagadas)",
   "set.port_sec_devices": "Dongles (por número de serie)",
   "set.port_download": "Descargar archivo",
+  "set.port_download_csv": "Canales en hoja de cálculo (CSV)",
   "set.port_choose": "Elegir un archivo…",
   "set.port_mode": "Cómo",
   "set.port_merge": "Añadir a lo que hay (misma frecuencia: se actualiza)",

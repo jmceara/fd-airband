@@ -36,19 +36,23 @@
     return e;
   }
 
-  // call performs one request and resolves with the decoded JSON (null for 204 or an empty body).
-  function call(method, path, body) {
-    var opt = { method: method, credentials: "same-origin", headers: { Accept: "application/json" } };
+  // call performs one request and resolves with the decoded JSON (null for 204 or an empty body). raw = {type, text}: a
+  // text body of that Content-Type, and/or (text true) the answer as text (a CSV file) instead of JSON.
+  function call(method, path, body, raw) {
+    var opt = { method: method, credentials: "same-origin", headers: { Accept: raw && raw.text ? "*/*" : "application/json" } };
     var tok = hostToken();
     if (tok) opt.headers.Authorization = "Bearer " + tok;
-    if (body !== undefined) {
+    if (body !== undefined && raw && raw.type) {
+      opt.headers["Content-Type"] = raw.type;
+      opt.body = body;
+    } else if (body !== undefined) {
       opt.headers["Content-Type"] = "application/json";
       opt.body = JSON.stringify(body);
     }
     return g.fetch(url(path), opt).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;
-        if (txt) {
+        if (txt && !(raw && raw.text && r.ok)) {
           try { data = JSON.parse(txt); } catch (e) { data = null; }
         }
         if (!r.ok) {
@@ -58,7 +62,7 @@
           }
           throw fail(r.status, data);
         }
-        return data;
+        return raw && raw.text ? txt : data;
       });
     });
   }
@@ -74,6 +78,9 @@
     get: function (path) { return call("GET", path); },
     post: function (path, body) { return call("POST", path, body === undefined ? {} : body); },
     put: function (path, body) { return call("PUT", path, body); },
-    del: function (path) { return call("DELETE", path); }
+    del: function (path) { return call("DELETE", path); },
+    // getText: the answer as text (a CSV download); postText: a text body (a CSV file) with its Content-Type, JSON answer
+    getText: function (path) { return call("GET", path, undefined, { text: true }); },
+    postText: function (path, text, type) { return call("POST", path, text, { type: type || "text/csv; charset=utf-8" }); }
   };
 })(window);
