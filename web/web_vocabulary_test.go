@@ -75,7 +75,7 @@ func TestVocabularyUIMarkup(t *testing.T) {
 func TestTranscriptLegendMarkup(t *testing.T) {
 	all := readAll(t)
 	html := all["index.html"]
-	for _, k := range []string{"act.tx_legend", "act.tx_title", "act.tx_rec", "act.tx_air", "act.tx_fix", "act.tx_note"} {
+	for _, k := range []string{"act.tx_legend", "act.tx_title", "act.tx_rec", "act.tx_air", "act.tx_fix", "act.tx_fix_call", "act.tx_note", "set.tr_vocab_hint2", "set.tr_correct_hint2"} {
 		if !strings.Contains(html, `data-i18n="`+k+`"`) {
 			t.Errorf("index.html lacks %s", k)
 		}
@@ -83,6 +83,12 @@ func TestTranscriptLegendMarkup(t *testing.T) {
 			if !strings.Contains(all["locales/"+l+".json"], `"`+k+`"`) {
 				t.Errorf("%s lacks %s", l, k)
 			}
+		}
+	}
+	// what depends on an aircraft source is hidden where the host has none (the stand-alone receiver)
+	for _, k := range []string{"act.tx_air", "act.tx_fix_call", "act.tx_note", "set.tr_vocab_hint2", "set.tr_correct_hint2"} {
+		if !strings.Contains(html, `x-show="acSource" style="display:none" data-i18n="`+k+`"`) {
+			t.Errorf("%s is not shown only with an aircraft source", k)
 		}
 	}
 	if !strings.Contains(html, "<details><summary") {

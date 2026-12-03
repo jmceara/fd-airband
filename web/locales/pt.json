@@ -648,14 +648,17 @@
   "set.tr_kw_builtin": "Sempre alertar para MAYDAY e PAN PAN",
   "set.tr_kw_builtin_hint": "As chamadas de socorro e de urgência da radiotelefonia. Precisa da transcrição ligada.",
   "set.tr_vocab": "Palavras que o reconhecimento deve esperar",
-  "set.tr_vocab_hint": "Um grupo por linha, o mais útil primeiro; vírgulas separam as palavras de um grupo e cada grupo é lido como uma frase. O fim de uma lista longa fica de fora. As aeronaves próximas ao canal (ADS-B) entram sempre na frente.",
+  "set.tr_vocab_hint": "Um grupo por linha, o mais útil primeiro; vírgulas separam as palavras de um grupo e cada grupo é lido como uma frase. O fim de uma lista longa fica de fora.",
   "set.tr_vocab_reset": "Restaurar a lista padrão",
   "set.tr_correct": "Arrumar números e indicativos no texto",
-  "set.tr_correct_hint": "Escreve os números do rádio em dígitos (quatro meia nove cinco vira 4695) e, quando uma aeronave perto do canal tem um indicativo quase igual, usa o dela. As palavras nunca são reescritas.",
+  "set.tr_correct_hint": "Escreve os números do rádio em dígitos (quatro meia nove cinco vira 4695) e o alfabeto fonético em letras. As palavras nunca são reescritas.",
   "act.tx_legend": "O texto vem do reconhecimento de voz, e partes dele podem ter sido alteradas pelo ajuste automático descrito abaixo.",
   "act.tx_title": "Como o texto é feito e o que o software decide",
   "act.tx_rec": "Reconhecimento: a gravação vira texto por um modelo de reconhecimento de voz. Em rádio com ruído ele pode errar, principalmente em indicativos e números. Ele é guiado por uma lista de palavras de rádio (Configurações, Transcrição de voz).",
   "act.tx_air": "Aeronaves próximas: quando o equipamento conhece a posição das aeronaves (ADS-B), os indicativos das que estavam perto do canal quando a transmissão começou são passados ao reconhecimento como dicas e usados para corrigir o texto. Sem aeronave próxima, ou sem fonte ADS-B, não há dica nem correção de indicativo; o ajuste de números abaixo continua valendo.",
-  "act.tx_fix": "O ajuste pode ser desligado em Configurações. Ele escreve os números de rádio em dígitos quando dois ou mais vêm em sequência (quatro meia nove cinco vira 4695; um \"uno\" ou \"meia\" sozinho continua palavra), escreve três ou mais palavras do alfabeto fonético como letras (Papa Romeu Fox Victor Charlie vira PR-FVC) e troca uma companhia com número, ou uma matrícula, só quando ela está a um caractere de exatamente uma aeronave que estava por perto. Nunca escolhe entre duas aeronaves e nunca reescreve as outras palavras. O texto original fica apenas no log.",
-  "act.tx_note": "Uma aeronave próxima é um indício de quem pode ter falado, nunca uma confirmação: um indicativo corrigido é o candidato mais próximo, não uma prova."
+  "act.tx_fix": "O ajuste pode ser desligado em Configurações. Ele escreve os números de rádio em dígitos quando dois ou mais vêm em sequência (quatro meia nove cinco vira 4695; um \"uno\" ou \"meia\" sozinho continua palavra) e escreve três ou mais palavras do alfabeto fonético como letras (Papa Romeu Fox Victor Charlie vira PR-FVC). Nunca reescreve as outras palavras. O texto original fica apenas no log.",
+  "act.tx_note": "Uma aeronave próxima é um indício de quem pode ter falado, nunca uma confirmação: um indicativo corrigido é o candidato mais próximo, não uma prova.",
+  "act.tx_fix_call": "Ele também troca uma companhia com número, ou uma matrícula, mas só quando ela está a um caractere de exatamente uma aeronave que estava por perto. Nunca escolhe entre duas aeronaves.",
+  "set.tr_vocab_hint2": "As aeronaves próximas ao canal (ADS-B) entram sempre na frente.",
+  "set.tr_correct_hint2": "Quando uma aeronave perto do canal tem um indicativo quase igual, usa o dela."
 }

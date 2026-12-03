@@ -648,14 +648,17 @@
   "set.tr_kw_builtin": "Always alert on MAYDAY and PAN PAN",
   "set.tr_kw_builtin_hint": "The distress and urgency calls of radiotelephony. Needs the transcription to be on.",
   "set.tr_vocab": "Words the recogniser should expect",
-  "set.tr_vocab_hint": "One group per line, most useful first; commas separate the words of a group, and each group is read as a sentence. The end of a long list is left out. Aircraft near the channel (ADS-B) are always added in front.",
+  "set.tr_vocab_hint": "One group per line, most useful first; commas separate the words of a group, and each group is read as a sentence. The end of a long list is left out.",
   "set.tr_vocab_reset": "Restore the built-in list",
   "set.tr_correct": "Tidy numbers and callsigns in the text",
-  "set.tr_correct_hint": "Writes the radio numbers as digits (four six nine five becomes 4695) and, when an aircraft near the channel has almost the same callsign, uses its callsign. The words are never rewritten.",
+  "set.tr_correct_hint": "Writes the radio numbers as digits (four six nine five becomes 4695) and the phonetic alphabet as letters. The words are never rewritten.",
   "act.tx_legend": "The text comes from speech recognition, and parts of it may have been changed by the tidy-up described below.",
   "act.tx_title": "How the text is made and what the software decides",
   "act.tx_rec": "Recognition: the recording is turned into text by a speech-recognition model. On noisy radio it can be wrong, mostly on callsigns and numbers. It is guided by a list of radio words (Settings, Voice transcription).",
   "act.tx_air": "Aircraft nearby: when the host knows aircraft positions (ADS-B), the callsigns of the aircraft that were near the channel when the transmission began are given to the recogniser as hints and are used to fix the text. With no aircraft nearby, or without an ADS-B source, there is no callsign hint and no callsign fix; the number tidy-up below still works.",
-  "act.tx_fix": "The tidy-up can be turned off in Settings. It writes radio numbers as digits when two or more come in a row (four six nine five becomes 4695; a lone \"one\" or \"six\" stays a word), writes three or more phonetic-alphabet words as letters (Papa Romeu Fox Victor Charlie becomes PR-FVC), and replaces an airline name plus number, or a registration, only when it is one character away from exactly one aircraft that was nearby. It never chooses between two aircraft and never rewrites other words. The original text is kept only in the log.",
-  "act.tx_note": "A nearby aircraft is an indication of who may have spoken, never a confirmation: a corrected callsign is the nearest candidate, not proof."
+  "act.tx_fix": "The tidy-up can be turned off in Settings. It writes radio numbers as digits when two or more come in a row (four six nine five becomes 4695; a lone \"one\" or \"six\" stays a word) and writes three or more phonetic-alphabet words as letters (Papa Romeu Fox Victor Charlie becomes PR-FVC). It never rewrites other words. The original text is kept only in the log.",
+  "act.tx_note": "A nearby aircraft is an indication of who may have spoken, never a confirmation: a corrected callsign is the nearest candidate, not proof.",
+  "act.tx_fix_call": "It also replaces an airline name plus number, or a registration, but only when it is one character away from exactly one aircraft that was nearby. It never chooses between two aircraft.",
+  "set.tr_vocab_hint2": "Aircraft near the channel (ADS-B) are always added in front.",
+  "set.tr_correct_hint2": "When an aircraft near the channel has almost the same callsign, its callsign is used."
 }
