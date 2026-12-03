@@ -97,7 +97,7 @@ func TestBudgetPausesForReception(t *testing.T) {
 
 func TestPromptHasVocabularyAndCallsigns(t *testing.T) {
 	p := Prompt("SBGR TWR", "pt", []string{"tam3054", "GLO1234", "tam3054", "", "AZU4567"})
-	for _, want := range []string{"SBGR TWR. ", "Aircraft: TAM3054, GLO1234, AZU4567.", "Torre", "Alfa Bravo"} {
+	for _, want := range []string{"SBGR TWR. ", "Aircraft: TAM3054, GLO1234, AZU4567.", "Torre", "Alfa, Bravo"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q: %s", want, p)
 		}
@@ -207,5 +207,48 @@ func TestServiceCapsAutomaticThreads(t *testing.T) {
 	r.svc.Apply(r.cfg)
 	if st := r.svc.Status(); st.Threads != 2 {
 		t.Errorf("uncapped board: %d", st.Threads)
+	}
+}
+
+func TestPromptWithVocabulary(t *testing.T) {
+	// the operator's terms replace the built-in list; callsigns still come first
+	p := PromptWith("SBBR TWR", "pt", []string{"GLO1234"}, []string{" Brasília ", "arremetida", "<b>", ""})
+	if i, j := strings.Index(p, "Aircraft: GLO1234."), strings.Index(p, "Rádio do controle"); i < 0 || j < i {
+		t.Errorf("callsigns not before the header: %s", p)
+	}
+	for _, want := range []string{"Brasília, arremetida, b.", "Rádio do controle de tráfego aéreo. Brasília"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt lacks %q: %s", want, p)
+		}
+	}
+	if strings.Contains(p, "Torre") || strings.ContainsAny(p, "<>") {
+		t.Errorf("built-in list used or a term not cleaned: %s", p)
+	}
+	// no terms of his own: the built-in list of the language
+	if d := PromptWith("", "pt", nil, nil); !strings.Contains(d, "uno, dois, três, quatro, cinco, meia") {
+		t.Errorf("built-in list lacks the code numbers: %s", d)
+	}
+	// a long list is cut at a whole term and the prompt never passes the bound
+	var long []string
+	for i := 0; i < 120; i++ {
+		long = append(long, "Termo"+strings.Repeat("x", 30))
+	}
+	q := PromptWith(strings.Repeat("L", 200), "pt", []string{"TAM3054"}, long)
+	if len(q) > maxPromptChars || !strings.HasSuffix(q, "x.") {
+		t.Errorf("%d chars, ends %q", len(q), q[len(q)-6:])
+	}
+}
+
+func TestDefaultVocabularyIsACopyPerLanguage(t *testing.T) {
+	pt, en := DefaultVocabulary("pt"), DefaultVocabulary("auto")
+	if len(pt) < 30 || len(en) < 30 || pt[0] != "Torre" || en[0] != "Tower" {
+		t.Fatalf("pt %v en %v", pt[:2], en[:2])
+	}
+	pt[0] = "x"
+	if DefaultVocabulary("pt")[0] != "Torre" {
+		t.Error("the built-in list can be changed from outside")
+	}
+	if got := len(PromptWith("", "pt", nil, nil)); got > maxPromptChars {
+		t.Errorf("built-in prompt is %d chars", got)
 	}
 }

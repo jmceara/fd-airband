@@ -646,5 +646,8 @@
   "set.tr_kw_ph": "TAM3054, fuel, medical",
   "set.tr_kw_hint": "When a transcript contains one of these words or phrases (a callsign too), an alert appears in the interface. Separate them with commas.",
   "set.tr_kw_builtin": "Always alert on MAYDAY and PAN PAN",
-  "set.tr_kw_builtin_hint": "The distress and urgency calls of radiotelephony. Needs the transcription to be on."
+  "set.tr_kw_builtin_hint": "The distress and urgency calls of radiotelephony. Needs the transcription to be on.",
+  "set.tr_vocab": "Words the recogniser should expect",
+  "set.tr_vocab_hint": "Names of units, airlines, phraseology and the phonetic alphabet, most useful first, separated by commas. The end of a long list is left out. Aircraft near the channel (ADS-B) are always added in front.",
+  "set.tr_vocab_reset": "Restore the built-in list"
 }

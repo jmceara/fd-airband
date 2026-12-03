@@ -170,7 +170,7 @@
     var t = cfg.transcription || {};
     var ch = t.channels || [];
     return { mode: t.mode || "off", model: t.model || "auto", language: t.language || "auto", url: t.url || "", scope: ch.length ? "some" : "all",
-      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false };
+      channels: ch.slice(), kw: (t.keywords || []).join(", "), builtin: t.keywords_builtin !== false, vocab: (t.vocabulary || []).join(", ") };
   }
   // parseKeywords turns the alert words the operator typed (separated by commas, semicolons or lines) into the list the
   // configuration keeps: trimmed, without repeats (any case), at most 50 words of 40 characters.
@@ -179,6 +179,18 @@
     String(text || "").split(/[,;\n]+/).forEach(function (w) {
       w = w.trim().slice(0, 40).trim();
       if (!w || seen[w.toLowerCase()] || out.length >= 50) return;
+      seen[w.toLowerCase()] = true;
+      out.push(w);
+    });
+    return out;
+  }
+  // parseVocabulary turns the recognition vocabulary the operator typed (commas, semicolons or lines) into the list the
+  // configuration keeps: trimmed, in the order written, without repeats (any case), at most 120 terms of 40 characters.
+  function parseVocabulary(text) {
+    var seen = {}, out = [];
+    String(text || "").split(/[,;\n]+/).forEach(function (w) {
+      w = w.trim().slice(0, 40).trim();
+      if (!w || seen[w.toLowerCase()] || out.length >= 120) return;
       seen[w.toLowerCase()] = true;
       out.push(w);
     });
@@ -195,6 +207,11 @@
       var kw = parseKeywords(v.kw);
       if (kw.length) t.keywords = kw; else delete t.keywords;
     }
+    if (v.vocab !== undefined) {
+      // the built-in list is not stored: the field shows it, and a list equal to it (or an empty one) means "use the built-in"
+      var vo = parseVocabulary(v.vocab), df = (v.vocabDefault || []).join("|").toLowerCase();
+      if (vo.length && vo.join("|").toLowerCase() !== df) t.vocabulary = vo; else delete t.vocabulary;
+    }
     if (v.builtin === false) t.keywords_builtin = false; else if (v.builtin !== undefined) delete t.keywords_builtin;
   }
 
@@ -210,7 +227,7 @@
     fileOutputs: fileOutputs, recordings: recordings, applyRecordings: applyRecordings, setRecorded: setRecorded,
     emergencyOn: emergencyOn, setEmergency: setEmergency, EMERGENCY_HZ: EMERGENCY_HZ,
     watchState: watchState, applyWatch: applyWatch, isGuard: isGuard, RADII: RADII, RISES: RISES, MINUTES: MINUTES,
-    transcription: transcription, applyTranscription: applyTranscription, parseKeywords: parseKeywords,
+    transcription: transcription, applyTranscription: applyTranscription, parseKeywords: parseKeywords, parseVocabulary: parseVocabulary,
     sliderOfGain: sliderOfGain, gainOfSlider: gainOfSlider, uniqueId: uniqueId
   };
 })(window);

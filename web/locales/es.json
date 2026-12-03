@@ -646,5 +646,8 @@
   "set.tr_kw_ph": "TAM3054, combustible, médico",
   "set.tr_kw_hint": "Cuando una transcripción contiene una de estas palabras o frases (un indicativo también), aparece una alerta en la interfaz. Sepárelas con comas.",
   "set.tr_kw_builtin": "Alertar siempre con MAYDAY y PAN PAN",
-  "set.tr_kw_builtin_hint": "Las llamadas de socorro y de urgencia de la radiotelefonía. Necesita la transcripción activada."
+  "set.tr_kw_builtin_hint": "Las llamadas de socorro y de urgencia de la radiotelefonía. Necesita la transcripción activada.",
+  "set.tr_vocab": "Palabras que el reconocimiento debe esperar",
+  "set.tr_vocab_hint": "Nombres de órganos y compañías, fraseología y el alfabeto fonético, las más útiles primero, separados por comas. El final de una lista larga se omite. Las aeronaves cercanas al canal (ADS-B) siempre se añaden delante.",
+  "set.tr_vocab_reset": "Restaurar la lista predeterminada"
 }

@@ -73,6 +73,9 @@ type Status struct {
 	Board       string  `json:"board,omitempty"`
 	Suggest     string  `json:"suggest,omitempty"` // local or remote for this board
 	LastError   string  `json:"last_error,omitempty"`
+	// VocabularyDefault is the built-in term list of the configured language (what the settings field shows
+	// until the operator writes his own).
+	VocabularyDefault []string `json:"vocabulary_default,omitempty"`
 }
 
 // States.
@@ -291,6 +294,9 @@ func (s *Service) Status() Status {
 	s.mu.Unlock()
 	st.Queue = s.queue.Len()
 	st.DroppedFull, st.DroppedAge = s.queue.Dropped()
+	if st.Mode != "" && st.Mode != "off" {
+		st.VocabularyDefault = DefaultVocabulary(s.o.Config().Transcription.Language)
+	}
 	return st
 }
 
@@ -361,7 +367,7 @@ func (s *Service) Step(ctx context.Context) (did, unavailable bool) {
 	}
 	s.setState(StateWorking, "", true)
 	res, err := eng.Transcribe(ctx, Clip{ID: e.ID, Channel: e.Channel, Path: path, Language: lang(t.Language),
-		Prompt: Prompt(label, t.Language, calls)})
+		Prompt: PromptWith(label, t.Language, calls, t.Vocabulary)})
 	switch {
 	case errors.Is(err, ErrUnavailable) || (err != nil && ctx.Err() != nil):
 		s.queue.Requeue(job)

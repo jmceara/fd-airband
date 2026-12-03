@@ -284,6 +284,14 @@ func (c *Config) Validate() error {
 			v.add(fmt.Sprintf("transcription.keywords[%d]", i), "must be 1 to %d characters", MaxKeywordLen)
 		}
 	}
+	if n := len(c.Transcription.Vocabulary); n > MaxVocabulary {
+		v.add("transcription.vocabulary", "at most %d terms", MaxVocabulary)
+	}
+	for i, k := range c.Transcription.Vocabulary {
+		if k = strings.TrimSpace(k); k == "" || len([]rune(k)) > MaxVocabularyLen {
+			v.add(fmt.Sprintf("transcription.vocabulary[%d]", i), "must be 1 to %d characters", MaxVocabularyLen)
+		}
+	}
 	if c.Web.Listen == "" {
 		v.add("web.listen", "must not be empty")
 	}

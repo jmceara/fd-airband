@@ -10,7 +10,7 @@
  *   Alerts       "Watch emergency 121.500 MHz" = a priority channel on 121.500 MHz that is always recorded (config: channels + outputs);
  *                in Advanced the switches of the automatic watches (watch.emergency, watch.aircraft + radius_km, watch.iq_snippet),
  *                each with its default (on, on + 50 km, off) left out of the file
- *   Transcription  transcription.{mode (local, remote, auto = by device), model, language, channels, url, keywords, keywords_builtin} and the engine's state
+ *   Transcription  transcription.{mode (local, remote, auto = by device), model, language, channels, url, keywords, keywords_builtin, vocabulary} and the engine's state
  *                from GET status (transcription:
  *                off / idle / working / paused because reception needs the CPU / unavailable with the reason, counters, RTF)
  *   Mixers       the server-side mixers (mixers[]): input volume (gain_db), balance shown, "+ New mixer", delete
@@ -100,13 +100,15 @@
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
         watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
-        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true }, models: MODELS, langs: LANGS, trSt: null,
+        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "" }, vocabDefault: [], models: MODELS, langs: LANGS, trSt: null,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
           var self = this;
           AB.app.onTab(function (name) { if (name === "settings") self.load(); });
           AB.channels.onChange(function () { self.syncChans(); });
-          AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); self.trSt = trState(s && s.transcription); });
+          AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); self.trSt = trState(s && s.transcription);
+            var vd = s && s.transcription && s.transcription.vocabulary_default;
+            if (vd && vd.length) { self.vocabDefault = vd; if (!self.tr.vocab) self.tr.vocab = vd.join(", "); } });
           this.duck = AB.mixer.ducking();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
@@ -135,6 +137,7 @@
           this.minutesList = options(AB.config.MINUTES, this.watch.minutes);
           var t = AB.config.transcription(cfg);
           if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
+          if (!t.vocab && this.vocabDefault.length) t.vocab = this.vocabDefault.join(", "); // the field shows the built-in list until the operator writes his own
           this.tr = t;
           this.drawMixers();
         },
@@ -189,9 +192,10 @@
           var self = this;
           if (self.tr.mode === "remote" && !String(self.tr.url || "").trim()) { self.err = AB.t("set.tr_url_needed"); return; }
           var v = { mode: self.tr.mode, model: self.tr.model, language: self.tr.language, url: self.tr.url, scope: self.tr.scope,
-            channels: self.tr.channels.slice(), kw: self.tr.kw, builtin: self.tr.builtin };
+            channels: self.tr.channels.slice(), kw: self.tr.kw, builtin: self.tr.builtin, vocab: self.tr.vocab, vocabDefault: self.vocabDefault };
           this.write(function (cfg) { AB.config.applyTranscription(cfg, v); });
         },
+        resetVocab: function () { this.tr.vocab = this.vocabDefault.join(", "); this.saveTranscription(); },
         toggleTrChannel: function (id) {
           var i = this.tr.channels.indexOf(id);
           if (i < 0) this.tr.channels.push(id); else this.tr.channels.splice(i, 1);
