@@ -19,7 +19,7 @@ JSON de cada problema. Segredos só podem ser escritos.
 | `GET plan` | plano de recepção: janelas e canais por dispositivo; um dongle sobrando dado a canais com diversidade tem `diversity: true` e esses canais listam os dongles em `branches` (o principal primeiro) |
 | `GET config` · `PUT config` | ler ou substituir a configuração inteira |
 | `POST import/rtl-airband` | converter e mesclar um `rtl_airband.conf` (simulação por padrão; `apply` para gravar) |
-| `GET devices` | dispositivos configurados e detectados |
+| `GET devices` | dispositivos configurados e detectados; `managed` é `false` sem gerenciador de dispositivos (a interface só marca um dongle local configurado como "Desconectado" quando `managed` é `true`) |
 | `POST devices/rescan` | nova busca por receptores |
 | `POST devices/serial` | gravar um serial próprio num RTL-SDR livre (usa `rtl_eeprom`, com backup antes) |
 | `GET/POST channels` · `PUT/DELETE channels/{id}` | canais (apagar remove também as referências); `GET` vem ordenado por `freq_hz`, depois por nome (`label`, senão `id`, sem diferenciar maiúsculas) e por `id` (o arquivo guarda a ordem de criação) e marca `emergency: true` nos canais de vigia com a vigia ligada |
