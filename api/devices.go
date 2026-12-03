@@ -31,6 +31,9 @@ type devicesBody struct {
 	Configured []config.Device        `json:"configured"`
 	Metrics    []engine.DeviceMetrics `json:"metrics"`
 	Detected   []detected             `json:"detected"`
+	// Managed is true when a device manager scans for dongles: only then does an
+	// empty or partial Detected list mean "not plugged in".
+	Managed bool `json:"managed"`
 }
 
 // getDevices is polled: config, engine and manager snapshots (memory).
@@ -40,6 +43,7 @@ func (h *Handler) getDevices(w http.ResponseWriter, _ *http.Request) {
 		b.Configured = []config.Device{}
 	}
 	if m := h.o.Devices; m != nil {
+		b.Managed = true
 		for _, e := range m.Snapshot() {
 			b.Detected = append(b.Detected, detected{Key: e.Key, Driver: e.Info.Driver, ID: e.Info.ID, Serial: e.Info.Serial,
 				Name: e.Info.Name, Tuner: e.Info.Tuner, Index: e.Index, State: e.State.String(), Owner: e.Owner,

@@ -37,6 +37,11 @@
   var RECOMMENDED = 2048000;
   var BIAS_NOTE = { locked: "dev.bias_locked", confirmed: "dev.bias_confirmed", mismatch: "dev.bias_mismatch", unconfirmed: "dev.bias_unconfirmed", unverified: "dev.bias_unverified" };
 
+  var SCOPE_KEY = "ab.devices.scope";
+  function scopeGet() {
+    try { return g.localStorage.getItem(SCOPE_KEY) === "present" ? "present" : "all"; } catch (e) { return "all"; }
+  }
+
   // rfText: the RF-health line of a dongle (its noise floor, and the rise while the alarm is on).
   function rfText(rf) {
     var floor = Math.round(rf.floor_db);
@@ -123,7 +128,8 @@
   }
 
   /* ---------- card models ---------- */
-  function stateLine(m, dc) {
+  function stateLine(m, dc, absent) {
+    if (absent) return { cls: "bad", text: AB.t("dev.st_absent") };
     if (dc && dc.enabled === false) return { cls: "", text: AB.t("dev.st_off") };
     var st = m && m.state;
     if (st === "running") {
@@ -153,7 +159,8 @@
 
   // build joins the three polled documents into the cards: the configured devices first (in configuration order), then the
   // units the manager found that are not in the configuration (free ones can be claimed, held ones say who holds them).
-  function build(body, plan, cfg) {
+  // scope "present" hides the configured local dongles that are not plugged in now (the saved settings stay in the file).
+  function build(body, plan, cfg, scope) {
     var cards = [], n = 0, seen = {};
     var metrics = {};
     (body.metrics || []).forEach(function (m) { metrics[m.id] = m; });
@@ -161,7 +168,10 @@
       var det = (body.detected || []).filter(function (x) { return AB.config.sameUnit(dc, x); })[0];
       if (det) seen[det.key] = true;
       var remote = !!REMOTE[dc.driver], file = dc.driver === "iqfile";
-      var m = metrics[dc.id], caps = (m && m.caps) || null, st = stateLine(m, dc);
+      // absent: a local dongle in the configuration that the device manager no longer sees (remote receivers and files cannot be told)
+      var absent = !!body.managed && !remote && !file && !det;
+      if (absent && scope === "present") return;
+      var m = metrics[dc.id], caps = (m && m.caps) || null, st = stateLine(m, dc, absent);
       var title;
       if (remote) title = AB.t("dev.title_remote", { name: dc.id });
       else if (file) title = AB.t("dev.title_file", { name: String(dc.url || dc.id).split(/[\\/]/).pop() });
@@ -186,7 +196,7 @@
       if (m && m.err && dc.enabled !== false) kv.push({ k: AB.t("dev.kv_error"), v: m.err, mono: false });
       var gains = caps && caps.gains_db && caps.gains_db.length ? caps.gains_db : null;
       cards.push({
-        key: "c-" + dc.id, kind: "cfg", id: dc.id, on: dc.enabled !== false, title: title, pillCls: st.cls, pillText: st.text, kv: kv, remote: remote, file: file,
+        key: "c-" + dc.id, kind: "cfg", id: dc.id, absent: absent, on: dc.enabled !== false, title: title, pillCls: st.cls, pillText: st.text, kv: kv, remote: remote, file: file,
         isScan: isScan, caps: caps, bias: biasView(caps, dc), iqShown: dc.driver !== "airspy", canGain: !file, canPPM: !file && (!caps || caps.ppm !== false),
         smartShown: !!SMART_GAIN[dc.driver], trackShown: !file && (!caps || caps.ppm !== false), running: !!(m && m.state === "running"),
         rates: ratesOf(caps).map(function (r) { return { v: String(r), t: rateLabel(r) + (r === RECOMMENDED ? " " + AB.t("dev.recommended") : "") }; }),
@@ -237,6 +247,7 @@
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abDevices", function () {
       return {
+        scope: scopeGet(),
         cards: [], cfg: null, loaded: false, timer: 0, rescanning: false, url: "", urlMsg: "", urlErr: "", adding: false,
         init: function () {
           var self = this;
@@ -264,7 +275,7 @@
         },
         refresh: function () {
           if (!this.body || !this.cfg) return;
-          var next = AB.devices.build(this.body, this.plan, this.cfg), old = {}, i, k;
+          var next = AB.devices.build(this.body, this.plan, this.cfg, this.scope), old = {}, i, k;
           this.cards.forEach(function (c) { old[c.key] = c; });
           var list = next.map(function (c) {
             var o = old[c.key];
@@ -286,6 +297,12 @@
           f.dwell = String(this.cfg.scan.dwell_ms);
           f.hold = String(this.cfg.scan.max_hold_s);
           return f;
+        },
+        // setScope chooses what the tab lists: every configured dongle ("all") or only the ones plugged in now ("present")
+        setScope: function (v) {
+          this.scope = v === "present" ? "present" : "all";
+          try { g.localStorage.setItem(SCOPE_KEY, this.scope); } catch (e) { /* private mode: the choice lasts until reload */ }
+          this.refresh();
         },
         // the bias switch shows what is configured; the note under it what the dongle confirmed
         biasNote: function (c) {

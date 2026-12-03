@@ -54,6 +54,12 @@ dongle the file names **switched off**.
 Every configured dongle has a **Use for listening** switch. Switching it off releases that dongle at
 once, and switching it on opens it again. The other dongles keep working and nothing is restarted.
 
+A configured dongle that is no longer plugged in (you swapped it for another) stays on the **Devices**
+tab with the status **Unplugged**. The **Show** list above the cards chooses between *All configured
+dongles* and *Only dongles plugged in now* (the choice is kept in the browser; hidden dongles keep their
+saved settings). To delete the saved settings of an unplugged dongle, press **Remove configuration**
+(twice to confirm); if you plug it in again it is offered as a new dongle.
+
 
 ## The tabs
 

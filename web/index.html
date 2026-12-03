@@ -332,6 +332,7 @@
     <!-- ===================== DISPOSITIVOS ===================== -->
     <section data-panel="devices" id="p-devices" role="tabpanel" aria-labelledby="t-devices" :class="{hidden: $store.app.tab !== 'devices'}">
       <div class="dev" x-data="abDevices">
+        <div class="card" style="grid-column:1/-1"><div class="card-b"><div class="row"><label for="dev-scope" x-text="$t('dev.scope')">Show</label><select id="dev-scope" :value="scope" @change="setScope($event.target.value)"><option value="all" x-text="$t('dev.scope_all')">All configured dongles</option><option value="present" x-text="$t('dev.scope_present')">Only dongles plugged in now</option></select></div><span class="hint" x-text="$t('dev.scope_hint')">Dongles that were configured and are no longer plugged in are hidden in the second view; their settings stay saved.</span></div></div>
         <template x-for="c in cards" :key="c.key">
           <div class="card">
             <div class="card-h"><h3 x-text="c.title"></h3><span class="pill" :class="c.pillCls"><span class="dot"></span><span x-text="c.pillText"></span></span></div>
@@ -359,6 +360,7 @@
                 <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
                 <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
                 <div class="field" x-show="c.remote"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove')">Remove</button></div><span class="hint" x-text="$t('dev.remove_hint')">Stops using this remote receiver and takes it off the list. Tap twice to confirm.</span></div>
+                <div class="field" x-show="c.absent"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove_cfg')">Remove configuration</button></div><span class="hint" x-text="$t('dev.remove_cfg_hint')">This dongle is not plugged in. Deletes its saved settings; plugging it in again offers it as new. Tap twice to confirm.</span></div>
               </div>
             </template>
             <template x-if="c.kind !== 'cfg'">

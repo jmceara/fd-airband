@@ -54,6 +54,13 @@ dongle citado no arquivo **desligado**.
 Cada dongle configurado tem a chave **Usar na escuta**. Desligar libera aquele dongle na hora, e ligar
 abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
 
+Um dongle configurado que não está mais conectado (você o trocou por outro) continua na aba
+**Dispositivos** com o estado **Desconectado**. A lista **Mostrar**, acima dos cartões, escolhe entre
+*Todos os dongles configurados* e *Só os dongles conectados agora* (a escolha fica no navegador; os
+dongles escondidos mantêm as configurações salvas). Para apagar as configurações de um dongle
+desconectado, use **Remover configuração** (duas vezes para confirmar); se você o conectar de novo, ele
+aparece como um dongle novo.
+
 
 ## As abas
 

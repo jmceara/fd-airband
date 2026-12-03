@@ -64,6 +64,9 @@ func TestHTTP_PolledEndpointsShapes(t *testing.T) {
 	if dv.Configured == nil || dv.Metrics == nil || dv.Detected == nil {
 		t.Errorf("devices %+v", dv)
 	}
+	if dv.Managed {
+		t.Errorf("without a device manager Managed must be false: %+v", dv)
+	}
 	r.expect("POST", "devices/rescan", nil, http.StatusServiceUnavailable)
 	var chs struct {
 		Items []channelItem `json:"items"`
