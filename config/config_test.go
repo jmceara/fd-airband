@@ -370,3 +370,25 @@ func TestDeviceIQCorrection(t *testing.T) {
 		t.Fatalf("airspy with iq_correction false: %v", err)
 	}
 }
+
+func TestVADMinVoice_DefaultsAndRange(t *testing.T) {
+	c := sample()
+	ch := c.Channels[0]
+	if got := c.VADMinVoiceMs(ch); got != DefaultVADMinVoiceMs || DefaultVADMinVoiceMs != 1500 {
+		t.Fatalf("default = %d", got)
+	}
+	zero, big, two := 0, MaxVADMinVoiceMs+1, 2000
+	c.Watch.VADMinVoiceMs = &zero
+	if got := c.VADMinVoiceMs(ch); got != 0 {
+		t.Errorf("watch 0 = %d, want 0 (no minimum)", got)
+	}
+	ch.VADMinVoiceMs = &two
+	if got := c.VADMinVoiceMs(ch); got != 2000 {
+		t.Errorf("channel override = %d", got)
+	}
+	c.Watch.VADMinVoiceMs, c.Channels[0].VADMinVoiceMs = &big, &big
+	err := c.Validate()
+	if err == nil || !strings.Contains(err.Error(), "watch.vad_min_voice_ms") || !strings.Contains(err.Error(), "channels[0].vad_min_voice_ms") {
+		t.Errorf("out-of-range values accepted: %v", err)
+	}
+}

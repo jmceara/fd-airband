@@ -98,7 +98,7 @@
         cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
         rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
-        watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, rf: true, rise: 6, minutes: 10 },
+        watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, vadMin: 1.5, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
         tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], models: MODELS, langs: LANGS, trSt: null,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
@@ -184,7 +184,7 @@
         },
         saveWatch: function () {
           var w = this.watch;
-          var v = { emergency: w.emergency, aircraft: w.aircraft, radius: w.radius, snippet: w.snippet, discovery: w.discovery, vad: w.vad,
+          var v = { emergency: w.emergency, aircraft: w.aircraft, radius: w.radius, snippet: w.snippet, discovery: w.discovery, vad: w.vad, vadMin: w.vadMin,
             rf: w.rf, rise: w.rise, minutes: w.minutes };
           this.write(function (cfg) { AB.config.applyWatch(cfg, v); });
         },

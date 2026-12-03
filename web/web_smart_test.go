@@ -18,6 +18,13 @@ C.applyWatch(cfg, { emergency: true, aircraft: true, radius: 50, snippet: false,
 out.applyDefault = JSON.parse(JSON.stringify(cfg.watch));
 C.applyWatch(cfg, { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: false, vad: true, rf: false, rise: 3, minutes: 60 });
 out.applyAll = cfg.watch;
+// the least audio of a voice: typed in seconds, kept in ms; the default (1.5 s) and a bad value write nothing, 0 is kept
+out.vadMin = [1.5, 3, 0, 0.5, "", "abc", 61, -1].map(function (s) {
+  const c = { watch: {} };
+  C.applyWatch(c, { vad: true, vadMin: s });
+  return c.watch.vad_min_voice_ms === undefined ? "absent" : c.watch.vad_min_voice_ms;
+});
+out.vadMinState = [{}, { watch: { vad_min_voice_ms: 0 } }, { watch: { vad_min_voice_ms: 4000 } }].map(function (c) { return C.watchState(c).vadMin; });
 
 const H = AB.channels;
 const base = { freq: "118,1", name: "", prio: false, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0, notch: "auto", nr: "light",
@@ -39,9 +46,11 @@ console.log(JSON.stringify(out));
 func TestSmartFeaturesRuntime(t *testing.T) {
 	got := runNode(t, smartScript)
 	expect(t, got, map[string]any{
-		"state":        map[string]any{"emergency": true, "aircraft": true, "radius": 50, "snippet": false, "discovery": false, "vad": true, "rf": false, "rise": 10, "minutes": 30},
+		"state":        map[string]any{"emergency": true, "aircraft": true, "radius": 50, "snippet": false, "discovery": false, "vad": true, "rf": false, "rise": 10, "minutes": 30, "vadMin": 1.5},
 		"applyDefault": map[string]any{},
 		"applyAll":     map[string]any{"discovery": false, "vad": true, "rf_health": false, "rf_health_rise_db": 3, "rf_health_minutes": 60},
+		"vadMin":       []any{"absent", 3000, 0, 500, "absent", "absent", "absent", "absent"},
+		"vadMinState":  []any{1.5, 0, 4},
 		"vad":          []any{"absent", true, false},
 		"draft":        []any{"default", "on", "off"},
 		"rows":         []any{[]any{118875000, "118,875", `disc.heard{"n":12}`}, []any{118858333, "118,8583", `disc.heard{"n":3}`}},
@@ -54,7 +63,7 @@ func TestSmartFeaturesRuntime(t *testing.T) {
 func TestSmartFeaturesMarkup(t *testing.T) {
 	html := readAll(t)["index.html"]
 	for _, want := range []string{`x-data="abDiscover"`, `@click="add(r)"`, `@click="dismiss(r)"`, `x-model="f.vad"`,
-		`x-model="watch.discovery"`, `x-model="watch.vad"`, `x-model="watch.rf"`, `x-model.number="watch.rise"`, `x-model.number="watch.minutes"`} {
+		`x-model="watch.discovery"`, `x-model="watch.vad"`, `x-model.number="watch.vadMin"`, `x-show="watch.vad"`, `x-model="watch.rf"`, `x-model.number="watch.rise"`, `x-model.number="watch.minutes"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}

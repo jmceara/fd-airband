@@ -517,6 +517,8 @@ func (e *Engine) reconcileLocked() {
 			// fingerprint, so a change reaches the chain.
 			on := cfg.VADOn(c)
 			c.VAD = &on
+			minMs := cfg.VADMinVoiceMs(c)
+			c.VADMinVoiceMs = &minMs
 			chs[c.ID] = c
 			pch = append(pch, planner.Channel{ID: c.ID, FreqHz: c.FreqHz, Priority: c.Priority, Diversity: c.Diversity})
 		}

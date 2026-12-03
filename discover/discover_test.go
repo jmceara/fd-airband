@@ -212,3 +212,30 @@ func BenchmarkTracker_Tick(b *testing.B) {
 		tr.Tick(bins, at)
 	}
 }
+
+// SetMinOn: a carrier that is on for 1 s is counted by default and not with a 2 s minimum; one that is on for 3 s is
+// counted with both.
+func TestTracker_SetMinOn(t *testing.T) {
+	const centre, rate, n = 118_900_000, 256_000.0, 2048
+	hits := func(minOn time.Duration, from, to float64) int {
+		book := NewBook(time.UTC)
+		tr := NewTracker(Config{})
+		tr.SetMinOn(minOn)
+		run(t, tr, book, "d0", centre, rate, n, 20, tone{hz: 118_875_000, db: -30, from: from, to: to, per: 5})
+		for _, e := range book.Entries(t0.Add(20 * time.Second)) {
+			if e.FreqHz == 118_875_000 {
+				return e.Hits
+			}
+		}
+		return 0
+	}
+	if h := hits(0, 1, 2); h < 3 {
+		t.Errorf("1 s carrier: %d hits by default", h)
+	}
+	if h := hits(2*time.Second, 1, 2); h != 0 {
+		t.Errorf("1 s carrier: %d hits with a 2 s minimum", h)
+	}
+	if h := hits(2*time.Second, 0.5, 3.5); h < 3 {
+		t.Errorf("3 s carrier: %d hits with a 2 s minimum", h)
+	}
+}

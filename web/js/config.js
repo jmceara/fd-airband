@@ -141,11 +141,14 @@
   var RISES = [3, 6, 10, 15];
   var MINUTES = [5, 10, 30, 60];
   var GUARDS = [121500000, 243000000];
+  var VAD_MIN_MS = 1500, VAD_MIN_MAX_S = 60; // config.DefaultVADMinVoiceMs and its limit
   function watchState(cfg) {
     var w = cfg.watch || {};
     return { emergency: w.emergency !== false, aircraft: w.aircraft !== false, radius: w.radius_km || 50, snippet: !!w.iq_snippet,
       discovery: w.discovery !== false, vad: !!w.vad, rf: w.rf_health !== false, rise: w.rf_health_rise_db || 6,
-      minutes: w.rf_health_minutes || 10 };
+      minutes: w.rf_health_minutes || 10,
+      // the least audio (s) that makes an opening a voice while the VAD is on; absent = the default, 0 = none
+      vadMin: (w.vad_min_voice_ms != null ? w.vad_min_voice_ms : VAD_MIN_MS) / 1000 };
   }
   function applyWatch(cfg, v) {
     var w = cfg.watch || (cfg.watch = {});
@@ -156,6 +159,8 @@
     if (v.snippet) w.iq_snippet = true; else delete w.iq_snippet;
     if (v.discovery === false) w.discovery = false; else delete w.discovery;
     if (v.vad) w.vad = true; else delete w.vad;
+    var vm = Math.round(Number(v.vadMin) * 1000); // seconds typed, milliseconds kept; empty or bad = the default
+    if (isFinite(vm) && v.vadMin !== "" && v.vadMin != null && vm >= 0 && vm <= VAD_MIN_MAX_S * 1000 && vm !== VAD_MIN_MS) w.vad_min_voice_ms = vm; else delete w.vad_min_voice_ms;
     if (v.rf === false) w.rf_health = false; else delete w.rf_health;
     var db = Number(v.rise), mn = Number(v.minutes);
     if (db > 0 && db !== 6) w.rf_health_rise_db = db; else delete w.rf_health_rise_db;

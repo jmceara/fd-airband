@@ -237,6 +237,7 @@ func (p *pipeline) newChain(c config.Channel, fp string) (*chanState, error) {
 		div: p.asg.div[c.ID]}
 	if c.VAD != nil && *c.VAD && cs.div == nil { // a diversity channel is judged once, in its combiner
 		cs.vad = vad.New(p.asg.audioRate)
+		cs.vad.SetMinAudio(vadMinMs(c))
 	}
 	// Room for the hops of one block; append grows it once if a driver
 	// delivers bigger blocks.
@@ -339,4 +340,12 @@ func dbfs(power float32) float32 {
 		return -200
 	}
 	return float32(10 * math.Log10(float64(power)))
+}
+
+// vadMinMs is the least audio, in ms, that makes an opening of c a voice (the engine puts the effective value in c).
+func vadMinMs(c config.Channel) int {
+	if c.VADMinVoiceMs != nil {
+		return *c.VADMinVoiceMs
+	}
+	return 0
 }

@@ -23,6 +23,9 @@ const (
 // smartCfg is the part of the configuration the pipelines read on every tick.
 type smartCfg struct {
 	discovery bool
+	// discMinOn is how long a carrier must stay on to be counted by discovery: the VAD's minimum audio time while
+	// watch.vad is on (never under the tracker's own 300 ms), else 0 = the tracker's default.
+	discMinOn time.Duration
 	rf        bool
 	rfCfg     rfhealth.Config
 }
@@ -31,6 +34,9 @@ func (e *Engine) applySmart(c *config.Config) {
 	w := c.Watch
 	s := &smartCfg{discovery: w.DiscoveryOn(), rf: w.RFHealthOn(), rfCfg: rfhealth.Config{RiseDB: w.RiseDB(),
 		Window: time.Duration(w.RiseMinutes()) * time.Minute, Bucket: e.o.rfBucket, Settle: e.o.rfSettle}}
+	if w.VAD {
+		s.discMinOn = max(discover.DefaultMinOn, time.Duration(w.VADMinVoice())*time.Millisecond)
+	}
 	e.smart.Store(s)
 }
 
@@ -60,6 +66,7 @@ func (p *pipeline) smartTick(at time.Time) {
 	if p.disc == nil {
 		p.disc = discover.NewTracker(discover.Config{})
 	}
+	p.disc.SetMinOn(s.discMinOn)
 	if p.discCentre != p.tuned {
 		p.disc.Reset(p.tuned, float64(p.rate), len(bins))
 		p.discCentre, p.smartWarm = p.tuned, smartWarmTicks

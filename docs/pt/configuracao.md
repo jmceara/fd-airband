@@ -45,6 +45,7 @@
   radiodifusão) e os ±10 kHz em volta do centro da janela. Uma portadora vista por dois dongles (diversidade) conta uma
   vez. Só em memória (reiniciar começa de novo).
 - `vad`: detecção de voz, o padrão de todos os canais (`channels[].vad` vale mais). Uma abertura sem voz — portadora
+- `vad_min_voice_ms`: áudio mínimo, em ms, para uma abertura contar como voz com o `vad` ligado (ausente = 1500; 0 = sem mínimo; 0–60000). Uma abertura com menos áudio que isso é descartada como "sem voz" (conta-se o áudio que a porta deixou passar, com a cauda do squelch), e a descoberta só conta uma portadora depois de ela ficar ligada esse tempo (nunca menos de 300 ms). Só se grava valor diferente de 1500.
   vazia, rajada de ruído, tom contínuo — não é gravada nem vai para o registro de atividade (o fechamento sai como
   curto, com `novoice`). A decisão é tomada no fim da transmissão a partir do áudio que sai da cadeia de voz: a fala
   faz o nível de quadros de 20 ms saltar para longe da média recente (sílabas, pausas entre palavras) e é audível;
@@ -91,6 +92,7 @@
 | `watch` | canal de vigia de emergência; ausente = pela frequência (ligado em 121,500 e 243,000 MHz) |
 | `area` | `{"lat","lon","radius_km"}` em graus decimais: onde está o tráfego do canal, para as aeronaves próximas; ausente = posição da estação dada pelo hospedeiro |
 | `vad` | detecção de voz neste canal (ausente = `watch.vad`): `true` mantém só as aberturas com voz, `false` mantém todas; ignorado num canal de vigia de emergência |
+| `vad_min_voice_ms` | tempo mínimo de áudio, em ms, para uma abertura deste canal contar como voz com o VAD ligado (ausente = `watch.vad_min_voice_ms`; 0 = sem mínimo; 0–60000) |
 | `diversity` | recepção em diversidade (ausente = `false`): se sobrar um dongle depois de cada janela ter o seu, ele também recebe a janela do canal (outra antena), só para os canais com diversidade; a cada 20 ms ouve-se o ramo de melhor SNR (histerese de 2 dB, crossfade de 5 ms). Um fluxo de áudio, um de IQ e uma sequência de eventos por canal. Sem dongle sobrando, não tem efeito |
 
 ## `mixers[]`

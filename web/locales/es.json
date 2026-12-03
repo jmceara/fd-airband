@@ -595,6 +595,8 @@
   "set.watch_disc_hint": "Detecta frecuencias dentro de la banda recibida que ningún canal tiene y que se oyen una y otra vez, y las sugiere en la pestaña Canales. Casi no cuesta nada. Activado por defecto.",
   "set.watch_vad": "Solo aperturas con voz",
   "set.watch_vad_hint": "Una apertura sin voz (portadora vacía, ruido, un tono continuo) no se graba ni aparece en Actividad. Cada canal puede indicar otra cosa; los canales de emergencia nunca se filtran. Desactivado por defecto.",
+  "set.watch_vadmin": "Audio mínimo para contar como voz",
+  "set.watch_vadmin_hint": "Una apertura con menos audio que esto se descarta como ruido, y una frecuencia oída por menos tiempo no se sugiere. Por defecto 1,5 s; 0 conserva toda apertura que suene como voz.",
   "set.watch_rf": "Vigilar el piso de ruido (salud de RF)",
   "set.watch_rf_hint": "Avisa cuando el ruido de un dongle o de un canal sube de golpe: interferencia nueva, antena dañada o amplificador quemado. Los cambios de ganancia y de corrección no cuentan. Activado por defecto.",
   "set.watch_rise": "Avisar con una subida de",

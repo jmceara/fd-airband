@@ -99,6 +99,15 @@ type Tracker struct {
 // NewTracker returns a tracker with cfg (zero fields take the defaults).
 func NewTracker(cfg Config) *Tracker { return &Tracker{cfg: cfg.withDefaults()} }
 
+// SetMinOn changes how long a carrier must stay on to be counted (0 or less: DefaultMinOn). It applies to carriers
+// that are not counted yet, so a raise takes effect at once.
+func (t *Tracker) SetMinOn(d time.Duration) {
+	if d <= 0 {
+		d = DefaultMinOn
+	}
+	t.cfg.MinOn = d
+}
+
 // Reset places the tracker on a window: centre frequency, sample rate and FFT
 // size. Carriers in progress are forgotten (the caller tells the Book with
 // Leave). It allocates only when the window has more candidates than any

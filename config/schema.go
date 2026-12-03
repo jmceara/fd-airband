@@ -116,6 +116,9 @@ type Channel struct {
 	// VAD overrides watch.vad for this channel: true keeps only openings that carried a voice, false keeps every
 	// opening. Absent = watch.vad. Ignored on emergency watch channels.
 	VAD *bool `json:"vad,omitempty"`
+	// VADMinVoiceMs overrides watch.vad_min_voice_ms for this channel (0 = no minimum). Absent = watch.vad_min_voice_ms.
+	// Only read while the channel's VAD is on.
+	VADMinVoiceMs *int `json:"vad_min_voice_ms,omitempty"`
 }
 
 // EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:
@@ -336,6 +339,9 @@ type WatchSettings struct {
 	// neither recorded nor written to the activity log. Off by default; a channel's own "vad" overrides it.
 	// Emergency watch channels are never filtered.
 	VAD bool `json:"vad,omitempty"`
+	// VADMinVoiceMs is the least audio an opening (or a discovered carrier) must have to count as a voice while the VAD
+	// is on: a shorter one is judged "no voice". Absent = DefaultVADMinVoiceMs; 0 = no minimum.
+	VADMinVoiceMs *int `json:"vad_min_voice_ms,omitempty"`
 	// RFHealth follows the noise floor of every dongle and channel and raises an alarm when it rises by
 	// RFHealthRiseDB within RFHealthMinutes (interference, a broken antenna, a dead preamplifier). Absent = on.
 	RFHealth *bool `json:"rf_health,omitempty"`
@@ -352,6 +358,11 @@ const (
 	DefaultDiscoveryMinHits = 3
 	DefaultRFHealthRiseDB   = 6.0
 	DefaultRFHealthMinutes  = 10
+	// DefaultVADMinVoiceMs: long enough to drop a PTT click or an interference pulse, short enough to keep a brief
+	// "contact tower, good afternoon".
+	DefaultVADMinVoiceMs = 1500
+	// MaxVADMinVoiceMs bounds vad_min_voice_ms.
+	MaxVADMinVoiceMs = 60_000
 )
 
 // DiscoveryOn reports whether active-frequency discovery is on (absent = on).
@@ -394,6 +405,23 @@ func (c *Config) VADOn(ch Channel) bool {
 		return *ch.VAD
 	}
 	return c.Watch.VAD
+}
+
+// VADMinVoiceMs returns the least audio, in ms, that makes an opening of ch a voice (0 = no minimum): the channel's
+// own value, else watch.vad_min_voice_ms, else DefaultVADMinVoiceMs.
+func (c *Config) VADMinVoiceMs(ch Channel) int {
+	if ch.VADMinVoiceMs != nil {
+		return *ch.VADMinVoiceMs
+	}
+	return c.Watch.VADMinVoice()
+}
+
+// VADMinVoice returns the effective watch.vad_min_voice_ms.
+func (w WatchSettings) VADMinVoice() int {
+	if w.VADMinVoiceMs != nil {
+		return *w.VADMinVoiceMs
+	}
+	return DefaultVADMinVoiceMs
 }
 
 // EmergencyOn reports whether the emergency watch is on (absent = on).

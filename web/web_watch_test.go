@@ -52,9 +52,9 @@ func TestWatchRuntime(t *testing.T) {
 	got := runNode(t, watchScript)
 	expect(t, got, map[string]any{
 		"state0": map[string]any{"emergency": true, "aircraft": true, "radius": 50, "snippet": false,
-			"discovery": true, "vad": false, "rf": true, "rise": 6, "minutes": 10},
+			"discovery": true, "vad": false, "rf": true, "rise": 6, "minutes": 10, "vadMin": 1.5},
 		"state1": map[string]any{"emergency": false, "aircraft": false, "radius": 25, "snippet": true,
-			"discovery": true, "vad": false, "rf": true, "rise": 6, "minutes": 10},
+			"discovery": true, "vad": false, "rf": true, "rise": 6, "minutes": 10, "vadMin": 1.5},
 		"applyDefault": map[string]any{},
 		"applyAll":     map[string]any{"emergency": false, "aircraft": false, "radius_km": 100, "iq_snippet": true},
 		"applyNoBlock": map[string]any{"iq_snippet": true},

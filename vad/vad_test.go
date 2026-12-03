@@ -90,3 +90,60 @@ func TestVAD_FeedAllocatesNothing(t *testing.T) {
 		t.Fatalf("%v allocations", a)
 	}
 }
+
+// judgeMin is judge with a minimum audio time.
+func judgeMin(x []float32, ms int) bool {
+	d := New(rate)
+	d.SetMinAudio(ms)
+	d.Start()
+	for i := 0; i < len(x); i += 128 {
+		d.Feed(x[i:min(i+128, len(x))])
+	}
+	return d.Stop()
+}
+
+// A short burst that sounds like speech is a voice only when no minimum is set; a long one is a voice either way; the
+// minimum survives the next Start (the detector is reused for every opening).
+func TestVAD_MinAudio(t *testing.T) {
+	g := siggen.New(rate, 5)
+	// speech over a noise floor, as on the air: the gate is open all through (exact silence would be skipped, not counted)
+	short := noise(g, rate*4/10, -45) // 0.4 s
+	g.Speech(short, 0, 0.3)
+	long := noise(g, 2*rate, -45)
+	g.Speech(long, 0, 0.3)
+	if !judgeMin(short, 0) || !judgeMin(long, 0) {
+		t.Fatal("the synthetic speech is not taken for a voice even without a minimum")
+	}
+	if judgeMin(short, 1500) {
+		t.Error("0.4 s kept with a 1.5 s minimum")
+	}
+	if !judgeMin(long, 1500) {
+		t.Error("2 s of speech dropped with a 1.5 s minimum")
+	}
+	if judgeMin(long, 5000) {
+		t.Error("2 s kept with a 5 s minimum")
+	}
+	d := New(rate)
+	d.SetMinAudio(1500)
+	for range 2 { // the second opening must still have the minimum
+		d.Start()
+		for i := 0; i < len(short); i += 128 {
+			d.Feed(short[i:min(i+128, len(short))])
+		}
+		if d.Stop() {
+			t.Error("a short opening kept after a restart")
+		}
+	}
+}
+
+// Under 300 ms nothing can be judged and the opening is kept, unless a minimum says it is too short.
+func TestVAD_MinAudioOverridesUndecided(t *testing.T) {
+	g := siggen.New(rate, 6)
+	x := noise(g, rate/4, -20)
+	if !judgeMin(x, 0) {
+		t.Fatal("a 250 ms opening was judged with no minimum")
+	}
+	if judgeMin(x, 1000) {
+		t.Error("a 250 ms opening kept with a 1 s minimum")
+	}
+}

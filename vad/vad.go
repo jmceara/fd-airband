@@ -34,16 +34,18 @@ const (
 
 // Detector judges one transmission at a time. One goroutine only.
 type Detector struct {
-	frame  int
-	acc    float64
-	k      int
-	active bool
-	skip   int
-	mean   float64
-	init   bool
-	n      int // frames judged
-	loud   int // frames above audibleDB
-	jumps  int
+	frame   int
+	acc     float64
+	k       int
+	active  bool
+	skip    int
+	mean    float64
+	init    bool
+	n       int // frames judged
+	loud    int // frames above audibleDB
+	jumps   int
+	open    int // frames with the gate open (what was heard), the opening's audio time
+	minOpen int // frames an opening must have open to be a voice (0: no minimum)
 }
 
 // New returns a detector for audio at rate samples/s.
@@ -51,9 +53,18 @@ func New(rate int) *Detector {
 	return &Detector{frame: max(1, int(math.Round(float64(rate)*FrameS)))}
 }
 
+// SetMinAudio sets the least audio an opening must carry to count as a voice (0: no minimum). The time counted is the
+// audio the gate let through, the squelch hang included. It applies from the next Start.
+func (d *Detector) SetMinAudio(ms int) {
+	d.minOpen = 0
+	if ms > 0 {
+		d.minOpen = int(math.Ceil(float64(ms) / (FrameS * 1000)))
+	}
+}
+
 // Start begins a transmission (the squelch opened).
 func (d *Detector) Start() {
-	*d = Detector{frame: d.frame, active: true, skip: skipFrames}
+	*d = Detector{frame: d.frame, active: true, skip: skipFrames, minOpen: d.minOpen}
 }
 
 // Active reports whether a transmission is being judged.
@@ -78,6 +89,7 @@ func (d *Detector) endFrame(p float64) {
 	if db < gatedDB {
 		return // the gate is shut: not part of what was heard
 	}
+	d.open++
 	if d.skip > 0 {
 		d.skip--
 		return
@@ -104,6 +116,9 @@ func (d *Detector) Stop() bool {
 		return true
 	}
 	d.active = false
+	if d.open < d.minOpen {
+		return false // too little audio to be a voice, whatever it sounded like
+	}
 	if d.n < minFrames {
 		return true
 	}

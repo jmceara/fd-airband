@@ -322,3 +322,31 @@ func TestEngine_RFHealthIgnoresSmartGainStep(t *testing.T) {
 		t.Fatalf("device rf %+v", rf)
 	}
 }
+
+// With a minimum audio time, a speech-modulated opening shorter than it is judged "no voice"; the same
+// opening is kept with no minimum. Changing watch.vad_min_voice_ms reaches the running chain.
+func TestEngine_VADMinVoiceTimeDropsShortSpeech(t *testing.T) {
+	checkGoroutines(t)
+	const voice = 118_900_000
+	dev := newSynth("d0", testRate, 2048, carrier{freqHz: voice, amp: 0.05, speech: true, from: 1, to: 3, periodS: 4})
+	cl := newCloses()
+	e, k := newEngine(t, Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 4, Audio: cl.sink()})
+	cfg := baseConfig(testRate, "d0")
+	cfg.Watch.VAD = true
+	long := 10_000 // a 2 s transmission is shorter than 10 s
+	cfg.Watch.VADMinVoiceMs = &long
+	cfg.Channels = []config.Channel{channel("voice", voice)}
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "three dropped", func() bool { _, drop := cl.get("voice"); return drop >= 3 })
+	if kept, _ := cl.get("voice"); kept != 0 {
+		t.Errorf("%d short openings kept with a 10 s minimum", kept)
+	}
+	none := 0
+	cfg.Watch.VADMinVoiceMs = &none
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "a kept opening after the minimum was lifted", func() bool { kept, _ := cl.get("voice"); return kept >= 1 })
+}

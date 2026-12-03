@@ -595,6 +595,8 @@
   "set.watch_disc_hint": "Notices frequencies inside the received band that no channel has and that are heard again and again, and suggests them in the Channels tab. Costs almost nothing. On by default.",
   "set.watch_vad": "Keep only openings with a voice",
   "set.watch_vad_hint": "An opening without a voice (an empty carrier, noise, a steady tone) is neither recorded nor listed in Activity. Each channel can say otherwise; emergency channels are never filtered. Off by default.",
+  "set.watch_vadmin": "Least audio to count as a voice",
+  "set.watch_vadmin_hint": "An opening with less audio than this is dropped as noise, and a frequency heard for less time is not suggested. 1.5 s by default; 0 keeps every opening that sounds like a voice.",
   "set.watch_rf": "Watch the noise floor (RF health)",
   "set.watch_rf_hint": "Warns when the noise of a dongle or a channel rises suddenly: new interference, a broken antenna or a dead amplifier. Gain and correction changes do not count. On by default.",
   "set.watch_rise": "Warn on a rise of",
