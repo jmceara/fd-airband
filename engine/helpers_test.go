@@ -248,7 +248,9 @@ func (k *ticker) at(dev string) time.Duration {
 // waitFor blocks until cond holds, re-checking after every processed block.
 func (k *ticker) waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.After(60 * time.Second)
+	// Stream time runs far faster than wall time, but under -race it is several times slower: some conditions need
+	// minutes of stream (the channel RF alarm), so the wall limit is generous. It only matters when a test fails.
+	deadline := time.After(4 * time.Minute)
 	for !cond() {
 		select {
 		case <-k.c:
