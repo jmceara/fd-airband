@@ -40,7 +40,8 @@ func TestWatchRoutes(t *testing.T) {
 		} `json:"items"`
 	}
 	r.expect(http.MethodGet, "channels", nil, http.StatusOK).json(t, &ch)
-	if len(ch.Items) != 2 || !ch.Items[0].Emergency || ch.Items[1].Emergency {
+	// GET channels is ordered by frequency: 118.100 (twr) before 121.500 (emg)
+	if len(ch.Items) != 2 || ch.Items[0].ID != "twr" || ch.Items[0].Emergency || !ch.Items[1].Emergency {
 		t.Fatalf("channels %+v", ch.Items)
 	}
 	var st struct {

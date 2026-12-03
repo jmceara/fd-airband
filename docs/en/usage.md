@@ -65,7 +65,10 @@ once, and switching it on opens it again. The other dongles keep working and not
   stays while a channel there is open and changes at most once every 10 s; choosing a tab turns it off.
   The scale and colours follow the noise floor by themselves; with **Manual levels** (Settings) sliders
   beside the spectrum and the waterfall set them, saved in the configuration.
-- **Channels:** add, edit and remove. **Advanced mode** shows squelch and voice options; everything is
+- **Channels:** add, edit and remove. Every list of channels (cards, table, pickers) is ordered by frequency, then
+  by name; the bands and the windows of a dongle are listed from the lowest frequency up. Two channels may share a
+  frequency (AM and NFM, say); the form warns about it and the table marks both as *Repeated*, but nothing blocks it,
+  and each one is received and logged on its own. **Advanced mode** shows squelch and voice options; everything is
   automatic by default. "Diversity (two antennas)", off by default, asks for a second receiver on the
   channel: when a dongle is left over after every group of channels has one, it receives the channel too,
   on its own antenna, and every 20 ms you hear the one with the better signal (a change of antenna fades

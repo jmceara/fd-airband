@@ -242,6 +242,13 @@ out.draft833 = C.draftOf({ id: "y", label: "", freq_hz: 118008333, spacing: "8.3
 out.draftNfm = C.draftOf({ id: "z", freq_hz: 121500000, mode: "nfm", squelch: { mode: "auto" } }).mode;
 const now = 1000000;
 out.rel = [C.relTime(0, now), C.relTime(now - 2000, now), C.relTime(now - 30000, now), C.relTime(now - 5 * 60000, now), C.relTime(now - 3 * 3600000, now), C.relTime(now - 2 * 86400000, now)];
+// the lists: frequency, then name (case ignored), then id; a repeated frequency names the others
+const mk = (id, hz, label) => ({ id, freq_hz: hz, label });
+const unsorted = [mk("z", 134000000, "Centro 3"), mk("b2", 118000000, "torre"), mk("a1", 118000000, "Torre"), mk("c", 118000000, "Apron"),
+  mk("d", 121500000, ""), mk("a0", 118000000, "Torre"), mk("e", 119000000, "Ground")];
+out.sorted = C.sortChannels(unsorted).map(c => c.id);
+out.unsortedKept = unsorted.map(c => c.id);
+out.dup = [C.dupNames(unsorted, 118000000, "c"), C.dupNames(unsorted, 134000000, "z"), C.dupNames(unsorted, 121500000, "x")];
 console.log(JSON.stringify(out));
 `
 
@@ -268,6 +275,10 @@ func TestChannelsRuntime(t *testing.T) {
 		"draft833":  "118.010",
 		"draftNfm":  "nfm",
 		"rel":       []any{"", "time.just_now", `time.ago_s{"n":30}`, `time.ago_min{"n":5}`, `time.ago_h{"n":3}`, `time.ago_d{"n":2}`},
+		// 118.000: Apron, then the three "Torre" (case ignored, ties by id); then 119.000, 121.500, 134.000
+		"sorted":       []any{"c", "a0", "a1", "b2", "e", "d", "z"},
+		"unsortedKept": []any{"z", "b2", "a1", "c", "d", "a0", "e"},
+		"dup":          []any{"torre, Torre, Torre", "", "d"},
 	})
 }
 

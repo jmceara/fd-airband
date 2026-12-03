@@ -146,6 +146,7 @@
         var win = plan.windows && plan.windows[w];
         if (win) out.centres.push((win.lo_hz + win.hi_hz) / 2);
       });
+      out.centres.sort(function (a, b) { return a - b; }); // lowest frequency first, whatever the scan order
     });
     return out;
   }

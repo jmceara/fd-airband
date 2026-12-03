@@ -276,3 +276,13 @@ func TestScanner_SingleWindowNeverMoves(t *testing.T) {
 		t.Fatalf("moved: %v", seq)
 	}
 }
+
+// TestWindows_SameFrequencyShareOneWindow: two channels on one frequency (another mode, or just a copy) are allowed and
+// land in the same window, in id order.
+func TestWindows_SameFrequencyShareOneWindow(t *testing.T) {
+	g := geometry{half: usableHalfSpan(DefaultSampleRate, DefaultSpanFraction), guard: DefaultDCGuardHz, width: DefaultChannelHz}
+	ws := windows([]Channel{{ID: "b", FreqHz: 118_000_000}, {ID: "a", FreqHz: 118_000_000}, {ID: "c", FreqHz: 118_500_000}}, g)
+	if len(ws) != 1 || len(ws[0].Channels) != 3 || ws[0].Channels[0] != "a" || ws[0].Channels[1] != "b" {
+		t.Fatalf("windows = %+v", ws)
+	}
+}

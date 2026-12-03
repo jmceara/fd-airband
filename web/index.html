@@ -200,7 +200,7 @@
               <thead><tr><th data-i18n="tbl.name">Name</th><th data-i18n="tbl.freq">Frequency</th><th data-i18n="tbl.mode">Mode</th><th data-i18n="tbl.state">Status</th><th data-i18n="tbl.record">Record</th><th></th></tr></thead>
               <tbody id="chTable">
                 <template x-for="r in rows" :key="r.id">
-                  <tr><td x-text="(r.prio ? '★ ' : '') + r.name"></td><td class="num" x-text="r.table.freq"></td><td x-text="r.mode"></td><td><span class="chip" :class="r.chipCls" x-text="r.table.where"></span></td><td x-text="r.rec ? $t('tbl.yes') : $t('tbl.no')"></td><td><button class="btn sm" type="button" @click="edit(r.id)" x-text="$t('tbl.edit')"></button></td></tr>
+                  <tr><td><span x-text="(r.prio ? '★ ' : '') + r.name"></span> <span class="chip" x-show="r.dup" style="display:none" :title="r.dup" x-text="$t('tbl.dup')"></span></td><td class="num" x-text="r.table.freq"></td><td x-text="r.mode"></td><td><span class="chip" :class="r.chipCls" x-text="r.table.where"></span></td><td x-text="r.rec ? $t('tbl.yes') : $t('tbl.no')"></td><td><button class="btn sm" type="button" @click="edit(r.id)" x-text="$t('tbl.edit')"></button></td></tr>
                 </template>
               </tbody>
             </table>

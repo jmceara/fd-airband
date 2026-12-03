@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strings"
@@ -27,10 +28,21 @@ func (h *Handler) getChannels(w http.ResponseWriter, _ *http.Request) {
 		byID[m.Channels[i].ID] = &m.Channels[i]
 	}
 	items := make([]channelItem, 0, len(cfg.Channels))
-	for _, c := range cfg.Channels {
+	for _, c := range sortedChannels(cfg.Channels) {
 		items = append(items, channelItem{Channel: c, Live: byID[c.ID], Emergency: c.WatchOn() && cfg.Watch.EmergencyOn()})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// sortedChannels returns chs ordered by frequency, then name (the label, else the id; case ignored), then id. The
+// file keeps the order of creation; every list shown to a person is in this order.
+func sortedChannels(chs []config.Channel) []config.Channel {
+	out := slices.Clone(chs)
+	name := func(c config.Channel) string { return strings.ToLower(cmp.Or(c.Label, c.ID)) }
+	slices.SortStableFunc(out, func(a, b config.Channel) int {
+		return cmp.Or(cmp.Compare(a.FreqHz, b.FreqHz), strings.Compare(name(a), name(b)), strings.Compare(a.ID, b.ID))
+	})
+	return out
 }
 
 func (h *Handler) postChannel(w http.ResponseWriter, r *http.Request) {

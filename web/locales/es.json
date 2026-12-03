@@ -124,6 +124,8 @@
   "tbl.mode": "Modo",
   "tbl.state": "Estado",
   "tbl.record": "Grabar",
+  "tbl.dup": "Repetida",
+  "edit.parse_dup": " Ya está en la lista, en esta frecuencia: {names}.",
   "tbl.yes": "Sí",
   "tbl.no": "No",
   "tbl.edit": "Editar",

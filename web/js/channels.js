@@ -155,6 +155,22 @@
     return r;
   }
 
+  // sortChannels: the order every list shows: frequency, then name (the label, else the id; case ignored), then id.
+  // Two channels on one frequency (another mode, say) therefore sit side by side, by name. A new array.
+  function sortChannels(list) {
+    return (list || []).slice().sort(function (a, b) {
+      if (a.freq_hz !== b.freq_hz) return a.freq_hz - b.freq_hz;
+      var n = String(a.label || a.id).localeCompare(String(b.label || b.id), undefined, { sensitivity: "accent" });
+      if (n) return n;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+  }
+  // dupNames: the names of the other channels on the same frequency (not the channel id itself), as text; "" when none.
+  function dupNames(list, hz, id) {
+    return (list || []).filter(function (c) { return c.freq_hz === hz && c.id !== id; })
+      .map(function (c) { return c.label || c.id; }).join(", ");
+  }
+
   function reload() {
     if (S.loading) return S.loading;
     S.loadedAt = Date.now();
@@ -164,7 +180,7 @@
       AB.api.get("plan").then(null, function () { return null; })
     ]).then(function (r) {
       S.plan = r[2];
-      S.raw = (r[0] && r[0].items) || [];
+      S.raw = sortChannels((r[0] && r[0].items) || []);
       S.byId = {};
       S.raw.forEach(function (c) {
         S.byId[c.id] = c;
@@ -263,7 +279,7 @@
     var squelchTxt = AB.t(SQ_SHORT[sq.mode || "auto"] || SQ_SHORT.auto);
     if (l.thr != null && (sq.mode || "auto") !== "off") squelchTxt += " · " + num1(l.thr) + " dB";
     return {
-      id: c.id, name: c.label || c.id, prio: !!c.priority, hz: c.freq_hz, emg: !!c.emergency,
+      id: c.id, name: c.label || c.id, prio: !!c.priority, hz: c.freq_hz, emg: !!c.emergency, dup: dupNames(S.raw, c.freq_hz, c.id),
       branch: l.branch && st !== "off" ? AB.t("card.branch", { n: S.devNum[l.branch] || l.branch }) : "",
       freq: is833 ? is833 : AB.freq.mhz(c.freq_hz, 3), unit: is833 ? "MHz · 8.33" : "MHz",
       state: st, enabled: c.enabled !== false, open: open,
@@ -382,8 +398,8 @@
     draft: draft, onDraft: function (fn) { draftHooks.push(fn); }, discoveryRows: discoveryRows,
     cards: cards, planItems: planItems, get: function (id) { return S.byId[id] || null; }, onChange: function (fn) { S.hooks.push(fn); },
     reload: reload, save: save, remove: remove, recording: function (id) { return !!S.rec[id]; },
-    buildChannel: buildChannel, draftOf: draftOf, slugId: slugId, relTime: relTime, EXAMPLES: EXAMPLES, BW_CHOICES: BW_CHOICES,
-    liveOf: function (id) { return S.live[id] || {}; },
+    buildChannel: buildChannel, draftOf: draftOf, slugId: slugId, sortChannels: sortChannels, dupNames: dupNames, relTime: relTime, EXAMPLES: EXAMPLES, BW_CHOICES: BW_CHOICES,
+    liveOf: function (id) { return S.live[id] || {}; }, list: function () { return S.raw; },
     // loaded: GET channels has answered at least once (before that an empty list does not mean "no channels")
     loaded: function () { return S.once; }
   };
@@ -582,6 +598,8 @@
             text = r.d833 ? AB.t("edit.parse_833", { typed: String(this.f.freq).trim(), mhz: AB.freq.mhz(r.hz, 4) })
               : AB.t("edit.parse_ok", { mhz: AB.freq.mhz(r.hz, 3) });
             if (cls === "wrn") text += AB.t("edit.parse_out");
+            var dup = AB.channels.dupNames(AB.channels.list(), r.hz, this.editing);
+            if (dup) { cls = "wrn"; text += AB.t("edit.parse_dup", { names: dup }); } // a warning, never a block
           }
           return { cls: cls, text: text, bad: cls === "err" };
         },

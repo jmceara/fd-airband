@@ -65,7 +65,10 @@ abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.
   a banda onde alguém fala, fica enquanto um canal dela estiver aberto e troca no máximo a cada 10 s;
   escolher uma aba desliga. A escala e as cores seguem o piso de ruído sozinhas; com **Níveis manuais**
   (Ajustes) os sliders ao lado do espectro e do waterfall definem os níveis, salvos na configuração.
-- **Canais:** criar, editar e remover. O **modo avançado** mostra as opções de squelch e de voz; por
+- **Canais:** criar, editar e remover. Toda lista de canais (cartões, tabela, seletores) fica ordenada por frequência e,
+  em seguida, por nome; as bandas e as janelas de um dongle aparecem da menor frequência para a maior. Dois canais
+  podem ter a mesma frequência (AM e NFM, por exemplo); o formulário avisa e a tabela marca os dois como *Repetida*,
+  mas nada é bloqueado, e cada um é recebido e registrado por conta própria. O **modo avançado** mostra as opções de squelch e de voz; por
   padrão tudo é automático. "Diversidade (duas antenas)", desligada por padrão, pede um segundo receptor
   para o canal: se sobrar um dongle depois de cada grupo de canais ter o seu, ele também recebe o canal, pela
   própria antena, e a cada 20 ms você ouve o que tiver o melhor sinal (a troca de antena se faz em 5 ms e

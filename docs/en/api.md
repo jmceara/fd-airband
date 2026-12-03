@@ -101,7 +101,7 @@ at most 2 ppm a day and moves the correction by one ppm when it reaches ±1, `ob
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `channels` | `{"items":[<channel>+{"live":<engine channel metrics, as in status>,"emergency":true?}]}`. `live` is present when the plan covers the channel; `emergency` when it is an emergency watch channel and the watch is on. |
+| GET | `channels` | Ordered by `freq_hz`, then name (`label`, else `id`, case ignored), then `id` (the file keeps the order of creation). `{"items":[<channel>+{"live":<engine channel metrics, as in status>,"emergency":true?}]}`. `live` is present when the plan covers the channel; `emergency` when it is an emergency watch channel and the watch is on. |
 | POST | `channels` | Adds a channel. `201` with the stored channel; `409 exists` for a duplicate id; `422 invalid`. |
 | PUT | `channels/{id}` | Replaces the channel. `200` with the stored channel; `404 not_found`; `400 id_mismatch`; `422 invalid`. |
 | DELETE | `channels/{id}` | Removes the channel **and every reference to it**: output `sources`, mixer inputs (a mixer left without inputs is removed with the routes to `mix:<id>`), `transcription.channels`. `204`; `404 not_found`. |

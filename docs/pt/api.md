@@ -22,7 +22,7 @@ JSON de cada problema. Segredos só podem ser escritos.
 | `GET devices` | dispositivos configurados e detectados |
 | `POST devices/rescan` | nova busca por receptores |
 | `POST devices/serial` | gravar um serial próprio num RTL-SDR livre (usa `rtl_eeprom`, com backup antes) |
-| `GET/POST channels` · `PUT/DELETE channels/{id}` | canais (apagar remove também as referências); `GET` marca `emergency: true` nos canais de vigia com a vigia ligada |
+| `GET/POST channels` · `PUT/DELETE channels/{id}` | canais (apagar remove também as referências); `GET` vem ordenado por `freq_hz`, depois por nome (`label`, senão `id`, sem diferenciar maiúsculas) e por `id` (o arquivo guarda a ordem de criação) e marca `emergency: true` nos canais de vigia com a vigia ligada |
 | `GET/POST outputs` · `PUT/DELETE outputs/{id}` | saídas e o estado de cada uma |
 | `GET activity` | registro paginado: `channel`, `from`, `to`, `min_ms`, `with_file`, `has_text` (só as que têm texto transcrito), `q` (texto da transcrição), `aircraft` (endereço ICAO inteiro ou início do indicativo), `sort`, `order`, `limit`, `offset`; cada item traz `aircraft` (até 10 aeronaves próximas na abertura, a mais baixa primeiro: indicação, nunca afirmação) quando o hospedeiro fornece posições |
 | `GET activity/summary` | contadores e mapa por hora (`tz` em minutos) |
