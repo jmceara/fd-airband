@@ -81,11 +81,11 @@ func TestTracker_FindsRecurringUnconfiguredCarrier(t *testing.T) {
 	all := book.Entries(t0.Add(30 * time.Second))
 	for _, e := range all {
 		switch e.FreqHz {
-		case 118_833_333:
+		case 118_825_000:
 			if e.Hits != 1 {
 				t.Fatalf("one-off counted %d", e.Hits)
 			}
-		case 118_966_667:
+		case 118_975_000:
 			if e.Hits != 1 || !e.OnNow {
 				t.Fatalf("continuous carrier %+v", e)
 			}
@@ -119,13 +119,13 @@ func TestTracker_SkipsDCAndOutOfBand(t *testing.T) {
 func TestBook_DeduplicatesDongles(t *testing.T) {
 	b := NewBook(time.UTC)
 	at := func(s float64) time.Time { return t0.Add(time.Duration(s * float64(time.Second))) }
-	b.Report("d0", Change{FreqHz: 1, On: true, At: at(0)})
-	b.Report("d1", Change{FreqHz: 1, On: true, At: at(0.02)})
-	b.Report("d0", Change{FreqHz: 1, At: at(3), Dur: 3 * time.Second})
-	b.Report("d1", Change{FreqHz: 1, At: at(3.1), Dur: 3 * time.Second})
-	b.Report("d0", Change{FreqHz: 1, On: true, At: at(3.5)}) // 0.4 s later: the same
-	b.Report("d0", Change{FreqHz: 1, At: at(5), Dur: 1500 * time.Millisecond})
-	b.Report("d1", Change{FreqHz: 1, On: true, At: at(9)}) // a new one
+	b.Report("d0", Change{FreqHz: 118_000_000, On: true, At: at(0)})
+	b.Report("d1", Change{FreqHz: 118_000_000, On: true, At: at(0.02)})
+	b.Report("d0", Change{FreqHz: 118_000_000, At: at(3), Dur: 3 * time.Second})
+	b.Report("d1", Change{FreqHz: 118_000_000, At: at(3.1), Dur: 3 * time.Second})
+	b.Report("d0", Change{FreqHz: 118_000_000, On: true, At: at(3.5)}) // 0.4 s later: the same
+	b.Report("d0", Change{FreqHz: 118_000_000, At: at(5), Dur: 1500 * time.Millisecond})
+	b.Report("d1", Change{FreqHz: 118_000_000, On: true, At: at(9)}) // a new one
 	b.Leave("d1", at(10))
 	e := b.Entries(at(11))
 	if len(e) != 1 || e[0].Hits != 2 || e[0].HitsToday != 2 || len(e[0].Devices) != 2 || e[0].OnNow {
@@ -135,7 +135,7 @@ func TestBook_DeduplicatesDongles(t *testing.T) {
 	if e := b.Entries(at(86400)); e[0].HitsToday != 0 || e[0].Hits != 2 {
 		t.Fatalf("next day %+v", e)
 	}
-	if !b.Dismiss(1) || b.Dismiss(2) {
+	if !b.Dismiss(118_000_000) || b.Dismiss(2) {
 		t.Fatal("dismiss")
 	}
 	if s := Suggest(b.Entries(at(11)), nil, 1); len(s) != 0 {
@@ -148,9 +148,9 @@ func TestBook_ContinuousIsNotSuggested(t *testing.T) {
 	b := NewBook(time.UTC)
 	s := 0.0
 	for i := 0; i < 4; i++ {
-		b.Report("d0", Change{FreqHz: 5, On: true, At: t0.Add(time.Duration(s) * time.Second)})
+		b.Report("d0", Change{FreqHz: 118_500_000, On: true, At: t0.Add(time.Duration(s) * time.Second)})
 		s += 600
-		b.Report("d0", Change{FreqHz: 5, At: t0.Add(time.Duration(s) * time.Second), Dur: 600 * time.Second})
+		b.Report("d0", Change{FreqHz: 118_500_000, At: t0.Add(time.Duration(s) * time.Second), Dur: 600 * time.Second})
 		s += 5
 	}
 	e := b.Entries(t0.Add(time.Hour))
@@ -160,7 +160,7 @@ func TestBook_ContinuousIsNotSuggested(t *testing.T) {
 	// near a configured channel: never
 	b.Report("d0", Change{FreqHz: 118_008_333, On: true, At: t0})
 	for _, x := range Suggest(b.Entries(t0), []int64{118_000_000}, 1) {
-		if x.FreqHz == 118_008_333 {
+		if x.FreqHz == 118_000_000 {
 			t.Fatal("suggested next to a configured channel")
 		}
 	}
@@ -237,5 +237,35 @@ func TestTracker_SetMinOn(t *testing.T) {
 	}
 	if h := hits(2*time.Second, 0.5, 3.5); h < 3 {
 		t.Errorf("3 s carrier: %d hits with a 2 s minimum", h)
+	}
+}
+
+// Report snaps what the FFT heard to the 25 kHz channel grid, merges the neighbouring slots of one carrier
+// and drops what falls outside 118.000-136.975 MHz (119.5333 is not a channel).
+func TestBook_SnapsToChannelGrid(t *testing.T) {
+	cases := []struct {
+		in   int64
+		want int64
+		ok   bool
+	}{
+		{119_533_333, 119_525_000, true}, {119_566_667, 119_575_000, true}, {119_550_000, 119_550_000, true},
+		{118_008_333, 118_000_000, true}, {117_991_667, 118_000_000, true}, {117_980_000, 117_975_000, false},
+		{136_975_000, 136_975_000, true}, {136_991_667, 137_000_000, false}, {88_000_000, 88_000_000, false},
+	}
+	for _, c := range cases {
+		if got, ok := Snap(c.in); ok != c.ok || (ok && got != c.want) {
+			t.Errorf("Snap(%d) = %d,%v want %d,%v", c.in, got, ok, c.want, c.ok)
+		}
+	}
+	b := NewBook(time.UTC)
+	for i, hz := range []int64{117_991_667, 118_000_000, 118_008_333} { // one strong carrier seen in three bins
+		at := t0.Add(time.Duration(i) * 10 * time.Second)
+		b.Report("d0", Change{FreqHz: hz, On: true, At: at, SNRDB: float64(10 + i)})
+		b.Report("d0", Change{FreqHz: hz, At: at.Add(2 * time.Second), Dur: 2 * time.Second})
+	}
+	b.Report("d0", Change{FreqHz: 117_950_000, On: true, At: t0}) // below the band
+	e := b.Entries(t0.Add(time.Minute))
+	if len(e) != 1 || e[0].FreqHz != 118_000_000 || e[0].Hits != 3 || e[0].PeakSNRDB < 12 {
+		t.Fatalf("%+v", e)
 	}
 }

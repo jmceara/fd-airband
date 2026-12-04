@@ -21,7 +21,19 @@ const (
 	// continuousRun: a carrier whose runs last this long on average is a continuous signal (a birdie, an ATIS),
 	// not traffic, and is not suggested.
 	continuousRun = 2 * time.Minute
+	// Aeronautical VHF band and channel grid (ICAO Annex 10 Vol. V): channels are 118.000 to 136.975 MHz in
+	// 25 kHz steps. The FFT bin that heard a carrier never lands on a channel, so Report snaps it.
+	BandLowHz   = 118_000_000
+	BandHighHz  = 136_975_000
+	ChannelStep = 25_000
 )
+
+// Snap returns the 25 kHz aeronautical channel nearest to hz, and false when that channel is outside the
+// 118.000-136.975 MHz band (a neighbouring bin of a strong carrier below the band, a broadcast, a birdie).
+func Snap(hz int64) (int64, bool) {
+	ch := (hz + ChannelStep/2) / ChannelStep * ChannelStep
+	return ch, ch >= BandLowHz && ch <= BandHighHz
+}
 
 // Entry is what the Book knows of one frequency.
 type Entry struct {
@@ -69,6 +81,11 @@ func (b *Book) dayOf(t time.Time) int {
 // Report records a change seen by dev. A start counts as a transmission when
 // no dongle has the frequency on and it did not end within the last second.
 func (b *Book) Report(dev string, c Change) {
+	hz, ok := Snap(c.FreqHz)
+	if !ok {
+		return
+	}
+	c.FreqHz = hz
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e := b.ents[c.FreqHz]

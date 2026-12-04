@@ -37,8 +37,8 @@
   contadas como puladas). Disco: os mais antigos saem acima de `iq_snippet_max_mb` ou após 7 dias; nada é gravado com
   menos de 1 GB livre.
 - `discovery`: descoberta de frequências ativas. Dentro das janelas que os dongles já recebem, portadoras no raster do
-  airband (8,33 kHz, 108–137 MHz) que aparecem e somem em frequências sem canal são contadas por dia e sugeridas na aba
-  Canais e por `GET discovery` ("118,875 MHz ouvida 12× hoje"). Lê a FFT do channelizer, que já existe, no máximo 10
+  airband que aparecem e somem em frequências sem canal são contadas por dia e sugeridas na aba
+  Canais e por `GET discovery` ("118,875 MHz ouvida 12× hoje"). O que é ouvido é ajustado ao canal de 25 kHz mais próximo da banda aeronáutica (118,000–136,975 MHz): os bins vizinhos de uma portadora forte viram uma só entrada e nada fora da banda ou fora da grade (como 119,5333) é sugerido. Lê a FFT do channelizer, que já existe, no máximo 10
   vezes por segundo por dongle (cerca de 8 µs por leitura num núcleo de desktop a 2,048 MS/s): nenhuma FFT a mais e
   nenhuma concessão de espectro. Não são sugeridas: frequências a menos de 10 kHz de um canal, portadoras ouvidas menos
   de `discovery_min_hits` vezes hoje, sinais contínuos (trechos de 2 minutos ou mais em média: um birdie, uma
