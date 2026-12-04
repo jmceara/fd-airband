@@ -181,11 +181,13 @@ func New(o Options) (*Receiver, error) {
 	r.live = output.NewLiveHub(initial.Audio.StreamCodec, 256)
 	r.mixers = output.NewMixers(output.MixersOptions{Out: output.Tee{r.router, r.live}})
 
-	sources := o.Sources
+	sources, probe := o.Sources, (func() string)(nil)
 	if sources == nil {
-		sources = nativeSources()
+		// The real dongles: a periodic pass lists them only when the USB devices changed
+		// (a SoapySDR listing costs ~0.3 s of CPU on a Pi 3).
+		sources, probe = nativeSources(), device.USBProbe
 	}
-	r.mgr = device.New(device.Options{Sources: sources})
+	r.mgr = device.New(device.Options{Sources: sources, Probe: probe})
 	r.mgr.SetExternal(o.External)
 	opener := o.Opener
 	if opener == nil {

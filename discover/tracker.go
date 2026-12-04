@@ -147,6 +147,14 @@ func (t *Tracker) Reset(centre int64, rate float64, n int) {
 // Candidates is the number of raster frequencies watched in the window.
 func (t *Tracker) Candidates() int { return len(t.cands) }
 
+// Bands calls fn with the first bin and the bin count of every candidate:
+// the only bins Tick reads (a caller may fill just these).
+func (t *Tracker) Bands(fn func(k0, nb int)) {
+	for _, c := range t.cands {
+		fn(c.k0, c.nb)
+	}
+}
+
 // Tick reads one forward FFT of the window (unnormalised, DC at index 0, the
 // size given to Reset) taken at `at` and returns the carriers that started or
 // ended (valid until the next Tick).

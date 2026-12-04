@@ -412,3 +412,37 @@ func TestSquelch_Reset(t *testing.T) {
 		t.Fatalf("not reset: open %v now %v noise %v", s.Open(), s.Now(), s.NoiseDBFS())
 	}
 }
+
+// Shut reports exactly whether the last Process wrote zeros only, on noise,
+// through an opening (the ramp) and in chunks of any size.
+func TestSquelch_ShutMatchesTheGate(t *testing.T) {
+	for _, chunk := range []int{1, 31, 320, 1000} {
+		s := newSq(t, Config{Mode: SNR})
+		g := siggen.New(rate, 7)
+		start := samples(4 * time.Second)
+		iq := make([]complex64, start+samples(time.Second))
+		g.Noise(iq, -40)
+		g.AM(iq[start:], 300, 1000, 0.6, siggen.DB(-30), 0, 0)
+		gate := make([]float32, chunk)
+		var shut, open int
+		for i := 0; i < len(iq); i += chunk {
+			j := min(i+chunk, len(iq))
+			s.Process(iq[i:j], 0, gate[:j-i])
+			zero := true
+			for _, v := range gate[:j-i] {
+				zero = zero && v == 0
+			}
+			if s.Shut() != zero {
+				t.Fatalf("chunk %d at %d: Shut %v, gate all zero %v", chunk, i, s.Shut(), zero)
+			}
+			if zero {
+				shut++
+			} else {
+				open++
+			}
+		}
+		if shut == 0 || open == 0 {
+			t.Errorf("chunk %d: %d shut and %d open calls, want both", chunk, shut, open)
+		}
+	}
+}

@@ -68,6 +68,9 @@ type synthDev struct {
 	ppmLog  []int
 	gainDB  float64
 	ppmSet  int
+	// blockDur: the last SetBlockDuration (blockSet: called at all), under mu.
+	blockDur time.Duration
+	blockSet bool
 
 	pool    *driver.Pool
 	mu      sync.Mutex
@@ -140,6 +143,19 @@ func (d *synthDev) ppmCalls() []int {
 	return slices.Clone(d.ppmLog)
 }
 func (d *synthDev) SetBiasTee(bool) error { return nil }
+
+// SetBlockDuration records the block length asked for (driver.BlockSizer).
+func (d *synthDev) SetBlockDuration(dur time.Duration) {
+	d.mu.Lock()
+	d.blockDur, d.blockSet = dur, true
+	d.mu.Unlock()
+}
+
+func (d *synthDev) blockLength() (time.Duration, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.blockDur, d.blockSet
+}
 func (d *synthDev) Start(ctx context.Context, sink driver.Sink) error {
 	ctx, d.cancel = context.WithCancel(ctx)
 	d.done = make(chan struct{})

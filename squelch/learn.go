@@ -24,7 +24,7 @@ func (s *Squelch) Learning() bool { return s.learnLeft > 0 }
 func (s *Squelch) learnStep(now time.Duration) {
 	m := s.snrDB
 	if s.cfg.Mode == Level {
-		m = s.levelDB
+		m = s.LevelDBFS()
 	}
 	s.learnHist.add(m)
 	if s.learnLeft -= blockDur; s.learnLeft > 0 {

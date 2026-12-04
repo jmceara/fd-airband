@@ -2,6 +2,7 @@ package enhance
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 
 	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
@@ -283,3 +284,40 @@ func TestAGC_ReachesTargetWithoutSteps(t *testing.T) {
 		t.Error("target 2 accepted")
 	}
 }
+
+// The band-pass runs its four sections as a pipeline (section s on sample
+// i−s): the same bits as running them one after the other over the block,
+// for any block split, including blocks shorter than the pipeline.
+func TestBandPass_PipelineMatchesSections(t *testing.T) {
+	r := rand.New(rand.NewPCG(41, 42))
+	x := make([]float32, 3000)
+	for i := range x {
+		x[i] = float32(r.NormFloat64())
+	}
+	want := append([]float32(nil), x...)
+	ref, _ := NewBandPass(8000, AudioLowHzTest, AudioHighHzTest)
+	for off := 0; off < len(want); {
+		k := min(len(want)-off, 1+off%173)
+		for _, s := range ref.s {
+			s.Process(want[off : off+k])
+		}
+		off += k
+	}
+	got := append([]float32(nil), x...)
+	bp, _ := NewBandPass(8000, AudioLowHzTest, AudioHighHzTest)
+	for off := 0; off < len(got); {
+		k := min(len(got)-off, 1+off%173)
+		bp.Process(got[off : off+k])
+		off += k
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			t.Fatalf("sample %d: %v, want %v", i, got[i], want[i])
+		}
+	}
+}
+
+const (
+	AudioLowHzTest  = 300
+	AudioHighHzTest = 3000
+)

@@ -217,6 +217,7 @@ type Squelch struct {
 	openedAt    time.Duration
 	lastCarrier time.Duration
 	gate        float32
+	shut        bool // the last Process wrote zeros only (Shut)
 	target      float32
 
 	baseDB   float64 // open threshold before the stuck offset
@@ -231,11 +232,14 @@ type Squelch struct {
 	learnLeft time.Duration
 	learnHist histogram
 
-	snrDB, levelDB float64
-	pending        [pendingCap]float64 // auto-tune blocks awaiting the open delay
-	nPending       int
-	events         [eventCap]Event
-	nEvents        int
+	snrDB float64
+	// levelP is the channel power behind LevelDBFS, converted to dB only
+	// when read (one logarithm per block less in SNR and Auto modes).
+	levelP   float32
+	pending  [pendingCap]float64 // auto-tune blocks awaiting the open delay
+	nPending int
+	events   [eventCap]Event
+	nEvents  int
 }
 
 // New returns a squelch for cfg.
@@ -257,7 +261,6 @@ func New(cfg Config) (*Squelch, error) {
 		riseK:    float32(math.Pow(10, noiseRiseDBPerS*blockDur.Seconds()/10)),
 		baseDB:   cfg.SNROpenDB,
 		snrDB:    floorDB,
-		levelDB:  floorDB,
 	}
 	if cfg.Mode == Level {
 		s.baseDB = cfg.LevelDB
@@ -311,7 +314,7 @@ func (s *Squelch) ShiftGain(db float64) {
 		s.baseDB += db
 	}
 	if s.fast > 0 {
-		s.levelDB = toDB(s.fast)
+		s.levelP = s.fast
 	}
 }
 
@@ -328,7 +331,7 @@ func (s *Squelch) Gate() float32 { return s.gate }
 func (s *Squelch) SNRDB() float64 { return s.snrDB }
 
 // LevelDBFS returns the last channel power in dBFS.
-func (s *Squelch) LevelDBFS() float64 { return s.levelDB }
+func (s *Squelch) LevelDBFS() float64 { return toDB(s.levelP) }
 
 // NoiseDBFS returns the noise floor estimate in dBFS.
 func (s *Squelch) NoiseDBFS() float64 { return toDB(s.noiseFloor()) }
@@ -389,21 +392,72 @@ func (s *Squelch) Process(iq []complex64, spectralNoise float32, gate []float32)
 		s.spectral = spectralNoise
 	}
 	g, t, step := s.gate, s.target, s.rampStep
-	for i, x := range iq {
-		s.acc += real(x)*real(x) + imag(x)*imag(x)
-		if s.accN++; s.accN == s.blockLen {
+	gate = gate[:len(iq)]
+	shut := g == 0 && t == 0
+	// Block by block: the power sum and the gate ramp run as plain loops; the
+	// last sample of a block takes the target its decision set.
+	for len(iq) > 0 {
+		n := min(len(iq), s.blockLen-s.accN)
+		s.acc += power(iq[:n])
+		s.accN += n
+		if s.accN < s.blockLen {
+			g = ramp(gate[:n], g, t, step)
+		} else {
+			g = ramp(gate[:n-1], g, t, step)
 			s.block(s.acc / float32(s.blockLen))
 			s.acc, s.accN = 0, 0
 			t = s.target
+			shut = shut && t == 0
+			g = ramp(gate[n-1:n], g, t, step)
 		}
+		iq, gate = iq[n:], gate[n:]
+	}
+	s.gate, s.shut = g, shut
+}
+
+// Shut reports whether the last Process wrote a gate of zeros only (the
+// gate was shut and stayed shut).
+func (s *Squelch) Shut() bool { return s.shut }
+
+// power returns Σ|x|², in four running sums: one sum is a chain of
+// dependent adds, four keep the floating-point unit busy.
+func power(x []complex64) float32 {
+	var a, b, c, d float32
+	for len(x) >= 2 {
+		a += real(x[0]) * real(x[0])
+		b += imag(x[0]) * imag(x[0])
+		c += real(x[1]) * real(x[1])
+		d += imag(x[1]) * imag(x[1])
+		x = x[2:]
+	}
+	if len(x) == 1 {
+		a += real(x[0])*real(x[0]) + imag(x[0])*imag(x[0])
+	}
+	return (a + c) + (b + d)
+}
+
+// ramp writes the gate moving from g toward t by step per sample into dst
+// and returns the last value.
+func ramp(dst []float32, g, t, step float32) float32 {
+	if g == t {
+		if g == 0 {
+			clear(dst)
+		} else {
+			for i := range dst {
+				dst[i] = g
+			}
+		}
+		return g
+	}
+	for i := range dst {
 		if g < t {
 			g = min(g+step, t)
 		} else if g > t {
 			g = max(g-step, t)
 		}
-		gate[i] = g
+		dst[i] = g
 	}
-	s.gate = g
+	return g
 }
 
 // block runs the decision for one 2 ms block of mean power p.
@@ -444,7 +498,7 @@ func (s *Squelch) block(p float32) {
 	}
 	s.trackFloor(now)
 	n := s.floor
-	s.levelDB = toDB(s.fast)
+	s.levelP = s.fast
 	if n > 0 {
 		s.snrDB = toDB(max(s.fast/n-1, 1e-15))
 	}
@@ -456,7 +510,7 @@ func (s *Squelch) block(p float32) {
 	}
 	metric := s.snrDB
 	if s.cfg.Mode == Level {
-		metric = s.levelDB
+		metric = s.LevelDBFS()
 	}
 	thr := s.ThresholdDB()
 	if !s.open {

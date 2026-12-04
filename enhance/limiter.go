@@ -42,30 +42,41 @@ func NewLimiter(rate float64) (*Limiter, error) {
 // Reset clears the envelope.
 func (l *Limiter) Reset() { l.env, l.gain, l.n = 0, 1, 0 }
 
-// Process limits x in place.
+// Process limits x in place. The envelope and the gain run first over the
+// whole block and the soft clipper runs after, only when a sample reached
+// its knee: a call per sample in the first loop would make the compiler keep
+// every loop variable on the stack.
 func (l *Limiter) Process(x []float32) {
 	env, g, n := l.env, l.gain, l.n
+	att, rel, thr := l.att, l.rel, l.thr
+	var peak float32
 	for i, v := range x {
-		a := v
-		if a < 0 {
-			a = -a
-		}
+		a := float32(math.Abs(float64(v)))
 		if a > env {
-			env += l.att * (a - env)
+			env += att * (a - env)
 		} else {
-			env += l.rel * (a - env)
+			env += rel * (a - env)
 		}
 		if n++; n == limiterGroup {
 			n = 0
-			if env > l.thr {
-				g = float32(math.Pow(float64(env/l.thr), l.expo))
+			if env > thr {
+				g = float32(math.Pow(float64(env/thr), l.expo))
 			} else {
 				g = 1
 			}
 		}
-		x[i] = softClip(v * g)
+		y := v * g
+		x[i] = y
+		if p := float32(math.Abs(float64(y))); p > peak {
+			peak = p
+		}
 	}
 	l.env, l.gain, l.n = env, g, n
+	if peak > clipKnee {
+		for i, v := range x {
+			x[i] = softClip(v)
+		}
+	}
 }
 
 func softClip(v float32) float32 {

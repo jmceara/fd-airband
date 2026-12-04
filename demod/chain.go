@@ -81,6 +81,16 @@ type resampler interface {
 	Process(dst, src []complex64) (nOut, nIn int)
 	OutputsFor(n int) int
 	Reset()
+	Skip(n int) int // phase only (idle path)
+	Prime(hist []complex64)
+	TapsPerBranch() int
+}
+
+// realResampler is a resampler that also runs on real samples (dsp.Rational):
+// the audio is real, so carrying it as complex wastes half the work.
+type realResampler interface {
+	ProcessReal(dst, src []float32) (nOut, nIn int)
+	PrimeReal(hist []float32)
 }
 
 // Chain is the per-channel voice path. It is not safe for concurrent use:
@@ -106,7 +116,8 @@ type Chain struct {
 	tail     *enhance.Tail    // nil when off
 	gateLine []float32        // delays the gate by the NR latency
 	gatePos  int
-	rs       resampler // nil when the rates are equal
+	rs       resampler     // nil when the rates are equal
+	rr       realResampler // rs on real samples, when it can
 	pick     gatePicker
 
 	iq    []complex64 // filtered IQ
@@ -117,27 +128,35 @@ type Chain struct {
 	rsOut []complex64
 	gOut  []float32 // gate at the audio rate
 
-	// Idle path: after idleAfter audio samples with the gate shut, the stages
-	// after the resampler (AGC, band-pass, notch, NR, EQ, limiter, tail) are
-	// skipped while the gate stays shut; their output would be multiplied by
-	// a zero gate anyway. The last len(pre) resampled samples are kept and run
-	// through those stages (output discarded) before the first block whose
-	// gate opens, so their state matches the signal again.
+	// Idle path: after idleAfter audio samples with the gate shut, only the
+	// carrier detector, the channel filter and the squelch run while the gate
+	// stays shut; the demodulator, DC removal, resampler (its phase is moved
+	// by Skip) and the stages after it (AGC, band-pass, notch, NR, EQ,
+	// limiter, tail) are skipped: their output would be multiplied by a zero
+	// gate anyway. The filtered channel samples are kept in ring; before the
+	// first block whose gate opens they are run through the skipped stages
+	// (output discarded), so their state matches the signal again — the
+	// resampler's exactly (rewound, primed, replayed).
 	idle      int // consecutive audio samples with the gate shut
 	idleAfter int
-	pre       []float32 // ring of the latest resampled audio while idle
-	prePos    int
-	preFill   int
-	preBuf    []float32 // warm-up piece (audio, then a zero gate)
-	preGate   []float32
+	ring      []complex64 // the latest filtered channel samples while idle
+	ringPos   int
+	ringFill  int
+	warmOut   []float32   // warm-up audio
+	warmGate  []float32   // its gate (zeros)
+	hist      []complex64 // the resampler's history, audio packed as complex
+	histIQ    []complex64 // its channel samples when they wrap in ring
 }
 
 // idleHold is how long the gate must stay shut before the idle path starts,
 // and idlePreroll how much recent audio warms the skipped stages on reopening.
+// The hold costs the full chain for that long after every transmission, a
+// busy channel's main cost on a small board; the warm-up replays the skipped
+// samples up to the preroll, so a shorter hold only leaves the slow AGC
+// memory of the last transmission: −89 dB at 0.5 s (TestChain_IdlePath…).
 const (
-	idleHold    = 1.0 // s
+	idleHold    = 0.5 // s
 	idlePreroll = 1.0 // s
-	idlePiece   = 512 // samples per warm-up step
 )
 
 // NewChain builds a chain; it allocates every buffer it will use.
@@ -216,6 +235,7 @@ func NewChain(cfg Config) (*Chain, error) {
 	if c.rs, err = newResampler(in, ar); err != nil {
 		return nil, err
 	}
+	c.rr, _ = c.rs.(realResampler)
 	c.pick = gatePicker{step: in / ar}
 	b := cfg.MaxBlock
 	c.iq = make([]complex64, b)
@@ -224,15 +244,22 @@ func NewChain(cfg Config) (*Chain, error) {
 	if c.blanker != nil {
 		c.raw = make([]complex64, b)
 	}
-	c.cx = make([]complex64, b)
 	nOut := int(math.Ceil(float64(b)*ar/in)) + 4
-	if c.rs != nil {
+	if c.rs != nil && c.rr == nil {
+		c.cx = make([]complex64, b)
 		c.rsOut = make([]complex64, nOut)
 	}
 	c.gOut = make([]float32, max(nOut, b))
-	c.pre = make([]float32, max(int(idlePreroll*ar), 2*c.Latency()))
-	c.preBuf = make([]float32, idlePiece)
-	c.preGate = make([]float32, idlePiece)
+	pre := max(int(idlePreroll*ar), 2*c.Latency()) // audio samples of warm-up
+	hist := 0
+	if c.rs != nil {
+		hist = c.rs.TapsPerBranch() + 1
+	}
+	c.hist = make([]complex64, hist)
+	c.histIQ = make([]complex64, hist)
+	c.ring = make([]complex64, int(math.Ceil(float64(pre)*in/ar))+hist)
+	c.warmOut = make([]float32, nOut)
+	c.warmGate = make([]float32, nOut)
 	c.idleAfter = max(int(idleHold*ar), 2*c.Latency())
 	return c, nil
 }
@@ -305,6 +332,14 @@ func (p *gatePicker) run(dst, src []float32) {
 		p.pos += p.step
 	}
 	p.pos = min(max(p.pos-float64(len(src)), -p.step), p.step)
+}
+
+// skip moves the picker as run would over k inputs and n outputs.
+func (p *gatePicker) skip(k, n int) {
+	if p.step == 1 {
+		return
+	}
+	p.pos = min(max(p.pos+float64(n)*p.step-float64(k), -p.step), p.step)
 }
 
 // NotchActive reports whether the adaptive notch is removing a whistle.
@@ -391,7 +426,7 @@ func (c *Chain) Reset() {
 	if c.rs != nil {
 		c.rs.Reset()
 	}
-	c.idle, c.prePos, c.preFill = 0, 0, 0
+	c.idle, c.ringPos, c.ringFill = 0, 0, 0
 }
 
 // Process runs iq (channel samples) through the chain and writes audio into
@@ -436,6 +471,21 @@ func (c *Chain) step(out []float32, iq []complex64, spectralNoise float32) int {
 	}
 	g := c.gate[:k]
 	c.sq.Process(x, spectralNoise, g)
+	shut := c.sq.Shut()
+	if c.idle >= c.idleAfter {
+		if shut {
+			c.keep(x)
+			n := k
+			if c.rs != nil {
+				n = c.rs.Skip(k)
+			}
+			c.pick.skip(k, n)
+			clear(out[:n])
+			c.idle += n
+			return n
+		}
+		c.warm()
+	}
 	a := c.audio[:k]
 	c.det.Process(a, x)
 	c.removeDC(a)
@@ -443,16 +493,6 @@ func (c *Chain) step(out []float32, iq []complex64, spectralNoise float32) int {
 	a = out[:n]
 	ga := c.gOut[:n]
 	c.pick.run(ga, g)
-	shut := allZero(g)
-	if c.idle >= c.idleAfter {
-		if shut {
-			c.keep(a)
-			clear(a)
-			c.idle += n
-			return n
-		}
-		c.warm()
-	}
 	if shut {
 		c.idle += n
 	} else {
@@ -462,42 +502,70 @@ func (c *Chain) step(out []float32, iq []complex64, spectralNoise float32) int {
 	return n
 }
 
-// allZero reports whether every gate value is 0.
-func allZero(g []float32) bool {
-	for _, v := range g {
-		if v != 0 {
-			return false
-		}
+// keep appends idle channel samples to the warm-up ring.
+func (c *Chain) keep(x []complex64) {
+	size := len(c.ring)
+	if len(x) >= size {
+		x = x[len(x)-size:]
 	}
-	return true
+	k := copy(c.ring[c.ringPos:], x)
+	copy(c.ring, x[k:])
+	c.ringPos = (c.ringPos + len(x)) % size
+	c.ringFill = min(c.ringFill+len(x), size)
 }
 
-// keep appends idle audio to the warm-up ring.
-func (c *Chain) keep(a []float32) {
-	if len(a) >= len(c.pre) {
-		a = a[len(a)-len(c.pre):]
-	}
-	k := copy(c.pre[c.prePos:], a)
-	copy(c.pre, a[k:])
-	c.prePos = (c.prePos + len(a)) % len(c.pre)
-	c.preFill = min(c.preFill+len(a), len(c.pre))
-}
-
-// warm runs the kept audio through the skipped stages with a shut gate and
-// leaves the idle path.
+// warm runs the kept channel samples through the skipped stages with a shut
+// gate and leaves the idle path. The resampler is rewound over them, primed
+// with their first samples and replays the rest, so it ends at its own phase
+// with the history an uninterrupted run would have.
 func (c *Chain) warm() {
-	size := len(c.pre)
-	pos := (c.prePos - c.preFill + size) % size
-	for left := c.preFill; left > 0; {
-		k := min(left, idlePiece, size-pos)
-		buf, gz := c.preBuf[:k], c.preGate[:k]
-		copy(buf, c.pre[pos:pos+k])
+	size := len(c.ring)
+	pos := (c.ringPos - c.ringFill + size) % size
+	left := c.ringFill
+	if c.rs != nil && left > 0 {
+		h := min(len(c.hist), left)
+		x := c.warmIQ(pos, h)
+		a := c.audio[:h]
+		c.det.Process(a, x)
+		c.removeDC(a)
+		c.rs.Skip(-(left - h))
+		if c.rr != nil {
+			c.rr.PrimeReal(a)
+		} else {
+			hist := c.hist[:h]
+			for i, v := range a {
+				hist[i] = complex(v, 0)
+			}
+			c.rs.Prime(hist)
+		}
+		pos = (pos + h) % size
+		left -= h
+	}
+	for left > 0 {
+		k := min(left, c.cfg.MaxBlock, size-pos)
+		x := c.ring[pos : pos+k]
+		a := c.audio[:k]
+		c.det.Process(a, x)
+		c.removeDC(a)
+		n := c.resample(c.warmOut, a)
+		gz := c.warmGate[:n]
 		clear(gz) // post delays the gate in place
-		c.post(buf, gz)
+		c.post(c.warmOut[:n], gz)
 		pos = (pos + k) % size
 		left -= k
 	}
-	c.idle, c.prePos, c.preFill = 0, 0, 0
+	c.idle, c.ringPos, c.ringFill = 0, 0, 0
+}
+
+// warmIQ returns n ≤ len(c.hist) ring samples from pos, contiguous (copied
+// into c.histIQ when they wrap).
+func (c *Chain) warmIQ(pos, n int) []complex64 {
+	if pos+n <= len(c.ring) {
+		return c.ring[pos : pos+n]
+	}
+	k := copy(c.histIQ, c.ring[pos:])
+	copy(c.histIQ[k:n], c.ring)
+	return c.histIQ[:n]
 }
 
 // post runs the stages after the resampler on audio a with gate ga.
@@ -554,6 +622,10 @@ func (c *Chain) removeDC(a []float32) {
 func (c *Chain) resample(out []float32, a []float32) int {
 	if c.rs == nil {
 		return copy(out, a)
+	}
+	if c.rr != nil {
+		n, _ := c.rr.ProcessReal(out, a)
+		return n
 	}
 	cx := c.cx[:len(a)]
 	for i, v := range a {

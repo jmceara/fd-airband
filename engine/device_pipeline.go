@@ -26,6 +26,10 @@ import (
 const (
 	iqDCTau        = 0.05 // s
 	iqImbalanceTau = 1.0  // s
+	// iqMomentShare: the corrector's statistics come from the first eighth of each block (10 ms of an 80 ms
+	// block, ample for an offset and a covariance), the rest is converted without them: 0.23 % of a Pi 3B+
+	// core at 2.048 MS/s.
+	iqMomentShare = 8
 )
 
 // The voice chains of a dongle run on its pipeline goroutine; they move to the
@@ -174,6 +178,8 @@ type pipeline struct {
 	discCentre int64 // the centre the tracker is placed on (0: none)
 	smartNext  time.Time
 	smartHops  uint64
+	smartBins  []complex64        // the candidates' bands of the last hop (smartTick)
+	discBands  []channelizer.Band // the candidates' bands, in the bank's order (smartTick)
 	smartWarm  int
 	rfCfg      rfhealth.Config
 	rfWin      map[int64]*rfhealth.Trend // the dongle's floor, per tuned centre
@@ -220,6 +226,7 @@ func (e *Engine) openPipeline(d config.Device) (*pipeline, error) {
 		dev.Close()
 		return nil, err
 	}
+	p.bank.SetMomentShare(iqMomentShare)
 	p.chRate = p.bank.Config().ChannelRate()
 	p.m.queueCap = cap(p.ring)
 	go p.run()
@@ -400,10 +407,31 @@ func (p *pipeline) run() {
 	}
 }
 
+// fixedBlock is the block length asked of a device that stays on one window:
+// fewer, longer blocks cost fewer callbacks, hand-offs and scheduler wake-ups
+// (about 2 % of a Pi 3 core at 2.048 MS/s against 32 ms blocks). It is what
+// rtl_airband reads too (320 000 bytes).
+const fixedBlock = 80 * time.Millisecond
+
+// streamBlock is the block length a stream starting with assignment a asks
+// for: fixedBlock on one window, the driver's default (0) when scanning — the
+// scanner steps once per block and the block spanning a retune is dropped.
+// The length is chosen when the stream starts: a plan that turns a fixed
+// device into a scanning one later keeps the long blocks.
+func streamBlock(a *assignment) time.Duration {
+	if a != nil && len(a.order) > 1 {
+		return 0
+	}
+	return fixedBlock
+}
+
 // startStream starts the device once the first window is tuned.
 func (p *pipeline) startStream() {
 	if p.started {
 		return
+	}
+	if bs, ok := p.dev.(driver.BlockSizer); ok {
+		bs.SetBlockDuration(streamBlock(p.asg))
 	}
 	if err := p.dev.Start(p.e.ctx, p); err != nil {
 		p.e.logf("airband: device %s start: %v", p.id, err)
@@ -501,12 +529,25 @@ func (p *pipeline) process(it ringItem) {
 	}
 	bps := max(b.Format.BytesPerSample(), 1)
 	var conv, chz time.Duration
-	for off := 0; off < n; off += convChunk {
+	// Nothing reads the converted block but the bank: an RTL-SDR block goes
+	// from bytes straight into the bank's layout, the I/Q correction folded
+	// into the conversion (its time counts as channelize).
+	k, direct := p.cu8Direct(b.Format, watched)
+	if direct {
+		ta := time.Now()
+		p.iq.ObserveCU8(p.bank.ProcessCU8(b.Samples[:n*bps], k), n)
+		chz = time.Since(ta)
+	}
+	for off := 0; !direct && off < n; off += convChunk {
 		ta := time.Now()
 		cx := p.cx[:min(convChunk, n-off)]
-		dsp.Convert(cx, b.Format, b.Samples[off*bps:])
-		if p.iq != nil {
-			p.iq.Process(cx, cx) // disabled: measures only, samples untouched
+		if p.iq != nil && b.Format == driver.FormatCU8 {
+			p.iq.ProcessCU8(cx, b.Samples[off*bps:]) // converts and corrects in one pass
+		} else {
+			dsp.Convert(cx, b.Format, b.Samples[off*bps:])
+			if p.iq != nil {
+				p.iq.Process(cx, cx) // disabled: measures only, samples untouched
+			}
 		}
 		if watched {
 			p.spec.push(cx, p.rate, p.e.o.Profile.spectrumBinHz())
@@ -548,6 +589,17 @@ func (p *pipeline) process(it ringItem) {
 	p.m.record(p, conv, chz, t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
 	p.scanStep(open)
 	p.blockDone()
+}
+
+// cu8Direct reports whether a block of format f can be converted by the bank
+// itself (Bank.ProcessCU8), and with which map: RTL-SDR bytes, an enabled and
+// seeded I/Q corrector, no spectrum watcher and no calibration reading the
+// converted samples.
+func (p *pipeline) cu8Direct(f driver.Format, watched bool) ([5]float32, bool) {
+	if f != driver.FormatCU8 || p.iq == nil || watched || p.cal != nil {
+		return [5]float32{}, false
+	}
+	return p.iq.CU8Map()
 }
 
 func (p *pipeline) blockDone() {

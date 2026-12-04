@@ -1,6 +1,10 @@
 package enhance
 
-import "math"
+import (
+	"math"
+
+	"git.jonis.com.br/jmaurin/fd-sdr/dsp/simd"
+)
 
 // NotchMode selects the adaptive notch behaviour (airband.json "notch").
 type NotchMode uint8
@@ -41,6 +45,7 @@ const (
 	notchOnHold   = 0.15 // s above notchOnShare before engaging
 	notchOffHold  = 0.3  // s below notchOffShare before releasing
 	notchFadeS    = 0.01
+	notchPiece    = 256 // samples per NLMS pass (simd.NLMS16)
 )
 
 // Notch removes heterodyne whistles (offset carriers, birdies): an adaptive
@@ -51,10 +56,13 @@ const (
 // while the predicted share of the power stays above 0.5 for 150 ms, and back
 // after 300 ms below 0.25 — voice passes untouched when no whistle is present.
 type Notch struct {
-	mode    NotchMode
-	w       [notchTaps]float32
-	hist    []float32 // ring of past inputs (delay + taps), stored twice
-	pos     int
+	mode NotchMode
+	w    [notchTaps]float32
+	// line holds the last delay+notchTaps inputs, then the piece being
+	// processed: the window of sample i of the piece is line[i:i+notchTaps]
+	// (the notchTaps samples ending delay+1 samples before it).
+	line    []float32
+	y       []float32 // predictions of the piece
 	delay   int
 	px, py  float32 // smoothed input / prediction power
 	ra      float32
@@ -72,7 +80,8 @@ func NewNotch(rate float64, mode NotchMode) (*Notch, error) {
 		return nil, ErrInvalidParameter
 	}
 	d := int(math.Round(notchDelayS * rate))
-	n := &Notch{mode: mode, hist: make([]float32, 2*(d+notchTaps)), delay: d,
+	n := &Notch{mode: mode, line: make([]float32, d+notchTaps+notchPiece),
+		y: make([]float32, notchPiece), delay: d,
 		ra:      float32(1 - math.Exp(-1/(notchRatioTau*rate))),
 		onHold:  int(notchOnHold * rate),
 		offHold: int(notchOffHold * rate),
@@ -97,87 +106,61 @@ func (n *Notch) Active() bool { return n.active }
 // Reset clears the filter and the decision.
 func (n *Notch) Reset() {
 	n.w = [notchTaps]float32{}
-	clear(n.hist)
-	n.pos, n.px, n.py, n.timer = 0, 0, 0, 0
+	clear(n.line)
+	n.px, n.py, n.timer = 0, 0, 0
 	n.active, n.mix = n.mode == NotchOn, 0
 	if n.active {
 		n.mix = 1
 	}
 }
 
-// Process notches x in place.
+// Process notches x in place. The adaptive filter runs as one vector pass
+// per piece (simd.NLMS16: prediction, error, normalised step and update per
+// sample); the decision and the cross-fade follow on its predictions.
 func (n *Notch) Process(x []float32) {
 	if n.mode == NotchOff {
 		return
 	}
-	h := n.hist
-	size := len(h) / 2
-	w := &n.w
-	// Recompute the window energy once per call so float32 drift of the
-	// running sum cannot build up.
-	var energy float32
-	for _, v := range h[n.pos : n.pos+notchTaps] {
-		energy += v * v
-	}
-	for i, v := range x {
-		// hist is stored twice (h[k] = h[k+size]) so the window — the
-		// notchTaps samples ending `delay` samples ago, oldest at pos — is
-		// one contiguous slice.
-		pos := n.pos
-		win := h[pos : pos+notchTaps : pos+notchTaps]
-		var y float32
-		for k, u := range win {
-			y += w[k] * u
-		}
-		e := v - y
-		// NLMS step, normalised by the window energy plus L·x[n]²: a sample
+	h := n.delay + notchTaps
+	for len(x) > 0 {
+		k := min(len(x), notchPiece)
+		piece := x[:k]
+		copy(n.line[h:], piece)
+		// NLMS step normalised by the window energy plus L·x[n]²: a sample
 		// far above its past (an AGC transient, a click) cannot blow the
 		// weights up, while in steady state it only halves the step.
-		g := notchMu * e / (energy + notchTaps*v*v + notchEps)
-		for k, u := range win {
-			w[k] += g * u
-		}
-		n.px += n.ra * (v*v - n.px)
-		n.py += n.ra * (y*y - n.py)
-		n.decide()
-		x[i] = v + n.mix*(e-v)
-		// Slide: the oldest leaves the window, x[n−delay] enters it, x[n]
-		// overwrites the oldest slot (both copies).
-		old, in := win[0], h[pos+notchTaps]
-		energy += in*in - old*old
-		if energy < 0 {
-			energy = 0
-		}
-		h[pos], h[pos+size] = v, v
-		if pos++; pos == size {
-			pos = 0
-		}
-		n.pos = pos
-	}
-}
-
-func (n *Notch) decide() {
-	if n.mode == NotchAuto {
-		share := float32(0)
-		if n.px > 0 {
-			share = n.py / n.px
-		}
-		switch {
-		case !n.active && share > notchOnShare:
-			if n.timer++; n.timer >= n.onHold {
-				n.active, n.timer = true, 0
+		simd.NLMS16(&n.w, n.line, piece, n.y, notchMu, notchEps)
+		px, py, mix, timer, active := n.px, n.py, n.mix, n.timer, n.active
+		for i, v := range piece {
+			y := n.y[i]
+			px += n.ra * (v*v - px)
+			py += n.ra * (y*y - py)
+			// Auto: the predicted share py/px engages above notchOnShare for
+			// onHold samples and releases below notchOffShare for offHold
+			// (compared without dividing; px ≤ 0 counts as share 0).
+			if n.mode == NotchAuto {
+				switch {
+				case !active && px > 0 && py > notchOnShare*px:
+					if timer++; timer >= n.onHold {
+						active, timer = true, 0
+					}
+				case active && (px <= 0 || py < notchOffShare*px):
+					if timer++; timer >= n.offHold {
+						active, timer = false, 0
+					}
+				default:
+					timer = 0
+				}
 			}
-		case n.active && share < notchOffShare:
-			if n.timer++; n.timer >= n.offHold {
-				n.active, n.timer = false, 0
+			if active {
+				mix = min(mix+n.mixStep, 1)
+			} else {
+				mix = max(mix-n.mixStep, 0)
 			}
-		default:
-			n.timer = 0
+			piece[i] = v - mix*y // v + mix·(e − v), e = v − y
 		}
-	}
-	if n.active {
-		n.mix = min(n.mix+n.mixStep, 1)
-	} else {
-		n.mix = max(n.mix-n.mixStep, 0)
+		n.px, n.py, n.mix, n.timer, n.active = px, py, mix, timer, active
+		copy(n.line, n.line[k:k+h])
+		x = x[k:]
 	}
 }

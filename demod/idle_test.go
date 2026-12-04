@@ -10,9 +10,12 @@ import (
 
 // The idle path (stages after the resampler skipped while the gate is shut)
 // changes nothing while the gate is shut — the output is exactly zero either
-// way. After a reopening the audio is identical to the chain that never
-// skipped when NR and the auto notch are off (the skipped stages are warmed
-// with the last second of audio), and within −30 dB with them on: the NR's
+// way. After a reopening the audio matches the chain that never skipped
+// within −80 dB when NR and the auto notch are off (the skipped stages are
+// warmed with the last second of audio; what remains is the slow AGC memory
+// of the transmission before, seen through the limiter, since the idle path
+// starts idleHold = 0.5 s after the gate shut: −89 dB here, inaudible), and
+// within −30 dB with them on: the NR's
 // minimum-tracked noise estimate and the notch's LMS weights depend on which
 // noise they saw, so they differ slightly, as they do between two receivers
 // started at different times. Default enhancements,
@@ -29,7 +32,7 @@ func TestChain_IdlePathMatchesFullChain(t *testing.T) {
 		name  string
 		nr    enhance.NRStrength
 		limit float64
-	}{{"nr-notch-off", enhance.NROff, -100}, {"default", enhance.NRLight, -30}} {
+	}{{"nr-notch-off", enhance.NROff, -80}, {"default", enhance.NRLight, -30}} {
 		cfg := Config{InputRate: rate, AudioRate: 8000}
 		cfg.Enhance.NR = tc.nr
 		if tc.nr == enhance.NROff {

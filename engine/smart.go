@@ -7,11 +7,14 @@ import (
 	"git.jonis.com.br/jmaurin/fd-airband/config"
 	"git.jonis.com.br/jmaurin/fd-airband/discover"
 	"git.jonis.com.br/jmaurin/fd-airband/rfhealth"
+	"git.jonis.com.br/jmaurin/fd-sdr/channelizer"
 )
 
 // Active-frequency discovery and RF health read the channelizer's forward FFT
-// (the bins of its last hop, already computed for the channels) at most every
-// smartEvery: no FFT of their own and no spectrum lease.
+// (the bins of its last hop) at most every smartEvery: no FFT of their own and
+// no spectrum lease. Only the candidates' bands are computed (BinsBands, in
+// the order that keeps the bank's column spectra in cache): on a pruned bank
+// the full spectrum costs four times more, mostly in memory traffic.
 const (
 	smartEvery     = 100 * time.Millisecond
 	smartWarmTicks = 5 // after a retune or a bank reset the first hops filter zero history
@@ -62,7 +65,11 @@ func (p *pipeline) smartTick(at time.Time) {
 		return
 	}
 	p.smartNext, p.smartHops = at.Add(smartEvery), hops
-	bins := p.bank.Bins()
+	n := p.bank.Config().FFTSize
+	if cap(p.smartBins) < n {
+		p.smartBins = make([]complex64, n)
+	}
+	bins := p.smartBins[:n]
 	if p.disc == nil {
 		p.disc = discover.NewTracker(discover.Config{})
 	}
@@ -70,6 +77,8 @@ func (p *pipeline) smartTick(at time.Time) {
 	if p.discCentre != p.tuned {
 		p.disc.Reset(p.tuned, float64(p.rate), len(bins))
 		p.discCentre, p.smartWarm = p.tuned, smartWarmTicks
+		p.discBands = p.discBands[:0]
+		p.disc.Bands(func(k0, nb int) { p.discBands = append(p.discBands, channelizer.Band{K0: k0, N: nb}) })
 		if p.scanner == nil {
 			for _, cs := range p.chains { // a fixed window moved: the channels sit elsewhere in the tuner's passband
 				cs.rf = nil
@@ -80,6 +89,7 @@ func (p *pipeline) smartTick(at time.Time) {
 		p.smartWarm--
 		return
 	}
+	p.bank.BinsBands(bins, p.discBands)
 	changes := p.disc.Tick(bins, at)
 	if s.discovery {
 		for _, c := range changes {

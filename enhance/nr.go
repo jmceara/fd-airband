@@ -66,6 +66,7 @@ type NR struct {
 	rise      float32
 	plan      *fft.RealPlan
 	win       [NRFrame]float32
+	winOut    [NRFrame]float32 // win/NRFrame: synthesis window and inverse FFT scale
 	frame     [NRFrame]float32
 	in        [nrHop]float32
 	out       [nrHop]float32
@@ -103,6 +104,7 @@ func NewNR(rate float64, strength NRStrength) (*NR, error) {
 	for i := range n.win {
 		// √(periodic Hann); its square sums to 1 at 50 % overlap.
 		n.win[i] = float32(math.Sin(math.Pi * float64(i) / NRFrame))
+		n.winOut[i] = n.win[i] * (1.0 / NRFrame)
 	}
 	return n, nil
 }
@@ -117,8 +119,8 @@ func (n *NR) Latency() int {
 
 // Reset clears the buffers and the noise estimate.
 func (n *NR) Reset() {
-	s, f, o, r, p, w := n.strength, n.floor, n.over, n.rise, n.plan, n.win
-	*n = NR{strength: s, floor: f, over: o, rise: r, plan: p, win: w}
+	s, f, o, r, p, w, wo := n.strength, n.floor, n.over, n.rise, n.plan, n.win, n.winOut
+	*n = NR{strength: s, floor: f, over: o, rise: r, plan: p, win: w, winOut: wo}
 }
 
 // Process reduces the noise of x in place; the output is delayed by Latency.
@@ -126,10 +128,16 @@ func (n *NR) Process(x []float32) {
 	if n.strength == NROff {
 		return
 	}
-	for i, v := range x {
-		x[i] = n.out[n.idx]
-		n.in[n.idx] = v
-		if n.idx++; n.idx == nrHop {
+	for len(x) > 0 {
+		// Swap a run up to the end of the hop: the input goes in, the
+		// output of the previous frame comes out.
+		k := min(len(x), nrHop-n.idx)
+		in, out := n.in[n.idx:n.idx+k], n.out[n.idx:n.idx+k]
+		for i, v := range x[:k] {
+			x[i], in[i] = out[i], v
+		}
+		x = x[k:]
+		if n.idx += k; n.idx == nrHop {
 			n.idx = 0
 			n.frameStep()
 		}
@@ -147,36 +155,37 @@ func (n *NR) frameStep() {
 	n.plan.Forward(n.spec[:], buf[:])
 	first := n.frames == 0
 	n.frames++
+	over, rise, floor := n.over*nrNoiseBias, n.rise, n.floor
 	for k, c := range n.spec {
 		p := real(c)*real(c) + imag(c)*imag(c)
+		pw, nz := n.pow[k], n.noise[k]
 		if first {
-			n.pow[k] = p
-			n.noise[k] = max(p, nrNoiseFloor)
+			pw = p
+			nz = max(p, nrNoiseFloor)
 		} else {
-			n.pow[k] += (1 - nrPowSmooth) * (p - n.pow[k])
+			pw += (1 - nrPowSmooth) * (p - pw)
 		}
-		if n.pow[k] < n.noise[k] {
-			n.noise[k] = max(n.pow[k], nrNoiseFloor)
+		if pw < nz {
+			nz = max(pw, nrNoiseFloor)
 		} else {
-			n.noise[k] *= n.rise
+			nz *= rise
 		}
-		nk := n.noise[k] * n.over * nrNoiseBias
-		post := p/nk - 1
-		if post < 0 {
-			post = 0
-		}
-		prio := nrDD*n.prevClean[k]/nk + (1-nrDD)*post
-		g := prio / (1 + prio)
-		if g < n.floor {
-			g = n.floor
+		n.pow[k], n.noise[k] = pw, nz
+		// Wiener gain prio/(1+prio) of the decision-directed a-priori SNR
+		// prio = nrDD·prevClean/D + (1−nrDD)·max(p/D − 1, 0), D = nz·over:
+		// with A = prio·D it is A/(D+A), one division per bin.
+		d := nz * over
+		a := nrDD*n.prevClean[k] + (1-nrDD)*max(p-d, 0)
+		g := a / (d + a)
+		if g < floor {
+			g = floor
 		}
 		n.spec[k] = complex(real(c)*g, imag(c)*g)
 		n.prevClean[k] = g * g * p
 	}
 	n.plan.Inverse(buf[:], n.spec[:])
-	const scale = 1.0 / NRFrame
 	for i := range n.ola {
-		n.ola[i] += buf[i] * n.win[i] * scale
+		n.ola[i] += buf[i] * n.winOut[i]
 	}
 	copy(n.out[:], n.ola[:nrHop])
 	copy(n.ola[:nrHop], n.ola[nrHop:])

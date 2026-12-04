@@ -6,6 +6,7 @@ import (
 
 	"git.jonis.com.br/jmaurin/fd-sdr/dsp"
 	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
+	"git.jonis.com.br/jmaurin/fd-sdr/dsp/simd"
 )
 
 // Offset-carrier (climax) detector parameters. A 256-point Hann FFT every
@@ -31,8 +32,9 @@ const (
 type CarrierDetector struct {
 	rate     float64
 	plan     *fft.Plan
-	win      []float32
+	win      []complex64 // Hann window as complex, for simd.Mul
 	frame    []complex64
+	pow      []float32
 	fill     int
 	frameNo  int
 	acc      []float32
@@ -52,9 +54,13 @@ func NewCarrierDetector(rate float64) (*CarrierDetector, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := dsp.WindowHann.Coefficients(carrierFFT)
+	w := make([]complex64, carrierFFT)
+	for i, v := range dsp.WindowHann.Coefficients(carrierFFT) {
+		w[i] = complex(v, 0)
+	}
 	return &CarrierDetector{rate: rate, plan: p, win: w, frame: make([]complex64, carrierFFT),
-		acc: make([]float32, carrierFFT), sorted: make([]float32, carrierFFT)}, nil
+		pow: make([]float32, carrierFFT), acc: make([]float32, carrierFFT),
+		sorted: make([]float32, carrierFFT)}, nil
 }
 
 // Wide reports whether two carriers were found (the channel filter should
@@ -92,12 +98,12 @@ func (d *CarrierDetector) Process(x []complex64) {
 
 func (d *CarrierDetector) analyseFrame() {
 	f := d.frame
-	for i, w := range d.win {
-		f[i] = complex(real(f[i])*w, imag(f[i])*w)
-	}
+	simd.Mul(f, f, d.win)
 	d.plan.Forward(f, f)
-	for i, v := range f {
-		d.acc[i] += real(v)*real(v) + imag(v)*imag(v)
+	simd.Power(d.pow, f, 1)
+	acc := d.acc[:len(d.pow)]
+	for i, p := range d.pow {
+		acc[i] += p
 	}
 	d.frames++
 	if d.frames < carrierAverage {
