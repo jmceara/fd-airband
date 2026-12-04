@@ -171,24 +171,30 @@ and macOS on hardware.
 
 ## Performance
 
-CPU use against rtl_airband 7.0.1 on the same dongle (RTL-SDR), same channels and gain, programs run
-one at a time, % of one core (all threads). Version 0.1.0.102, December 2026, Raspberry Pi 3B+
-(1 minute measured after 30 s of warm-up, 3 repetitions):
+CPU use against rtl_airband 7.0.1, measured on a Raspberry Pi 3B+ with version 0.1.0.102 (December
+2026). Both programs used the same dongle (RTL-SDR), channels and gain, one at a time: 3 repetitions
+of 60 s after 30 s of warm-up. CPU is % of one core, all threads; the difference is ours compared with
+rtl_airband.
 
-| Clock | Scenario | FD Airband | rtl_airband |
-|---|---|---|---|
-| fixed at 1.2 GHz | 1 channel (1.024 MS/s) | **6.1 %** | 11.5 % |
-| | 8 channels in 1.6 MHz (2.048 MS/s) | 14.7 % | 14.3 % |
-| | scan of 6 channels | **7.2 %** | 11.8 % |
-| default governor | 1 channel | **10.7 %** | 13.8 % |
-| | 8 channels in 1.6 MHz | 20.4 % | 19.3 % |
-| | scan of 6 channels | **11.5 %** | 14.4 % |
+| Clock | Scenario | FD Airband | rtl_airband | Difference |
+|---|---|---|---|---|
+| fixed at 1.2 GHz | 1 channel | 6.1 % | 11.5 % | **−47 %** |
+| | 8 channels (2.048 MS/s) | 14.7 % | 14.3 % | +3 % |
+| | scan of 6 channels | 7.2 % | 11.8 % | **−39 %** |
+| default governor (`ondemand`) | 1 channel | 10.7 % | 13.8 % | **−22 %** |
+| | 8 channels | 20.4 % | 19.3 % | +6 % |
+| | scan of 6 channels | 11.5 % | 14.4 % | **−20 %** |
 
-No samples were dropped in any run. Memory: about 50 MB on the Pi 3 (rtl_airband: 14 MB). One channel
-and scanning use about half of rtl_airband's CPU; eight channels are within a few percent of it, while
-each of our channels still goes through a 70 dB channel filter (rtl_airband uses one bin of its FFT)
-and the receiver also watches for unlisted activity and RF trouble (discovery and RF health, about
-0.7 points of the 14.7 %). With the default governor the previous version (0.1.0.22) used 1.7–2.4 times this CPU on the same board.
+- No samples were dropped in any run, by either program.
+- Memory: FD Airband 49–56 MB, rtl_airband 14 MB (about 3.5–4 times).
+- The antenna was live, so the two programs did not hear the same transmissions; with 8 channels this
+  moves our number by about ±0.5 point between repetitions.
+- With 8 channels the remaining difference includes discovery and RF health (0.7 point), which
+  rtl_airband does not have; each of our channels also goes through a 70 dB channel filter, while
+  rtl_airband uses one bin of its FFT.
+- A one-hour run was not repeated with this version (the last one was on a Raspberry Pi 4 with
+  0.1.0.22: no drops, flat memory).
+- With the default governor the previous version (0.1.0.22) used 1.7–2.4 times this CPU on the same board.
 
 ## About the name
 

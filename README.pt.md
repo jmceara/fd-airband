@@ -171,25 +171,30 @@ macOS em hardware.
 
 ## Desempenho
 
-Uso de CPU comparado ao rtl_airband 7.0.1 no mesmo dongle (RTL-SDR), mesmos canais e ganho, um
-programa de cada vez, % de um núcleo (todas as threads). Versão 0.1.0.102, dezembro de 2026, Raspberry
-Pi 3B+ (1 minuto medido depois de 30 s de aquecimento, 3 repetições):
+Uso de CPU comparado ao rtl_airband 7.0.1, medido num Raspberry Pi 3B+ com a versão 0.1.0.102
+(dezembro de 2026). Os dois programas usaram o mesmo dongle (RTL-SDR), canais e ganho, um de cada vez:
+3 repetições de 60 s depois de 30 s de aquecimento. CPU em % de um núcleo, todas as threads; a
+diferença é a do nosso em relação ao rtl_airband.
 
-| Clock | Cenário | FD Airband | rtl_airband |
-|---|---|---|---|
-| fixo em 1,2 GHz | 1 canal (1,024 MS/s) | **6,1 %** | 11,5 % |
-| | 8 canais em 1,6 MHz (2,048 MS/s) | 14,7 % | 14,3 % |
-| | varredura de 6 canais | **7,2 %** | 11,8 % |
-| governador padrão | 1 canal | **10,7 %** | 13,8 % |
-| | 8 canais em 1,6 MHz | 20,4 % | 19,3 % |
-| | varredura de 6 canais | **11,5 %** | 14,4 % |
+| Clock | Cenário | FD Airband | rtl_airband | Diferença |
+|---|---|---|---|---|
+| fixo em 1,2 GHz | 1 canal | 6,1 % | 11,5 % | **−47 %** |
+| | 8 canais (2,048 MS/s) | 14,7 % | 14,3 % | +3 % |
+| | varredura de 6 canais | 7,2 % | 11,8 % | **−39 %** |
+| governador padrão (`ondemand`) | 1 canal | 10,7 % | 13,8 % | **−22 %** |
+| | 8 canais | 20,4 % | 19,3 % | +6 % |
+| | varredura de 6 canais | 11,5 % | 14,4 % | **−20 %** |
 
-Nenhuma amostra foi perdida em nenhuma execução. Memória: cerca de 50 MB no Pi 3 (rtl_airband: 14 MB).
-Um canal e a varredura usam cerca de metade da CPU do rtl_airband; oito canais ficam a poucos por cento
-dele, mesmo com cada canal nosso passando por um filtro de canal de 70 dB (o rtl_airband usa um bin da
-sua FFT) e com o receptor vigiando atividade fora da lista e problemas de RF (descoberta e saúde de RF,
-cerca de 0,7 ponto dos 14,7 %). Com o governador padrão, a versão anterior (0.1.0.22) usava de 1,7 a 2,4
-vezes essa CPU na mesma placa.
+- Nenhuma amostra foi perdida em nenhuma execução, nos dois programas.
+- Memória: FD Airband 49–56 MB, rtl_airband 14 MB (cerca de 3,5 a 4 vezes).
+- A antena era real, então os dois programas não ouviram as mesmas transmissões; com 8 canais isso
+  move o nosso número cerca de ±0,5 ponto entre repetições.
+- Com 8 canais, a diferença que sobra inclui a descoberta e a saúde de RF (0,7 ponto), que o
+  rtl_airband não tem; além disso, cada canal nosso passa por um filtro de canal de 70 dB, enquanto o
+  rtl_airband usa um bin da sua FFT.
+- Uma execução de uma hora não foi repetida com esta versão (a última foi num Raspberry Pi 4 com a
+  0.1.0.22: nenhuma perda, memória estável).
+- Com o governador padrão, a versão anterior (0.1.0.22) usava de 1,7 a 2,4 vezes essa CPU na mesma placa.
 
 ## Sobre o nome
 
