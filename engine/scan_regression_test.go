@@ -114,6 +114,8 @@ func TestScan_MaxHoldCutCountsTheTransmission_Regression072(t *testing.T) {
 			defer cancel()
 			cfg := baseConfig(testRate, "d0")
 			cfg.Watch.VAD = tc.vad
+			minMs := 1500 // the 1 s hold is shorter than this: the synthetic empty carrier is dropped by the minimum, not by the rhythm
+			cfg.Watch.VADMinVoiceMs = &minMs
 			cfg.Scan.MaxHoldS = 1
 			cfg.Channels = []config.Channel{channel("a", 118_100_000), channel("b", 123_450_000), channel("c", 127_000_000)}
 			if err := e.Apply(cfg); err != nil {

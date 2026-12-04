@@ -30,6 +30,11 @@ const (
 	minAudible = 10
 	minJumps   = 5
 	jumpShare  = 0.08 // jumps per judged frame
+	// An opening with less than shortOpen of audio (1.5 s) has few frames, and a short call is mostly speech, so it
+	// must show a stronger rhythm than a long one: the end-of-exchange noise that closes a conversation jumps in 7-26 %
+	// of its frames, short real speech in 35-70 %.
+	shortOpen      = 75
+	shortJumpShare = 0.20
 )
 
 // Detector judges one transmission at a time. One goroutine only.
@@ -66,6 +71,10 @@ func (d *Detector) SetMinAudio(ms int) {
 func (d *Detector) Start() {
 	*d = Detector{frame: d.frame, active: true, skip: skipFrames, minOpen: d.minOpen}
 }
+
+// Counts returns what the current (or last) transmission measured: frames with the gate open, frames judged, frames
+// audible and frames that jumped. For measurement tools and tests.
+func (d *Detector) Counts() (open, judged, audible, jumps int) { return d.open, d.n, d.loud, d.jumps }
 
 // Active reports whether a transmission is being judged.
 func (d *Detector) Active() bool { return d.active }
@@ -121,6 +130,9 @@ func (d *Detector) Stop() bool {
 	}
 	if d.n < minFrames {
 		return true
+	}
+	if d.open < shortOpen && d.jumps < int(math.Ceil(shortJumpShare*float64(d.n))) {
+		return false
 	}
 	return Voice(d.n, d.loud, d.jumps)
 }

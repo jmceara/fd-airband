@@ -147,3 +147,30 @@ func TestVAD_MinAudioOverridesUndecided(t *testing.T) {
 		t.Error("a 250 ms opening kept with a 1 s minimum")
 	}
 }
+
+// A short opening (under 1.5 s) needs a stronger rhythm than a long one: speech passes, steady-level noise with the
+// odd jump does not, while the same noise in a long opening is judged by the ordinary rule.
+func TestVAD_ShortOpeningNeedsStrongerRhythm(t *testing.T) {
+	g := siggen.New(rate, 6)
+	speech := noise(g, rate*8/10, -45) // 0.8 s
+	g.Speech(speech, 0, 0.3)
+	if !judgeMin(speech, 240) {
+		t.Fatal("0.8 s of speech dropped")
+	}
+	// 0.8 s of noise with 6 dB steps in 3 of its 40 frames (7 %): the ordinary rule needs 5 jumps, so build one that
+	// passes it with 5 jumps in 35 frames (14 %) but is far from the 20 % a short opening needs
+	x := noise(g, rate*8/10, -30)
+	fr := int(rate * FrameS)
+	for _, f := range []int{8, 14, 20, 26, 32} {
+		for i := f * fr; i < (f+1)*fr; i++ {
+			x[i] *= 3
+		}
+	}
+	d := New(rate)
+	d.Start()
+	d.Feed(x)
+	_, n, _, jumps := d.Counts()
+	if got := d.Stop(); got && float64(jumps) < shortJumpShare*float64(n) {
+		t.Errorf("short noise with %d/%d jumping frames kept", jumps, n)
+	}
+}

@@ -18,8 +18,8 @@ C.applyWatch(cfg, { emergency: true, aircraft: true, radius: 50, snippet: false,
 out.applyDefault = JSON.parse(JSON.stringify(cfg.watch));
 C.applyWatch(cfg, { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: false, vad: true, rf: false, rise: 3, minutes: 60 });
 out.applyAll = cfg.watch;
-// the least audio of a voice: typed in seconds, kept in ms; the default (1.5 s) and a bad value write nothing, 0 is kept
-out.vadMin = [1.5, 3, 0, 0.5, "", "abc", 61, -1].map(function (s) {
+// the least audio of a voice: typed in seconds, kept in ms; the default (0.24 s) and a bad value write nothing, 0 is kept
+out.vadMin = [0.24, 3, 0, 0.5, "", "abc", 61, -1].map(function (s) {
   const c = { watch: {} };
   C.applyWatch(c, { vad: true, vadMin: s });
   return c.watch.vad_min_voice_ms === undefined ? "absent" : c.watch.vad_min_voice_ms;
@@ -46,11 +46,11 @@ console.log(JSON.stringify(out));
 func TestSmartFeaturesRuntime(t *testing.T) {
 	got := runNode(t, smartScript)
 	expect(t, got, map[string]any{
-		"state":        map[string]any{"emergency": true, "aircraft": true, "radius": 50, "snippet": false, "discovery": false, "vad": true, "rf": false, "rise": 10, "minutes": 30, "vadMin": 1.5},
+		"state":        map[string]any{"emergency": true, "aircraft": true, "radius": 50, "snippet": false, "discovery": false, "vad": true, "rf": false, "rise": 10, "minutes": 30, "vadMin": 0.24},
 		"applyDefault": map[string]any{},
 		"applyAll":     map[string]any{"discovery": false, "vad": true, "rf_health": false, "rf_health_rise_db": 3, "rf_health_minutes": 60},
 		"vadMin":       []any{"absent", 3000, 0, 500, "absent", "absent", "absent", "absent"},
-		"vadMinState":  []any{1.5, 0, 4},
+		"vadMinState":  []any{0.24, 0, 4},
 		"vad":          []any{"absent", true, false},
 		"draft":        []any{"default", "on", "off"},
 		"rows":         []any{[]any{118875000, "118,875", `disc.heard{"n":12}`}, []any{118858333, "118,8583", `disc.heard{"n":3}`}},

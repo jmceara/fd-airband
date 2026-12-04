@@ -141,7 +141,7 @@
   var RISES = [3, 6, 10, 15];
   var MINUTES = [5, 10, 30, 60];
   var GUARDS = [121500000, 243000000];
-  var VAD_MIN_MS = 1500, VAD_MIN_MAX_S = 60; // config.DefaultVADMinVoiceMs and its limit
+  var VAD_MIN_MS = 240, VAD_MIN_MAX_S = 60; // config.DefaultVADMinVoiceMs and its limit
   function watchState(cfg) {
     var w = cfg.watch || {};
     return { emergency: w.emergency !== false, aircraft: w.aircraft !== false, radius: w.radius_km || 50, snippet: !!w.iq_snippet,

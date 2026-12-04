@@ -374,7 +374,7 @@ func TestDeviceIQCorrection(t *testing.T) {
 func TestVADMinVoice_DefaultsAndRange(t *testing.T) {
 	c := sample()
 	ch := c.Channels[0]
-	if got := c.VADMinVoiceMs(ch); got != DefaultVADMinVoiceMs || DefaultVADMinVoiceMs != 1500 {
+	if got := c.VADMinVoiceMs(ch); got != DefaultVADMinVoiceMs || DefaultVADMinVoiceMs != 240 {
 		t.Fatalf("default = %d", got)
 	}
 	zero, big, two := 0, MaxVADMinVoiceMs+1, 2000

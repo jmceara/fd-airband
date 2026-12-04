@@ -45,7 +45,7 @@
   radiodifusão) e os ±10 kHz em volta do centro da janela. Uma portadora vista por dois dongles (diversidade) conta uma
   vez. Só em memória (reiniciar começa de novo).
 - `vad`: detecção de voz, o padrão de todos os canais (`channels[].vad` vale mais). Uma abertura sem voz — portadora
-- `vad_min_voice_ms`: áudio mínimo, em ms, para uma abertura contar como voz com o `vad` ligado (ausente = 1500; 0 = sem mínimo; 0–60000). Uma abertura com menos áudio que isso é descartada como "sem voz" (conta-se o áudio que a porta deixou passar, com a cauda do squelch), e a descoberta só conta uma portadora depois de ela ficar ligada esse tempo (nunca menos de 300 ms). Só se grava valor diferente de 1500.
+- `vad_min_voice_ms`: áudio mínimo, em ms, para uma abertura contar como voz com o `vad` ligado (ausente = 240; 0 = sem mínimo; 0–60000). Uma abertura com menos áudio que isso é descartada como "sem voz" (conta-se o áudio que a porta deixou passar, com a cauda do squelch), e a descoberta só conta uma portadora depois de ela ficar ligada esse tempo (nunca menos de 300 ms). Uma abertura com menos de 1,5 s de áudio precisa ainda de um ritmo silábico mais forte (pelo menos 20 % dos quadros com salto, contra 8 % numa mais longa). Só se grava valor diferente de 240.
   vazia, rajada de ruído, tom contínuo — não é gravada nem vai para o registro de atividade (o fechamento sai como
   curto, com `novoice`). A decisão é tomada no fim da transmissão a partir do áudio que sai da cadeia de voz: a fala
   faz o nível de quadros de 20 ms saltar para longe da média recente (sílabas, pausas entre palavras) e é audível;

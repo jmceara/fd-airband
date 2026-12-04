@@ -359,8 +359,8 @@ const (
 	DefaultRFHealthRiseDB   = 6.0
 	DefaultRFHealthMinutes  = 10
 	// DefaultVADMinVoiceMs: long enough to drop a PTT click or an interference pulse, short enough to keep a brief
-	// "contact tower, good afternoon".
-	DefaultVADMinVoiceMs = 1500
+	// "confirm" or "stand by"; short openings must also pass the stricter rhythm test of the vad package.
+	DefaultVADMinVoiceMs = 240
 	// MaxVADMinVoiceMs bounds vad_min_voice_ms.
 	MaxVADMinVoiceMs = 60_000
 )
