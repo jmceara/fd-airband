@@ -171,31 +171,24 @@ and macOS on hardware.
 
 ## Performance
 
-CPU use against rtl_airband 7.0.1 on the same dongle (RTL-SDR, 2.048 MS/s), same channels and gain,
-programs run one at a time, 5 minutes measured after 2 minutes of warm-up, % of one core (all threads).
-Version 0.1.0.22, December 2026.
+CPU use against rtl_airband 7.0.1 on the same dongle (RTL-SDR), same channels and gain, programs run
+one at a time, % of one core (all threads). Version 0.1.0.102, December 2026, Raspberry Pi 3B+
+(1 minute measured after 30 s of warm-up, 3 repetitions):
 
-| Board | Scenario | FD Airband | rtl_airband |
+| Clock | Scenario | FD Airband | rtl_airband |
 |---|---|---|---|
-| Raspberry Pi 4, clock fixed at 1.5 GHz | 1 channel | 6.2 % | 5.9 % |
-| | 8 channels in 1.6 MHz | 16.1 % | 6.8 % |
-| | scan of 6 channels | **5.5 %** | 6.2 % |
-| Raspberry Pi 4, default governor | 1 channel | 12.9 % | 9.8 % |
-| | 8 channels in 1.6 MHz | 30.0 % | 14.0 % |
-| | scan of 6 channels | 13.2 % | 10.0 % |
-| Raspberry Pi 3B+, default governor | 1 channel | 19.4 % | 18.4 % |
-| | 8 channels in 1.6 MHz | 48.5 % | 22.4 % |
-| | scan of 6 channels | 19.5 % | 18.9 % |
+| fixed at 1.2 GHz | 1 channel (1.024 MS/s) | **6.1 %** | 11.5 % |
+| | 8 channels in 1.6 MHz (2.048 MS/s) | 14.7 % | 14.3 % |
+| | scan of 6 channels | **7.2 %** | 11.8 % |
+| default governor | 1 channel | **10.7 %** | 13.8 % |
+| | 8 channels in 1.6 MHz | 20.4 % | 19.3 % |
+| | scan of 6 channels | **11.5 %** | 14.4 % |
 
-No samples were dropped in any run, nor in a one-hour run with 8 channels on the Pi 4. Memory: about
-25 MB on the Pi 4 and 50 MB on the Pi 3 (rtl_airband: 14–16 MB). Against the previous version the CPU
-fell by about a third (Pi 4 with the clock fixed; 8 channels on the Pi 3 with the default governor:
-78 % → 48 %).
-
-Many channels still cost about twice as much as rtl_airband: each of our channels goes through a
-70 dB channel filter, while rtl_airband uses one bin of its FFT as the filter. Making that filter
-cheaper without losing selectivity is the next step. The default (`ondemand`) governor lowers the
-clock when the load falls, so on that setting the percentage drops less than the work does.
+No samples were dropped in any run. Memory: about 50 MB on the Pi 3 (rtl_airband: 14 MB). One channel
+and scanning use about half of rtl_airband's CPU; eight channels are within a few percent of it, while
+each of our channels still goes through a 70 dB channel filter (rtl_airband uses one bin of its FFT)
+and the receiver also watches for unlisted activity and RF trouble (discovery and RF health, about
+0.7 points of the 14.7 %). With the default governor the previous version (0.1.0.22) used 1.7–2.4 times this CPU on the same board.
 
 ## About the name
 

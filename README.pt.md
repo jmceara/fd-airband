@@ -171,31 +171,25 @@ macOS em hardware.
 
 ## Desempenho
 
-Uso de CPU comparado ao rtl_airband 7.0.1 no mesmo dongle (RTL-SDR, 2,048 MS/s), mesmos canais e
-ganho, um programa de cada vez, 5 minutos medidos depois de 2 minutos de aquecimento, % de um núcleo
-(todas as threads). Versão 0.1.0.22, dezembro de 2026.
+Uso de CPU comparado ao rtl_airband 7.0.1 no mesmo dongle (RTL-SDR), mesmos canais e ganho, um
+programa de cada vez, % de um núcleo (todas as threads). Versão 0.1.0.102, dezembro de 2026, Raspberry
+Pi 3B+ (1 minuto medido depois de 30 s de aquecimento, 3 repetições):
 
-| Placa | Cenário | FD Airband | rtl_airband |
+| Clock | Cenário | FD Airband | rtl_airband |
 |---|---|---|---|
-| Raspberry Pi 4, clock fixo em 1,5 GHz | 1 canal | 6,2 % | 5,9 % |
-| | 8 canais em 1,6 MHz | 16,1 % | 6,8 % |
-| | varredura de 6 canais | **5,5 %** | 6,2 % |
-| Raspberry Pi 4, governador padrão | 1 canal | 12,9 % | 9,8 % |
-| | 8 canais em 1,6 MHz | 30,0 % | 14,0 % |
-| | varredura de 6 canais | 13,2 % | 10,0 % |
-| Raspberry Pi 3B+, governador padrão | 1 canal | 19,4 % | 18,4 % |
-| | 8 canais em 1,6 MHz | 48,5 % | 22,4 % |
-| | varredura de 6 canais | 19,5 % | 18,9 % |
+| fixo em 1,2 GHz | 1 canal (1,024 MS/s) | **6,1 %** | 11,5 % |
+| | 8 canais em 1,6 MHz (2,048 MS/s) | 14,7 % | 14,3 % |
+| | varredura de 6 canais | **7,2 %** | 11,8 % |
+| governador padrão | 1 canal | **10,7 %** | 13,8 % |
+| | 8 canais em 1,6 MHz | 20,4 % | 19,3 % |
+| | varredura de 6 canais | **11,5 %** | 14,4 % |
 
-Nenhuma amostra foi perdida em nenhuma execução, nem em uma hora seguida com 8 canais no Pi 4.
-Memória: cerca de 25 MB no Pi 4 e 50 MB no Pi 3 (rtl_airband: 14–16 MB). Em relação à versão anterior,
-a CPU caiu cerca de um terço (Pi 4 com o clock fixo; 8 canais no Pi 3 com o governador padrão:
-78 % → 48 %).
-
-Muitos canais ainda custam cerca do dobro do rtl_airband: cada canal nosso passa por um filtro de canal
-de 70 dB, enquanto o rtl_airband usa um bin da sua FFT como filtro. Baratear esse filtro sem perder
-seletividade é o próximo passo. O governador padrão (`ondemand`) baixa o clock quando a carga cai, então
-nessa configuração a porcentagem cai menos do que o trabalho.
+Nenhuma amostra foi perdida em nenhuma execução. Memória: cerca de 50 MB no Pi 3 (rtl_airband: 14 MB).
+Um canal e a varredura usam cerca de metade da CPU do rtl_airband; oito canais ficam a poucos por cento
+dele, mesmo com cada canal nosso passando por um filtro de canal de 70 dB (o rtl_airband usa um bin da
+sua FFT) e com o receptor vigiando atividade fora da lista e problemas de RF (descoberta e saúde de RF,
+cerca de 0,7 ponto dos 14,7 %). Com o governador padrão, a versão anterior (0.1.0.22) usava de 1,7 a 2,4
+vezes essa CPU na mesma placa.
 
 ## Sobre o nome
 
