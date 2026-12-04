@@ -49,6 +49,11 @@ func TestClips_VADReplay(t *testing.T) {
 		}
 		det := vad.New(8000)
 		det.SetMinAudio(minMs)
+		if v := os.Getenv("FD_VAD_SHORTMS"); v != "" {
+			ms := 0
+			fmt.Sscan(v, &ms)
+			det.SetShortOpen(ms)
+		}
 		out := make([]float32, chain.OutputsFor(block)+64)
 		var lv []float64
 		run := func(x []complex64, record bool) (res string) {

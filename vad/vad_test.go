@@ -173,4 +173,12 @@ func TestVAD_ShortOpeningNeedsStrongerRhythm(t *testing.T) {
 	if got := d.Stop(); got && float64(jumps) < shortJumpShare*float64(n) {
 		t.Errorf("short noise with %d/%d jumping frames kept", jumps, n)
 	}
+	// the length is configurable: with the stronger rule off the same short noise is judged by the ordinary rule
+	d2 := New(rate)
+	d2.SetShortOpen(0)
+	d2.Start()
+	d2.Feed(x)
+	if jumps < int(shortJumpShare*float64(n)) && !d2.Stop() {
+		t.Error("with the short-opening rule off, the ordinary rule must decide")
+	}
 }

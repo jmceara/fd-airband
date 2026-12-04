@@ -119,6 +119,8 @@ type Channel struct {
 	// VADMinVoiceMs overrides watch.vad_min_voice_ms for this channel (0 = no minimum). Absent = watch.vad_min_voice_ms.
 	// Only read while the channel's VAD is on.
 	VADMinVoiceMs *int `json:"vad_min_voice_ms,omitempty"`
+	// VADShortOpenMs overrides watch.vad_short_open_ms for this channel (0 = rule off). Absent = watch.vad_short_open_ms.
+	VADShortOpenMs *int `json:"vad_short_open_ms,omitempty"`
 }
 
 // EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:
@@ -342,6 +344,10 @@ type WatchSettings struct {
 	// VADMinVoiceMs is the least audio an opening (or a discovered carrier) must have to count as a voice while the VAD
 	// is on: a shorter one is judged "no voice". Absent = DefaultVADMinVoiceMs; 0 = no minimum.
 	VADMinVoiceMs *int `json:"vad_min_voice_ms,omitempty"`
+	// VADShortOpenMs is the length of audio under which an opening is "short" and must show a stronger syllable rhythm
+	// (at least 20 % of its frames jumping) to count as a voice, while the VAD is on. Absent = DefaultVADShortOpenMs;
+	// 0 = no stronger rule.
+	VADShortOpenMs *int `json:"vad_short_open_ms,omitempty"`
 	// RFHealth follows the noise floor of every dongle and channel and raises an alarm when it rises by
 	// RFHealthRiseDB within RFHealthMinutes (interference, a broken antenna, a dead preamplifier). Absent = on.
 	RFHealth *bool `json:"rf_health,omitempty"`
@@ -361,7 +367,9 @@ const (
 	// DefaultVADMinVoiceMs: long enough to drop a PTT click or an interference pulse, short enough to keep a brief
 	// "confirm" or "stand by"; short openings must also pass the stricter rhythm test of the vad package.
 	DefaultVADMinVoiceMs = 240
-	// MaxVADMinVoiceMs bounds vad_min_voice_ms.
+	// DefaultVADShortOpenMs: a short call has few frames, so under this much audio the rhythm test is stricter.
+	DefaultVADShortOpenMs = 1500
+	// MaxVADMinVoiceMs bounds vad_min_voice_ms (and vad_short_open_ms).
 	MaxVADMinVoiceMs = 60_000
 )
 
@@ -414,6 +422,18 @@ func (c *Config) VADMinVoiceMs(ch Channel) int {
 		return *ch.VADMinVoiceMs
 	}
 	return c.Watch.VADMinVoice()
+}
+
+// VADShortOpenMs returns the audio length under which an opening of ch needs the stronger rhythm (0 = rule off): the
+// channel's own value, else watch.vad_short_open_ms, else DefaultVADShortOpenMs.
+func (c *Config) VADShortOpenMs(ch Channel) int {
+	if ch.VADShortOpenMs != nil {
+		return *ch.VADShortOpenMs
+	}
+	if c.Watch.VADShortOpenMs != nil {
+		return *c.Watch.VADShortOpenMs
+	}
+	return DefaultVADShortOpenMs
 }
 
 // VADMinVoice returns the effective watch.vad_min_voice_ms.

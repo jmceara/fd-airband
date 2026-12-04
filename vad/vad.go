@@ -33,8 +33,8 @@ const (
 	// An opening with less than shortOpen of audio (1.5 s) has few frames, and a short call is mostly speech, so it
 	// must show a stronger rhythm than a long one: the end-of-exchange noise that closes a conversation jumps in 7-26 %
 	// of its frames, short real speech in 35-70 %.
-	shortOpen      = 75
-	shortJumpShare = 0.20
+	DefaultShortOpenMs = 1500 // the default length under which an opening counts as short (SetShortOpen)
+	shortJumpShare     = 0.20
 )
 
 // Detector judges one transmission at a time. One goroutine only.
@@ -51,11 +51,15 @@ type Detector struct {
 	jumps   int
 	open    int // frames with the gate open (what was heard), the opening's audio time
 	minOpen int // frames an opening must have open to be a voice (0: no minimum)
+	// shortOpen is the frames under which an opening is short and needs the stronger rhythm (0: the rule is off).
+	shortOpen int
 }
 
 // New returns a detector for audio at rate samples/s.
 func New(rate int) *Detector {
-	return &Detector{frame: max(1, int(math.Round(float64(rate)*FrameS)))}
+	d := &Detector{frame: max(1, int(math.Round(float64(rate)*FrameS)))}
+	d.SetShortOpen(DefaultShortOpenMs)
+	return d
 }
 
 // SetMinAudio sets the least audio an opening must carry to count as a voice (0: no minimum). The time counted is the
@@ -67,9 +71,18 @@ func (d *Detector) SetMinAudio(ms int) {
 	}
 }
 
+// SetShortOpen sets how much audio, in ms, an opening needs to be judged by the ordinary rhythm rule: a shorter one must
+// show a stronger rhythm (at least 20 % of its frames jumping). 0 turns the stronger rule off. It applies from the next Start.
+func (d *Detector) SetShortOpen(ms int) {
+	d.shortOpen = 0
+	if ms > 0 {
+		d.shortOpen = int(math.Ceil(float64(ms) / (FrameS * 1000)))
+	}
+}
+
 // Start begins a transmission (the squelch opened).
 func (d *Detector) Start() {
-	*d = Detector{frame: d.frame, active: true, skip: skipFrames, minOpen: d.minOpen}
+	*d = Detector{frame: d.frame, active: true, skip: skipFrames, minOpen: d.minOpen, shortOpen: d.shortOpen}
 }
 
 // Counts returns what the current (or last) transmission measured: frames with the gate open, frames judged, frames
@@ -131,7 +144,7 @@ func (d *Detector) Stop() bool {
 	if d.n < minFrames {
 		return true
 	}
-	if d.open < shortOpen && d.jumps < int(math.Ceil(shortJumpShare*float64(d.n))) {
+	if d.open < d.shortOpen && d.jumps < int(math.Ceil(shortJumpShare*float64(d.n))) {
 		return false
 	}
 	return Voice(d.n, d.loud, d.jumps)

@@ -392,3 +392,26 @@ func TestVADMinVoice_DefaultsAndRange(t *testing.T) {
 		t.Errorf("out-of-range values accepted: %v", err)
 	}
 }
+
+func TestVADShortOpen_DefaultsOverrideAndRange(t *testing.T) {
+	c := sample()
+	ch := c.Channels[0]
+	if got := c.VADShortOpenMs(ch); got != DefaultVADShortOpenMs || DefaultVADShortOpenMs != 1500 {
+		t.Fatalf("default = %d", got)
+	}
+	w, own, big := 2500, 0, MaxVADMinVoiceMs+1
+	c.Watch.VADShortOpenMs = &w
+	if got := c.VADShortOpenMs(ch); got != 2500 {
+		t.Fatalf("watch value = %d", got)
+	}
+	ch.VADShortOpenMs = &own
+	if got := c.VADShortOpenMs(ch); got != 0 {
+		t.Fatalf("channel value (0 = rule off) = %d", got)
+	}
+	c.Watch.VADShortOpenMs = &big
+	c.Channels[0].VADShortOpenMs = &big
+	err := c.Validate()
+	if err == nil || !strings.Contains(err.Error(), "watch.vad_short_open_ms") || !strings.Contains(err.Error(), "channels[0].vad_short_open_ms") {
+		t.Fatalf("out of range accepted: %v", err)
+	}
+}

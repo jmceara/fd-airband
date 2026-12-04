@@ -524,6 +524,8 @@ func (e *Engine) reconcileLocked() {
 			c.VAD = &on
 			minMs := cfg.VADMinVoiceMs(c)
 			c.VADMinVoiceMs = &minMs
+			shortMs := cfg.VADShortOpenMs(c)
+			c.VADShortOpenMs = &shortMs
 			chs[c.ID] = c
 			pch = append(pch, planner.Channel{ID: c.ID, FreqHz: c.FreqHz, Priority: c.Priority, Diversity: c.Diversity})
 		}

@@ -243,7 +243,7 @@ func (c *combiner) setBranches(devs []string) {
 // update follows a configuration change that keeps the branches. vadOn: the
 // channel's openings are judged by voice-activity detection (on the combined
 // stream: one decision per transmission, never one per branch).
-func (c *combiner) update(freqHz int64, watch, vadOn bool, minMs int) {
+func (c *combiner) update(freqHz int64, watch, vadOn bool, minMs, shortMs int) {
 	c.mu.Lock()
 	c.freqHz, c.watch = freqHz, watch
 	if vadOn && c.vad == nil {
@@ -253,6 +253,7 @@ func (c *combiner) update(freqHz int64, watch, vadOn bool, minMs int) {
 	}
 	if c.vad != nil {
 		c.vad.SetMinAudio(minMs)
+		c.vad.SetShortOpen(shortMs)
 	}
 	c.mu.Unlock()
 }
@@ -754,12 +755,12 @@ func (e *Engine) syncDiversityLocked(plan planner.Plan, chs map[string]config.Ch
 		c := chs[cp.ID]
 		vadOn := c.VAD != nil && *c.VAD
 		if old := e.divs[cp.ID]; old != nil && old.same(rate, cp.Branches) {
-			old.update(c.FreqHz, c.WatchOn(), vadOn, vadMinMs(c))
+			old.update(c.FreqHz, c.WatchOn(), vadOn, vadMinMs(c), vadShortMs(c))
 			next[cp.ID] = old
 			continue
 		}
 		next[cp.ID] = newCombiner(e, cp.ID, c.FreqHz, c.WatchOn(), rate, cp.Branches)
-		next[cp.ID].update(c.FreqHz, c.WatchOn(), vadOn, vadMinMs(c))
+		next[cp.ID].update(c.FreqHz, c.WatchOn(), vadOn, vadMinMs(c), vadShortMs(c))
 	}
 	for id, old := range e.divs {
 		if next[id] != old {

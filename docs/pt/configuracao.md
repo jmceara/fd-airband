@@ -45,7 +45,7 @@
   radiodifusão) e os ±10 kHz em volta do centro da janela. Uma portadora vista por dois dongles (diversidade) conta uma
   vez. Só em memória (reiniciar começa de novo).
 - `vad`: detecção de voz, o padrão de todos os canais (`channels[].vad` vale mais). Uma abertura sem voz — portadora
-- `vad_min_voice_ms`: áudio mínimo, em ms, para uma abertura contar como voz com o `vad` ligado (ausente = 240; 0 = sem mínimo; 0–60000). Uma abertura com menos áudio que isso é descartada como "sem voz" (conta-se o áudio que a porta deixou passar, com a cauda do squelch), e a descoberta só conta uma portadora depois de ela ficar ligada esse tempo (nunca menos de 300 ms). Uma abertura com menos de 1,5 s de áudio precisa ainda de um ritmo silábico mais forte (pelo menos 20 % dos quadros com salto, contra 8 % numa mais longa). Só se grava valor diferente de 240.
+- `vad_min_voice_ms`: áudio mínimo, em ms, para uma abertura contar como voz com o `vad` ligado (ausente = 240; 0 = sem mínimo; 0–60000). Uma abertura com menos áudio que isso é descartada como "sem voz" (conta-se o áudio que a porta deixou passar, com a cauda do squelch), e a descoberta só conta uma portadora depois de ela ficar ligada esse tempo (nunca menos de 300 ms). Uma abertura mais curta que `vad_short_open_ms` precisa ainda de um ritmo silábico mais forte. Só se grava valor diferente de 240.
   vazia, rajada de ruído, tom contínuo — não é gravada nem vai para o registro de atividade (o fechamento sai como
   curto, com `novoice`). A decisão é tomada no fim da transmissão a partir do áudio que sai da cadeia de voz: a fala
   faz o nível de quadros de 20 ms saltar para longe da média recente (sílabas, pausas entre palavras) e é audível;
@@ -53,6 +53,7 @@
   diversidade julga o fluxo combinado, uma vez. **Canais de vigia de emergência nunca são filtrados** (um radiofarol
   de socorro em 121,5 MHz é um tom varrido, não voz). Escuta ao vivo, saídas que não são arquivo e os snippets de IQ
   continuam recebendo a abertura. Ao mudar, a cadeia do canal recomeça.
+- `vad_short_open_ms`: comprimento de áudio, em ms, abaixo do qual uma abertura é "curta" e, com o `vad` ligado, precisa de um ritmo silábico mais forte para contar como voz (pelo menos 20 % dos quadros com salto, contra 8 % numa mais longa). Chamadas curtas reais ("confirme", "aguarde") duram 0,3–1,2 s e saltam em 35–70 % dos quadros; o ruído de fim de câmbio, em 7–26 %. Ausente = 1500; 0 = sem a regra mais forte; 0–60000; vale também por canal. Só se grava valor diferente de 1500.
 - `rf_health`: saúde de RF. Acompanha o piso de ruído de cada dongle (por janela sintonizada, da mesma FFT da
   descoberta) e de cada canal de janela fixa (a estimativa de ruído do squelch), em médias de 10 s, e gera o evento
   `{"t":"rf"}` e o aviso no status quando ele sobe `rf_health_rise_db` dentro de `rf_health_minutes` (interferência

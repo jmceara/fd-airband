@@ -147,6 +147,9 @@ func (c *Config) Validate() error {
 		if m := ch.VADMinVoiceMs; m != nil && (*m < 0 || *m > MaxVADMinVoiceMs) {
 			v.add(p+".vad_min_voice_ms", "must be within 0..%d", MaxVADMinVoiceMs)
 		}
+		if m := ch.VADShortOpenMs; m != nil && (*m < 0 || *m > MaxVADMinVoiceMs) {
+			v.add(p+".vad_short_open_ms", "must be within 0..%d", MaxVADMinVoiceMs)
+		}
 		if a := ch.Area; a != nil {
 			if a.Lat < -90 || a.Lat > 90 {
 				v.add(p+".area.lat", "must be within -90..90")
@@ -167,6 +170,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Watch.DiscoveryMinHits < 0 || c.Watch.DiscoveryMinHits > 10_000 {
 		v.add("watch.discovery_min_hits", "must be within 0..10000")
+	}
+	if m := c.Watch.VADShortOpenMs; m != nil && (*m < 0 || *m > MaxVADMinVoiceMs) {
+		v.add("watch.vad_short_open_ms", "must be within 0..%d", MaxVADMinVoiceMs)
 	}
 	if m := c.Watch.VADMinVoiceMs; m != nil && (*m < 0 || *m > MaxVADMinVoiceMs) {
 		v.add("watch.vad_min_voice_ms", "must be within 0..%d", MaxVADMinVoiceMs)
