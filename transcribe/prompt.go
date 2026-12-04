@@ -13,7 +13,13 @@ const maxPromptChars = 600
 var header = map[string]string{
 	"en": "Air traffic control radio.",
 	"pt": "Rádio do controle de tráfego aéreo.",
+	"es": "Radio del control de tránsito aéreo.",
+	"fr": "Radio du contrôle de la circulation aérienne.",
+	"de": "Flugfunk der Flugverkehrskontrolle.",
+	"it": "Radio del controllo del traffico aereo.",
 }
+
+const natoAlphabet = "Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu"
 
 // defaultGroups is the radiotelephony a prompt carries when the operator did not write a list of his own, per
 // language, as groups (a group is a sentence of the prompt: commas separate its words, a group without commas is a
@@ -33,6 +39,30 @@ var defaultGroups = map[string][]string{
 		"Pista, táxi, livre pouso, livre decolagem, mantenha, nível de voo, proa, suba, desça, transponder, ciente, afirmo, negativo, prossiga, chame",
 		"Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeu Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu",
 		"Uno dois três quatro cinco meia sete oito nove zero",
+	},
+	"es": {
+		"Torre, tierra, control, aproximación, salidas, centro",
+		"Pista, rodaje, mantenga posición, alinee y espere, autorizado a aterrizar, autorizado a despegar, ascienda, descienda, mantenga, nivel de vuelo, rumbo, transpondedor, recibido, afirmativo, negativo",
+		natoAlphabet,
+		"Uno dos tres cuatro cinco seis siete ocho nueve cero",
+	},
+	"fr": {
+		"Tour, sol, approche, départ, centre",
+		"Piste, roulage, point d'arrêt, alignez-vous et attendez, autorisé à atterrir, autorisé au décollage, montez, descendez, maintenez, niveau de vol, cap, transpondeur, bien reçu, affirmatif, négatif",
+		natoAlphabet,
+		"Un deux trois quatre cinq six sept huit neuf zéro",
+	},
+	"de": {
+		"Turm, Rollkontrolle, Anflug, Abflug, Radar",
+		"Piste, rollen, Rollhalt, einreihen und warten, Landung frei, Startfreigabe, steigen, sinken, halten, Flugfläche, Steuerkurs, Transponder, verstanden, bestätigt, negativ",
+		natoAlphabet,
+		"Eins zwei drei vier fünf sechs sieben acht neun null",
+	},
+	"it": {
+		"Torre, terra, controllo, avvicinamento, partenze, centro",
+		"Pista, rullaggio, attesa, allinearsi e attendere, autorizzato all'atterraggio, autorizzato al decollo, salire, scendere, mantenere, livello di volo, prua, transponder, ricevuto, affermativo, negativo",
+		natoAlphabet,
+		"Uno due tre quattro cinque sei sette otto nove zero",
 	},
 }
 

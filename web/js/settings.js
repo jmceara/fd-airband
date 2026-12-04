@@ -26,7 +26,7 @@
   var DAYS = [1, 7, 30];
   var GBS = [0.5, 2, 10];
   var MODELS = ["auto", "tiny", "base", "small"];
-  var LANGS = ["auto", "pt", "en", "es"];
+  var LANGS = ["auto", "pt", "en", "es", "fr", "de", "it"];
 
   // trState: the transcription line of Settings from GET status (absent = the host runs no engine)
   function trState(st) {
@@ -98,9 +98,9 @@
         cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
         rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
         codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
-        watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, vadMin: 1.5, rf: true, rise: 6, minutes: 10 },
+        watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, vadMin: 0.24, vadShort: 1.5, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
-        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], models: MODELS, langs: LANGS, trSt: null,
+        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], presets: [], vocabPreset: "", kwPreset: "", models: MODELS, langs: LANGS, trSt: null,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
           var self = this;
@@ -110,6 +110,7 @@
           AB.app.onStatus(function (s) { self.acSource = !!(s && s.watch && s.watch.aircraft_source); self.trSt = trState(s && s.transcription);
             var vd = s && s.transcription && s.transcription.vocabulary_default;
             if (vd && vd.length) { self.vocabDefault = vd; if (!self.tr.vocab) self.tr.vocab = vd.join("\n"); } });
+          AB.api.get("transcription/presets").then(function (b) { if (b && b.presets) self.presets = b.presets; }).catch(function () {});
           this.duck = AB.mixer.ducking();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
@@ -185,7 +186,7 @@
         },
         saveWatch: function () {
           var w = this.watch;
-          var v = { emergency: w.emergency, aircraft: w.aircraft, radius: w.radius, snippet: w.snippet, discovery: w.discovery, vad: w.vad, vadMin: w.vadMin,
+          var v = { emergency: w.emergency, aircraft: w.aircraft, radius: w.radius, snippet: w.snippet, discovery: w.discovery, vad: w.vad, vadMin: w.vadMin, vadShort: w.vadShort,
             rf: w.rf, rise: w.rise, minutes: w.minutes };
           this.write(function (cfg) { AB.config.applyWatch(cfg, v); });
         },
@@ -195,6 +196,16 @@
           var v = { mode: self.tr.mode, model: self.tr.model, language: self.tr.language, url: self.tr.url, scope: self.tr.scope,
             channels: self.tr.channels.slice(), kw: self.tr.kw, builtin: self.tr.builtin, vocab: self.tr.vocab, vocabDefault: self.vocabDefault, correct: self.tr.correct };
           this.write(function (cfg) { AB.config.applyTranscription(cfg, v); });
+        },
+        presetOf: function (lang) { for (var i = 0; i < this.presets.length; i++) if (this.presets[i].language === lang) return this.presets[i]; return null; },
+        // loadVocabPreset replaces the vocabulary field with the ready-made list of the chosen language
+        loadVocabPreset: function () { var p = this.presetOf(this.vocabPreset); this.vocabPreset = ""; if (p) { this.tr.vocab = p.vocabulary.join("\n"); this.saveTranscription(); } },
+        // addKwPreset adds the suggested alert words of the chosen language to the ones already typed (no duplicates)
+        addKwPreset: function () {
+          var p = this.presetOf(this.kwPreset); this.kwPreset = ""; if (!p) return;
+          var have = AB.config.parseKeywords(this.tr.kw), low = have.map(function (x) { return x.toLowerCase(); });
+          p.keywords.forEach(function (w) { if (low.indexOf(w.toLowerCase()) < 0) have.push(w); });
+          this.tr.kw = have.join(", "); this.saveTranscription();
         },
         resetVocab: function () { this.tr.vocab = this.vocabDefault.join("\n"); this.saveTranscription(); },
         toggleTrChannel: function (id) {
@@ -230,7 +241,7 @@
         get trUrlShown() { return this.tr.mode === "remote" || this.tr.mode === "auto"; },
         langName: function (l) {
           void this.$store.app.i18n;
-          return AB.t({ auto: "set.tr_lang_auto", pt: "set.tr_lang_pt", en: "set.tr_lang_en", es: "set.tr_lang_es" }[l] || "set.tr_lang_auto");
+          return AB.t({ auto: "set.tr_lang_auto", pt: "set.tr_lang_pt", en: "set.tr_lang_en", es: "set.tr_lang_es", fr: "set.tr_lang_fr", de: "set.tr_lang_de", it: "set.tr_lang_it" }[l] || "set.tr_lang_auto");
         }
       };
     });

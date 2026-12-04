@@ -163,6 +163,7 @@ Both answer `503 no_snippets` where the receiver has no snippet capturer. A snip
 - `POST transcribe/{id}` queues that transmission now, whatever its channel: `202 {"queued": true, "position": n}`;
   `400 bad_id`, `404 not_found`, `409 transcription_off`, `409 no_recording`, `422 unsupported` (not a WAV recording),
   `503 no_transcription` (the host runs no engine).
+- `GET transcription/presets` the ready-made lists the Settings pickers offer: `{"presets": [{"language": "pt", "vocabulary": [...groups], "keywords": [...alert words]}, …]}` for pt, en, es, fr, de, it (static, from memory).
 - `GET status` has `transcription`: `{"mode","engine","state","reason","queue","done","failed","skipped","dropped_full",
   "dropped_age","threads","rtf","model","binary_found","model_found","board","suggest","last_error"}`. `state` is `off`,
   `idle`, `working`, `paused` (`reason` `drops` or `cpu`: reception comes first) or `unavailable`; `rtf` is the mean

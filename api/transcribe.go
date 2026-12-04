@@ -16,6 +16,12 @@ type Transcriber interface {
 	Status() transcribe.Status
 }
 
+// getTranscriptionPresets is GET transcription/presets: the ready-made vocabulary and alert words of every language,
+// for the Settings pickers (static, answered from memory).
+func (h *Handler) getTranscriptionPresets(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"presets": transcribe.Presets()})
+}
+
 // postTranscribe queues one transmission for transcription at the operator's request (any channel, never dropped
 // for age): 202 {"queued": true, "position": n}.
 func (h *Handler) postTranscribe(w http.ResponseWriter, r *http.Request) {

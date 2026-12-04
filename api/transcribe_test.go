@@ -121,3 +121,14 @@ func TestHTTP_ActivityHasText(t *testing.T) {
 	}
 	r.expect("GET", "activity?has_text=maybe", nil, http.StatusBadRequest)
 }
+
+func TestHTTP_TranscriptionPresets(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	var body struct {
+		Presets []transcribe.Preset `json:"presets"`
+	}
+	r.expect("GET", "transcription/presets", nil, http.StatusOK).json(t, &body)
+	if len(body.Presets) < 6 || body.Presets[0].Language != "pt" || len(body.Presets[0].Vocabulary) != 4 || len(body.Presets[0].Keywords) == 0 {
+		t.Fatalf("%+v", body.Presets)
+	}
+}
