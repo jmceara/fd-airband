@@ -126,6 +126,7 @@ const tab = comps.abChannelsTab();
 tab.$store = { app: { i18n: 0 } };
 tab.$refs = {};
 tab.init();
+if (tab.open) throw new Error("the form must start hidden");
 const tick = () => new Promise(r => setTimeout(r, 0));
 (async () => {
   const out = {};
@@ -139,13 +140,18 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   tab.editing = "novo";
   tab.submit(false);
   await tick();
-  out.saveStays = [tab.msg !== "", tab.editing, calls.join(",")];
+  out.saveStays = [tab.msg !== "", tab.editing, calls.join(","), tab.open];
   tabHooks.forEach(h => h("listen"));
   tabHooks.forEach(h => h("channels"));
   out.afterLeaving = [tab.msg, tab.err, tab.editing, tab.title];
   calls.length = 0;
   tab.edit("novo");
-  out.edit = [tab.editing, calls.join(",")];
+  out.edit = [tab.editing, calls.join(","), tab.open];
+  tab.close();
+  tab.newChannel();
+  out.added = [tab.open, tab.editing];
+  tab.close();
+  out.closed = tab.open;
   console.log(JSON.stringify(out));
 })();
 `
@@ -154,9 +160,11 @@ func TestChannelsFormIsCleanAfterSaveAndViewSwitch_Regression2026(t *testing.T) 
 	got := runNode(t, channelsFormScript)
 	expect(t, got, map[string]any{
 		"addAndListen": []any{"", "", nil, "edit.title_new", "listen:novo,show:listen"},
-		"saveStays":    []any{true, nil, ""},
+		"saveStays":    []any{true, nil, "", false},
 		"afterLeaving": []any{"", "", nil, "edit.title_new"},
-		"edit":         []any{"novo", ""},
+		"edit":         []any{"novo", "", true},
+		"added":        []any{true, nil},
+		"closed":       false,
 	})
 }
 

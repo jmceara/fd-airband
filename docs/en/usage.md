@@ -61,6 +61,15 @@ saved settings). To delete the saved settings of an unplugged dongle, press **Re
 (twice to confirm); if you plug it in again it is offered as a new dongle.
 
 
+### Adding channels and Solo
+
+The channel form stays hidden until you ask for it: **+ Add channel**, **Edit** on a channel, or a
+right-click on the spectrum. It closes when the channel is saved and a short confirmation is shown.
+
+**Solo** (on each channel card, and under each channel on a phone) leaves only that channel playing in
+the browser: every other listening choice is switched off. Press it again to release the solo, or
+choose another channel to hear it too.
+
 ## The tabs
 
 - **Listen:** spectrum, waterfall and channel cards. Tap the speaker to hear a channel in the browser;

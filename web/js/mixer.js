@@ -10,7 +10,7 @@
  *   AB.mixer.listening(id)  AB.mixer.ids()       who is being heard
  *   AB.mixer.stopAll()                           the "Mute all" button
  *   AB.mixer.setVolume(id, 0..100) / volume(id)  default 70
- *   AB.mixer.setSolo(id, on) / solo(id)          while any solo is on, only soloed channels are heard
+ *   AB.mixer.setSolo(id, on) / solo(id)          solo is exclusive: it leaves only that channel listening
  *   AB.mixer.setPan(id, -1..1) / pan(id)         balance, default 0
  *   AB.mixer.setDucking(on) / ducking()          priority ducking on or off for this browser (Settings), remembered
  *   AB.mixer.setPriority(id, on)                 a priority channel ducks the others while it is heard (from the config)
@@ -267,6 +267,7 @@
     if (on === has) return;
     if (on) {
       if (S.ids.length >= 16) return; // the server follows 16 channels at most
+      for (var other in S.solo) if (other !== id) delete S.solo[other]; // asking for another channel ends the solo
       S.ids.push(id);
       startAudio().then(wake, function () { /* the reason is in problem() */ });
       wake(); // inside the tap: a context made by an earlier tap may be muted again (phone locked, tab in the background)
@@ -274,6 +275,7 @@
       S.chk = g.setTimeout(function () { S.chk = 0; checkRunning(); }, 1200);
       post({ t: "set", id: id, gain: effectiveGain(id), pan: S.pan[id] || 0, prio: !!S.prio[id] });
     } else {
+      delete S.solo[id];
       drop(id);
     }
     if (!S.ids.length) {
@@ -283,6 +285,18 @@
       S.problem = "";
     } else if (S.ws) sendSub();
     else if (!S.retry) connect();
+    pushSettings();
+    emit();
+  }
+  // setSolo(id, true) is exclusive: this channel is heard (listening is switched on) and nothing else is, so every other
+  // solo and every other listening choice is dropped. Switching it off keeps the channel playing.
+  function setSolo(id, on) {
+    if (!on) { delete S.solo[id]; pushSettings(); emit(); return; }
+    S.solo = {};
+    S.solo[id] = true;
+    S.ids.slice().forEach(function (other) { if (other !== id) drop(other); });
+    if (S.ids.indexOf(id) < 0) { setListening(id, true); return; }
+    if (S.ws) sendSub();
     pushSettings();
     emit();
   }
@@ -305,7 +319,7 @@
     stopAll: stopAll,
     setVolume: function (id, v) { S.vol[id] = Math.max(0, Math.min(100, Math.round(+v || 0))); save(); pushSettings(); emit(); },
     volume: function (id) { return S.vol[id] != null ? S.vol[id] : DEFAULT_VOL; },
-    setSolo: function (id, on) { S.solo[id] = !!on; pushSettings(); emit(); },
+    setSolo: setSolo,
     solo: function (id) { return !!S.solo[id]; },
     setPan: function (id, p) { S.pan[id] = Math.max(-1, Math.min(1, +p || 0)); save(); pushSettings(); emit(); },
     pan: function (id) { return S.pan[id] || 0; },

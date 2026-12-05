@@ -276,6 +276,12 @@ body.embed main{padding-block:12px 16px}
 .wizard-box{margin-bottom:12px}
 #p-listen.wizard > :not(.wizard-box){display:none!important}
 .scanner{display:none}
+.two.single{grid-template-columns:minmax(0,1fr)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:10px 16px;border-radius:var(--radius-lg);background:var(--surface);border:1px solid var(--success);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.phone .big .tile{display:flex;flex-direction:column;gap:4px;min-width:0}
+.phone .big .tile .tune{flex:1}
+.phone .big .tile .solo{padding:5px 8px;border-radius:10px;font-size:12.5px;text-align:center;background:var(--surface2)}
+.phone .big .tile .solo[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .phone .big button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .phone .big button.open[aria-pressed="true"]{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
 .toggle input:disabled + .tr{opacity:.6;cursor:not-allowed}

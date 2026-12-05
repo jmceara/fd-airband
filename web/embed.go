@@ -1,6 +1,6 @@
 // Package web is the receiver's browser UI: static HTML, CSS and JavaScript embedded in the binary
 // (//go:embed, no build step, no CDN, nothing fetched from the internet). The pages talk to the API of
-// git.jonis.com.br/jmaurin/fd-airband/api with paths relative to their own directory, so the same files work when the standalone
+// github.com/jmceara/fd-airband/api with paths relative to their own directory, so the same files work when the standalone
 // binary serves them at "/" and when the host serves them under "/airband/".
 //
 // Mounting: Handler() serves the files; mount it where the API handler is, e.g.

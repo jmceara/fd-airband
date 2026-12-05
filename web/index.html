@@ -103,7 +103,7 @@
         <div class="parse err ph-note" role="alert" x-show="problem" style="display:none" x-text="problem"></div>
         <p class="small muted ph-note" x-show="waiting" style="display:none" data-i18n="scan.waiting">Listening. The sound starts when somebody talks.</p>
         <p class="small muted ph-note" x-show="!anyListening && items.length" style="display:none" data-i18n="scan.tap_hint">Tap a channel to listen to it in the browser.</p>
-        <div class="big"><template x-for="c in items" :key="c.id"><button type="button" :class="{open: c.open}" :aria-pressed="c.listening" :title="$t('scan.tap_title', {name: c.name})" :aria-label="$t('scan.tap_title', {name: c.name})" @click="tap(c)"><span class="f" x-text="c.freq"></span><span class="small muted" x-text="c.name"></span></button></template></div>
+        <div class="big"><template x-for="c in items" :key="c.id"><div class="tile"><button type="button" class="tune" :class="{open: c.open}" :aria-pressed="c.listening" :title="$t('scan.tap_title', {name: c.name})" :aria-label="$t('scan.tap_title', {name: c.name})" @click="tap(c)"><span class="f" x-text="c.freq"></span><span class="small muted" x-text="c.name"></span></button><button type="button" class="solo" :aria-pressed="c.solo" :title="$t('card.solo_title')" :aria-label="$t('card.solo_aria', {name: c.name})" @click="toggleSolo(c)" x-text="$t('card.solo')">Solo</button></div></template></div>
         <div class="ctrl"><button type="button" @click="move(-1)" :aria-label="$t('scan.prev')">⏮</button><button type="button" @click="pause()" :aria-label="anyListening ? $t('scan.pause') : $t('scan.resume')" x-text="anyListening ? '⏸' : '▶'">⏸</button><button type="button" @click="move(1)" :aria-label="$t('scan.next')">⏭</button></div>
       </div>
 
@@ -193,9 +193,10 @@
 
     <!-- ===================== CANAIS ===================== -->
     <section data-panel="channels" id="p-channels" role="tabpanel" aria-labelledby="t-channels" :class="{hidden: $store.app.tab !== 'channels'}">
-      <div class="two" x-data="abChannelsTab">
+      <div class="two" x-data="abChannelsTab" :class="{single: !open}">
         <div class="card">
-          <div class="card-h"><h3 data-i18n="tbl.title">Channels</h3><span class="sp" style="flex:1"></span><input type="file" x-ref="conf" accept=".conf,text/plain" hidden @change="importConf($event)"><button class="btn sm" type="button" @click="pickConf()" data-i18n="tbl.import">Import rtl_airband.conf</button><button class="btn sm" type="button" id="suggBtn" @click="$dispatch('ab:suggest')" data-i18n="tbl.suggest">Suggest nearby airports</button></div>
+          <div class="card-h"><h3 data-i18n="tbl.title">Channels</h3><span class="sp" style="flex:1"></span><button class="btn sm primary" type="button" id="addChBtn" @click="newChannel()" data-i18n="listen.add_channel">+ Add channel</button><input type="file" x-ref="conf" accept=".conf,text/plain" hidden @change="importConf($event)"><button class="btn sm" type="button" @click="pickConf()" data-i18n="tbl.import">Import rtl_airband.conf</button><button class="btn sm" type="button" id="suggBtn" @click="$dispatch('ab:suggest')" data-i18n="tbl.suggest">Suggest nearby airports</button></div>
+          <div class="card-b" x-show="!open && (msg || err)" style="display:none"><div class="parse ok" role="status" x-show="msg" x-text="msg"></div><div class="parse err" role="alert" x-show="err" x-text="err"></div></div>
           <div class="tbl-wrap">
             <table>
               <thead><tr><th data-i18n="tbl.name">Name</th><th data-i18n="tbl.freq">Frequency</th><th data-i18n="tbl.mode">Mode</th><th data-i18n="tbl.state">Status</th><th data-i18n="tbl.record">Record</th><th></th></tr></thead>
@@ -236,7 +237,7 @@
           </div>
         </div>
 
-        <div class="stack">
+        <div class="stack" x-show="open" style="display:none">
           <div class="card edit-card" x-ref="form">
             <div class="card-h" :class="{editing: editing}"><h3 x-text="title">New channel</h3></div>
             <div class="card-b stack">
@@ -286,7 +287,7 @@
 
               <div class="parse err" role="alert" x-show="err" x-text="err" style="display:none"></div>
               <div class="parse ok" role="status" x-show="msg" x-text="msg" style="display:none"></div>
-              <div class="row"><button class="btn primary" type="button" x-show="!editing" @click="submit(true)" :disabled="busy" data-i18n="edit.add_listen">Add and listen</button><button class="btn primary" type="button" x-show="editing" style="display:none" @click="submit(false)" :disabled="busy" data-i18n="edit.save">Save</button><button class="btn" type="button" @click="reset()" data-i18n="edit.cancel">Cancel</button><span class="sp" style="flex:1"></span><button class="btn danger" type="button" x-show="editing" style="display:none" @click="remove()" :disabled="busy" x-text="confirmDel ? $t('edit.delete_confirm') : $t('edit.delete')"></button></div>
+              <div class="row"><button class="btn primary" type="button" x-show="!editing" @click="submit(true)" :disabled="busy" data-i18n="edit.add_listen">Add and listen</button><button class="btn primary" type="button" x-show="editing" style="display:none" @click="submit(false)" :disabled="busy" data-i18n="edit.save">Save</button><button class="btn" type="button" @click="close()" data-i18n="edit.cancel">Cancel</button><span class="sp" style="flex:1"></span><button class="btn danger" type="button" x-show="editing" style="display:none" @click="remove()" :disabled="busy" x-text="confirmDel ? $t('edit.delete_confirm') : $t('edit.delete')"></button></div>
             </div>
           </div>
         </div>

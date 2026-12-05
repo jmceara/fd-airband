@@ -1,6 +1,6 @@
 /* Airband UI: the phone layout, the design's "Celular" screen: below about 560 px the Listen tab shows a "Scanner" instead of
  * the spectrum and the cards: who is talking now, one big button per channel (a tap listens to it in the browser), and the
- * previous / pause / next buttons. The same page, no other URL: CSS (@media max-width 560px) swaps the two, this component only
+ * previous / pause / next buttons. Each channel tile has its own Solo button. The same page, no other URL: CSS (@media max-width 560px) swaps the two, this component only
  * keeps the view state.
  *
  *   AB.scanner.step(ids, current, dir)   the channel the previous / next button moves to (wraps around)
@@ -48,12 +48,12 @@
         },
         sync: function () {
           var next = AB.channels.cards();
-          next.forEach(function (c) { c.listening = AB.mixer.listening(c.id); });
+          next.forEach(function (c) { c.listening = AB.mixer.listening(c.id); c.solo = AB.mixer.solo(c.id); });
           var same = next.length === this.items.length;
           for (var i = 0; same && i < next.length; i++) {
             var a = next[i], b = this.items[i];
             if (a.id !== b.id) same = false;
-            else { b.open = a.open; b.listening = a.listening; b.meter = a.meter; b.freq = a.freq; b.name = a.name; }
+            else { b.open = a.open; b.listening = a.listening; b.solo = a.solo; b.meter = a.meter; b.freq = a.freq; b.name = a.name; }
           }
           if (!same) this.items = next;
           this.tick++;
@@ -72,6 +72,7 @@
         get nowMeter() { return this.talking ? this.talking.meter : 4; },
         get anyListening() { void this.tick; return this.items.some(function (c) { return c.listening; }); },
         tap: function (c) { AB.mixer.toggle(c.id); },
+        toggleSolo: function (c) { AB.mixer.setSolo(c.id, !AB.mixer.solo(c.id)); },
         // previous / next: the listening moves to the neighbouring channel (one at a time, like a scanner's keys)
         move: function (dir) {
           var cur = AB.mixer.ids()[0] || null, to = AB.scanner.step(this.ids, cur, dir);

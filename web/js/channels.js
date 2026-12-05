@@ -404,6 +404,17 @@
     loaded: function () { return S.once; }
   };
 
+  // toast: a short confirmation that stays visible whatever tab is shown.
+  function toast(text) {
+    if (!d.body || !d.createElement) return;
+    var el = d.createElement("div");
+    el.className = "toast";
+    el.setAttribute("role", "status");
+    el.textContent = text;
+    d.body.appendChild(el);
+    g.setTimeout(function () { d.body.removeChild(el); }, 4000);
+  }
+
   /* ---------- Alpine components (local view state only) ---------- */
   // mergeInto updates the reactive list in place, so a 10 Hz level change touches only the bindings that changed.
   function mergeInto(list, next) {
@@ -523,15 +534,15 @@
 
     Alpine.data("abChannelsTab", function () {
       return {
-        rows: [], editing: null, busy: false, err: "", msg: "", confirmDel: false, ex: EXAMPLES,
+        rows: [], open: false, editing: null, busy: false, err: "", msg: "", confirmDel: false, ex: EXAMPLES,
         f: { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
           notch: "auto", nr: "light", nb: false, limiter: true, eq: false, watch: null, div: false, vad: "default", lat: "", lon: "", radius: "" },
         init: function () {
           var self = this;
           AB.channels.onChange(function () { self.syncRows(); });
           AB.channels.onDraft(function () { self.consume(); });
-          // leaving the tab drops the "Saved" line and any error: coming back shows a clean form, not a finished save
-          AB.app.onTab(function (name) { if (name === "channels") self.consume(); else { self.msg = ""; self.err = ""; } });
+          // the form is shown only on request; leaving the tab closes it and drops the "Saved" line and any error
+          AB.app.onTab(function (name) { if (name === "channels") self.consume(); else self.close(); });
           this.syncRows();
           this.reset();
         },
@@ -544,6 +555,7 @@
           if (dr.channel && AB.channels.get(dr.channel)) { this.edit(dr.channel); return; }
           this.reset();
           if (dr.hz) this.f.freq = AB.freq.mhz(dr.hz, 3);
+          this.open = true;
           this.reveal();
         },
         // reveal brings the form into view and puts the cursor in its first field (on a phone the form is far below the list)
@@ -557,6 +569,8 @@
           }, 80);
         },
 
+        newChannel: function () { this.reset(); this.open = true; this.reveal(); },
+        close: function () { this.reset(); this.open = false; },
         reset: function () {
           this.editing = null; this.err = ""; this.msg = ""; this.confirmDel = false;
           this.f = { freq: "118,1", name: "", prio: false, rec: true, mode: "am", sq: "auto", sqLevel: "", bw: "auto", bwCustom: 0,
@@ -571,6 +585,7 @@
           var dr = AB.channels.draftOf(c);
           dr.rec = AB.channels.recording(id);
           this.f = dr;
+          this.open = true;
           this.reveal();
         },
         // the Emergency watch switch: the operator's choice, else what the frequency implies
@@ -633,11 +648,13 @@
           AB.channels.save(self.f, id).then(function (saved) {
             self.busy = false;
             var name = (saved && saved.label) || "";
-            self.reset();
-            if (listen && saved) { // the view moves to the spectrum: no "Saved" line stays behind in the form
+            var done = AB.t("edit.saved", { name: name });
+            self.close();
+            if (listen && saved) { // the view moves to the spectrum: the confirmation floats over it
               AB.mixer.setListening(saved.id, true);
               AB.app.show("listen");
-            } else self.msg = AB.t("edit.saved", { name: name });
+              toast(done);
+            } else self.msg = done;
           }, function (e) { self.busy = false; self.fail(e); });
         },
         remove: function () {
@@ -645,7 +662,7 @@
           if (!self.confirmDel) { self.confirmDel = true; return; }
           var id = self.editing;
           self.busy = true;
-          AB.channels.remove(id).then(function () { self.busy = false; self.reset(); self.msg = AB.t("edit.deleted"); },
+          AB.channels.remove(id).then(function () { self.busy = false; self.close(); self.msg = AB.t("edit.deleted"); },
             function (e) { self.busy = false; self.confirmDel = false; self.fail(e); });
         },
         // "Import rtl_airband.conf": a dry run first, then the user's confirmation, then the real import

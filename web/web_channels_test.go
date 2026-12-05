@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
+	"github.com/jmceara/fd-airband/audio"
 )
 
 // materialise writes the embedded UI to a temp dir (node reads files, not an embed.FS) and returns it.
