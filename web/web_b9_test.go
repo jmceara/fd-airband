@@ -132,6 +132,30 @@ function boot(extra) {
   win.AB.mixer.setListening("a", true);
   await tick();
   out.retried = n;
+  // 6. background playback: with MediaStream support the mixer plays through a hidden <audio> element and sets a Media
+  //    Session (the same on an http page: nothing asks for a secure context); a refused play() goes back to the plain output
+  for (const refuse of [false, true]) {
+    const log = { connected: null, played: 0, handlers: [], meta: null, state: "" };
+    const destNode = { stream: { id: "s" } };
+    class Ctx2 extends ctxClass({})[0] {
+      createMediaStreamDestination() { return destNode; }
+    }
+    class Aud { constructor() { log.el = this; } setAttribute() {} play() { log.played++; return refuse ? Promise.reject(new Error("no")) : Promise.resolve(); } pause() { log.paused = true; } }
+    class Meta { constructor(m) { Object.assign(this, m); } }
+    const ms = { setActionHandler: (n) => log.handlers.push(n), set metadata(v) { log.meta = v; }, set playbackState(v) { log.state = v; } };
+    const win2 = boot({ AudioContext: class extends Ctx2 { createScriptProcessor() { return { connect(d) { log.connected = d; }, disconnect() { log.disc = true; } }; } },
+      AudioWorkletNode: undefined, Audio: Aud, MediaMetadata: Meta, navigator: { mediaSession: ms } });
+    win2.AB.mixer.setListening("a", true);
+    await tick(); await tick();
+    out["media" + refuse] = [log.connected === destNode, log.played, log.handlers.join(","), log.meta && log.meta.title, !!log.disc, !!log.paused];
+  }
+  // 7. no MediaStream support: the node plays straight to the context's output as before
+  { let to = null;
+    class Ctx3 extends ctxClass({})[0] { createScriptProcessor() { return { connect(d) { to = d; } }; } }
+    const win3 = boot({ AudioContext: Ctx3, AudioWorkletNode: undefined });
+    win3.AB.mixer.setListening("a", true);
+    await tick();
+    out.direct = to !== null && typeof to === "object" && !to.stream; }
   console.log(JSON.stringify(out));
 })();
 `
@@ -149,6 +173,9 @@ func TestMixerSaysWhyThereIsNoSound(t *testing.T) {
 		"workletFallback": []any{1, 1, ""},
 		"failed":          []any{"failed", 2},
 		"retried":         4,
+		"mediafalse":      []any{true, 1, "play,pause", "Airband", false, false},
+		"mediatrue":       []any{false, 1, "play,pause", "Airband", true, true},
+		"direct":          true,
 	})
 }
 

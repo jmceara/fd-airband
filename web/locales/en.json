@@ -514,6 +514,7 @@
   "audio.unsupported": "🔇 This browser cannot play audio from the page. Try Chrome or Firefox.",
   "audio.blocked": "🔇 The browser is keeping the sound muted. Tap the screen or a channel again.",
   "audio.failed": "🔇 The audio could not be started on this device. Reload the page and tap a channel again.",
+  "mixer.media_artist": "Live channels",
   "edit.mode_hint": "AM is what aircraft use; NFM is for narrow FM stations.",
   "edit.priority_hint": "Plays over the others and is always watched first.",
   "edit.record_hint": "Saves each transmission to a file (see the Outputs tab).",

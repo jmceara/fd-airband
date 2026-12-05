@@ -514,6 +514,7 @@
   "audio.unsupported": "🔇 Este navegador no puede reproducir audio de la página. Pruebe Chrome o Firefox.",
   "audio.blocked": "🔇 El navegador mantiene el sonido silenciado. Toque la pantalla o un canal otra vez.",
   "audio.failed": "🔇 No se pudo iniciar el audio en este dispositivo. Recargue la página y toque un canal otra vez.",
+  "mixer.media_artist": "Canales en vivo",
   "edit.mode_hint": "AM es lo que usan las aeronaves; NFM es para emisoras FM estrechas.",
   "edit.priority_hint": "Suena por encima de los demás y se vigila siempre primero.",
   "edit.record_hint": "Guarda cada transmisión en un archivo (vea la pestaña Salidas).",

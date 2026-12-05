@@ -73,7 +73,8 @@
     S.state = "error";
     S.ready = null;
     if (S.ctx) { try { S.ctx.close(); } catch (e) { /* already closed */ } }
-    S.ctx = S.node = S.core = S.post = null;
+    if (S.el) { try { S.el.pause(); S.el.srcObject = null; } catch (e) { /* gone */ } }
+    S.ctx = S.node = S.core = S.post = S.el = S.out = null;
     emit();
     return Promise.reject(new Error(code));
   }
@@ -100,13 +101,53 @@
     var blocked = S.ctx.state !== "running";
     if (blocked !== (S.problem === "blocked")) { S.problem = blocked ? "blocked" : ""; emit(); }
   }
+  // outputOf is where the mixer's node plays. On a browser that can (an http page too: nothing here needs a secure
+  // context) the sound goes through a hidden <audio> element fed by a MediaStream: the browser then treats the page as
+  // media, so the sound goes on with the screen off or the browser in the background, and the Media Session below
+  // puts a player with play/pause in the notification bar. Without that support, or when the element is not allowed to
+  // play, the node plays straight to the context's output like before.
+  function outputOf(ctx) {
+    try {
+      if (!ctx.createMediaStreamDestination || !g.Audio || S.noMedia) return ctx.destination;
+      var dest = ctx.createMediaStreamDestination();
+      var el = new g.Audio();
+      el.srcObject = dest.stream;
+      el.setAttribute("playsinline", "");
+      var p = el.play();
+      if (p && p.then) p.then(null, function () { directOutput(); }); // not allowed to play: back to the plain output
+      S.el = el;
+      S.out = dest;
+      mediaSession(ctx, el);
+      return dest;
+    } catch (e) { S.noMedia = true; return ctx.destination; }
+  }
+  // directOutput moves the mixer from the media element to the context's own output (the element could not play)
+  function directOutput() {
+    S.noMedia = true;
+    try {
+      if (S.node && S.ctx) { S.node.disconnect(); S.node.connect(S.ctx.destination); }
+      if (S.el) { S.el.pause(); S.el.srcObject = null; }
+    } catch (e) { /* the next start builds it again */ }
+    S.el = S.out = null;
+  }
+  // mediaSession names the playback in the notification bar and gives it play and pause
+  function mediaSession(ctx, el) {
+    var ms = g.navigator && g.navigator.mediaSession;
+    if (!ms) return;
+    try {
+      if (g.MediaMetadata) ms.metadata = new g.MediaMetadata({ title: "Airband", artist: AB.t("mixer.media_artist") });
+      ms.playbackState = "playing";
+      ms.setActionHandler("play", function () { try { ctx.resume(); el.play(); ms.playbackState = "playing"; } catch (e) { /* closed */ } });
+      ms.setActionHandler("pause", function () { try { ctx.suspend(); el.pause(); ms.playbackState = "paused"; } catch (e) { /* closed */ } });
+    } catch (e) { /* a browser with a partial Media Session */ }
+  }
   // viaScriptProcessor: the same core on the main thread. A page served over plain http (an address like
   // http://192.168.x.x:2280) is not a secure context, so the browser has no AudioWorklet there.
   function viaScriptProcessor(ctx, attach) {
     var core = new g.ABAudioCore.Core(ctx.sampleRate);
     var sp = ctx.createScriptProcessor(2048, 0, 2);
     sp.onaudioprocess = function (e) { core.process(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); };
-    sp.connect(ctx.destination);
+    sp.connect(outputOf(ctx));
     S.node = sp;
     S.core = core;
     attach(function (m) { core.handle(m); });
@@ -133,7 +174,7 @@
       if (ctx.audioWorklet && g.AudioWorkletNode) {
         S.ready = ctx.audioWorklet.addModule(AB.dir + "js/audio-worklet.js").then(function () {
           var node = new g.AudioWorkletNode(ctx, "ab-mixer", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
-          node.connect(ctx.destination);
+          node.connect(outputOf(ctx));
           S.node = node;
           attach(function (m, tr) { node.port.postMessage(m, tr || []); });
         }).then(null, function () { viaScriptProcessor(ctx, attach); }); // the worklet could not load: main-thread core
