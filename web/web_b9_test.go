@@ -1,7 +1,6 @@
 package web
 
 import (
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -270,11 +269,7 @@ func TestB9Markup(t *testing.T) {
 // The spectrum socket opened while the host frame was still narrow kept that width (256 bins) on a wide PC screen:
 // a resize during the connection was dropped because negotiate needs an open socket. The width is asked again on open.
 func TestSpectrumSocketRenegotiatesWidthOnOpen_Regression(t *testing.T) {
-	src, err := os.ReadFile("js/spectrum.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(src)
+	s := readAll(t)["js/spectrum.js"]
 	if !strings.Contains(s, "ws.onopen = function () { negotiate(); };") {
 		t.Error("openSocket must call negotiate() when the socket opens")
 	}

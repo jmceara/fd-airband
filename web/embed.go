@@ -24,12 +24,26 @@ import (
 	"path"
 	"strings"
 	"sync"
+
+	"github.com/jmceara/fd-sdr/plotkit"
 )
 
 //go:embed index.html css fonts js locales third_party
-var assets embed.FS
+var own embed.FS
 
-// FS returns the embedded UI rooted at the folder that holds index.html.
+// assets is the UI as served: this package's files composed with the plot kit of the SDR library (the
+// spectrum and the waterfall: scripts, markup, styles and translations).
+var assets = compose()
+
+func compose() fs.FS {
+	f, err := plotkit.Overlay(own)
+	if err != nil {
+		panic(err) // both sides are compiled in: a failure is a programming error the tests catch
+	}
+	return f
+}
+
+// FS returns the UI rooted at the folder that holds index.html.
 func FS() fs.FS { return assets }
 
 // contentTypes pins the type of every extension we ship: the Go mime package consults the operating

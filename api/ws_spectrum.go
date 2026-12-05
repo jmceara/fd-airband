@@ -1,10 +1,8 @@
 package api
 
 import (
-	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -12,41 +10,20 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/jmceara/fd-airband/engine"
-	"github.com/jmceara/fd-sdr/dsp/spectrum"
+	"github.com/jmceara/fd-sdr/plotkit"
 )
 
-// Spectrum frame constants.
+// Spectrum frame constants (the frame and the pacing are the plot kit's).
 const (
-	SpectrumVersion   = 1
-	SpectrumKind      = 1
-	SpectrumHeaderLen = 40
+	SpectrumVersion   = plotkit.FrameVersion
+	SpectrumKind      = plotkit.FrameKind
+	SpectrumHeaderLen = plotkit.HeaderLen
 
-	DefaultSpectrumWidth = 1024
-	MinSpectrumWidth     = 64
-	MaxSpectrumWidth     = 8192
-	DefaultSpectrumFPS   = 10
-
-	// maxStride bounds the degradation: a slow client gets at worst every
-	// maxStride-th frame of the rate it asked for.
-	maxStride = 8
+	DefaultSpectrumWidth = plotkit.DefaultWidth
+	MinSpectrumWidth     = plotkit.MinWidth
+	MaxSpectrumWidth     = plotkit.MaxWidth
+	DefaultSpectrumFPS   = plotkit.DefaultFPS
 )
-
-// spectrumParams is the query (and the JSON a client may send to change it).
-type spectrumParams struct {
-	Width int `json:"width"`
-	FPS   int `json:"fps"`
-}
-
-func (p *spectrumParams) clamp() {
-	if p.Width <= 0 {
-		p.Width = DefaultSpectrumWidth
-	}
-	p.Width = min(max(p.Width, MinSpectrumWidth), MaxSpectrumWidth)
-	if p.FPS <= 0 {
-		p.FPS = DefaultSpectrumFPS
-	}
-	p.FPS = min(max(p.FPS, 1), engine.MaxSpectrumFPS)
-}
 
 // wsSpectrum streams one dongle's spectrum: ws/spectrum?device&width&fps.
 // The engine computes it only while a client watches (lease). Per client:
@@ -68,10 +45,10 @@ func (h *Handler) wsSpectrum(w http.ResponseWriter, r *http.Request) {
 			idx = i
 		}
 	}
-	var p spectrumParams
+	var p plotkit.Params
 	p.Width, _ = strconv.Atoi(q.Get("width"))
 	p.FPS, _ = strconv.Atoi(q.Get("fps"))
-	p.clamp()
+	p.Clamp(engine.MaxSpectrumFPS)
 	watch, err := h.o.Engine.WatchSpectrum(dev, p.FPS)
 	if errors.Is(err, engine.ErrUnknownDevice) || idx < 0 {
 		if watch != nil {
@@ -87,9 +64,8 @@ func (h *Handler) wsSpectrum(w http.ResponseWriter, r *http.Request) {
 	h.serveWS(w, r, func(ws *wsConn) error {
 		defer func() { watch.Close() }()
 		var (
-			buf                []byte
-			stride, skip, fast = 1, 0, 0
-			interval           = time.Second / time.Duration(p.FPS)
+			buf   []byte
+			pacer plotkit.Pacer
 		)
 		for {
 			select {
@@ -104,34 +80,27 @@ func (h *Handler) wsSpectrum(w http.ResponseWriter, r *http.Request) {
 				if json.Unmarshal(msg, &np) != nil {
 					continue
 				}
-				np.clamp()
+				np.Clamp(engine.MaxSpectrumFPS)
 				if np.FPS != p.FPS {
 					nw, err := h.o.Engine.WatchSpectrum(dev, np.FPS)
 					if err != nil {
 						return err
 					}
 					watch.Close()
-					watch, interval, stride, skip, fast = nw, time.Second/time.Duration(np.FPS), 1, 0, 0
+					watch = nw
+					pacer.Reset()
 				}
 				p = np
 			case f := <-watch.C():
-				if skip++; skip < stride {
+				if !pacer.Take() {
 					continue
 				}
-				skip = 0
 				buf = encodeSpectrum(buf[:0], &f, uint16(idx), p.Width)
 				t0 := time.Now()
 				if err := ws.write(websocket.BinaryMessage, buf); err != nil {
 					return err
 				}
-				switch d := time.Since(t0); {
-				case d > interval/2:
-					stride, fast = min(stride*2, maxStride), 0
-				case d < interval/8 && stride > 1:
-					if fast++; fast >= 2*p.FPS/stride {
-						stride, fast = stride/2, 0
-					}
-				}
+				pacer.Sent(time.Since(t0), p.FPS)
 			}
 		}
 	})
@@ -139,34 +108,5 @@ func (h *Handler) wsSpectrum(w http.ResponseWriter, r *http.Request) {
 
 // encodeSpectrum appends the binary spectrum frame of f with at most width bins.
 func encodeSpectrum(dst []byte, f *engine.SpectrumFrame, devIdx uint16, width int) []byte {
-	n := len(f.Bins)
-	out := n
-	if width < n {
-		out = width
-	}
-	var hdr [SpectrumHeaderLen]byte
-	hdr[0], hdr[1] = SpectrumVersion, SpectrumKind
-	binary.LittleEndian.PutUint16(hdr[2:], devIdx)
-	binary.LittleEndian.PutUint32(hdr[4:], uint32(f.Seq))
-	binary.LittleEndian.PutUint64(hdr[8:], math.Float64bits(f.CentreHz))
-	binary.LittleEndian.PutUint64(hdr[16:], math.Float64bits(f.SpanHz))
-	binary.LittleEndian.PutUint32(hdr[24:], uint32(out))
-	binary.LittleEndian.PutUint32(hdr[28:], math.Float32bits(spectrum.FloorDB))
-	binary.LittleEndian.PutUint32(hdr[32:], math.Float32bits(spectrum.StepDB))
-	binary.LittleEndian.PutUint32(hdr[36:], math.Float32bits(f.NoiseDB))
-	dst = append(dst, hdr[:]...)
-	if out == n {
-		return append(dst, f.Bins...)
-	}
-	// Max-pool: output bin j covers input bins [j·n/out, (j+1)·n/out), so a
-	// narrow carrier never disappears when the view is narrower.
-	for j := range out {
-		lo, hi := j*n/out, (j+1)*n/out
-		m := f.Bins[lo]
-		for _, v := range f.Bins[lo+1 : max(hi, lo+1)] {
-			m = max(m, v)
-		}
-		dst = append(dst, m)
-	}
-	return dst
+	return plotkit.AppendFrame(dst, plotkit.Frame{Seq: uint32(f.Seq), CentreHz: f.CentreHz, SpanHz: f.SpanHz, NoiseDB: f.NoiseDB, Bins: f.Bins}, devIdx, width)
 }

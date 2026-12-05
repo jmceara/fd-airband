@@ -36,6 +36,8 @@ Tudo precisa passar. Uma corrida de dados é um defeito a corrigir, nunca a esco
   framework além do Alpine.js para o estado local da tela. Os dados vêm da API JSON e de WebSockets. Nada
   é carregado de servidores de terceiros.
 - Todo texto da interface existe em `web/locales/en.json`, `pt.json` e `es.json`.
+- O espectro e a cascata (scripts, estilos, marcação, textos) ficam em `fd-sdr/plotkit`: altere lá. Esta
+  página só fornece o contrato do hospedeiro (`web/js/plothost.js`).
 - Os endpoints consultados periodicamente respondem da memória, nunca do disco.
 - Segredos (senha do Icecast, hash do administrador) só podem ser escritos pela API e são mascarados nos logs.
 - Programas externos rodam como processos separados, nunca ligados ao binário.

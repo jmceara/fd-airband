@@ -367,26 +367,5 @@ func (c *Config) Public() *Config {
 
 // validateDisplay checks the display section (the web interface's levels).
 func validateDisplay(v *validator, d Display) {
-	if d.Levels != "" && d.Levels != LevelsAuto && d.Levels != LevelsManual {
-		v.add("display.levels", "must be auto or manual")
-	}
-	in := func(path string, p *int, lo, hi int) {
-		if p != nil && (*p < lo || *p > hi) {
-			v.add(path, "must be within %d..%d", lo, hi)
-		}
-	}
-	in("display.spectrum_top_db", d.SpectrumTopDB, -60, 20)
-	in("display.spectrum_range_db", d.SpectrumRangeDB, 20, 140)
-	in("display.waterfall_min_db", d.WaterfallMinDB, -160, 0)
-	in("display.waterfall_max_db", d.WaterfallMaxDB, -160, 0)
-	lo, hi := -95, -45
-	if d.WaterfallMinDB != nil {
-		lo = *d.WaterfallMinDB
-	}
-	if d.WaterfallMaxDB != nil {
-		hi = *d.WaterfallMaxDB
-	}
-	if hi-lo < 10 {
-		v.add("display.waterfall_max_db", "must be at least 10 dB above waterfall_min_db")
-	}
+	d.Validate(func(field, message string) { v.add("display."+field, "%s", message) })
 }

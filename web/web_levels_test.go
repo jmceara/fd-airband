@@ -21,7 +21,7 @@ let levelsHook = null;
 app.onStatus = fn => { levelsHook = fn; };
 win.setTimeout = fn => { timers.push(fn); return timers.length; };
 win.clearTimeout = () => {};
-vm.runInContext(fs.readFileSync(path.join(root, "js", "ui.js"), "utf8"), win);
+vm.runInContext(fs.readFileSync(path.join(root, "js", "levels.js"), "utf8"), win);
 const L = win.AB.levels;
 (async () => {
   // automatic before the configuration is read: a scanning band draws with its own floor (frames say -100 dB)

@@ -35,6 +35,8 @@ All of them must pass. A data race is a bug to fix, never to silence.
   framework beyond Alpine.js for local view state. Data comes from the JSON API and WebSockets. Nothing
   is loaded from third-party servers.
 - Every UI string exists in `web/locales/en.json`, `pt.json` and `es.json`.
+- The spectrum and the waterfall (scripts, styles, markup, strings) live in `fd-sdr/plotkit`: change them
+  there. This page only provides the host contract (`web/js/plothost.js`).
 - Endpoints that the interface polls answer from memory, never from disk.
 - Secrets (Icecast password, admin hash) are write-only in the API and masked in logs.
 - External programs are started as separate processes, never linked.

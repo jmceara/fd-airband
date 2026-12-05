@@ -9,7 +9,7 @@ import (
 // only where it applies), their state lines, and the calibration bar's request and result helpers.
 
 const calibScript = b5Stub + `
-load("freq.js", "config.js", "devices.js", "ui.js");
+load("freq.js", "config.js", "devices.js", "levels.js", "ui.js");
 const cfg = { scan: { dwell_ms: 120, max_hold_s: 30 } };
 const body = {
   configured: [

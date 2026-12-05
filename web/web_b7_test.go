@@ -133,7 +133,7 @@ func TestWaterfallOptionsMarkup(t *testing.T) {
 			t.Errorf("airband.css lacks %s", want)
 		}
 	}
-	ui := files["js/ui.js"]
+	ui := files["js/levels.js"] // the plot kit's
 	for _, want := range []string{"AB.levels = {", "AB.config.update(", "c.display = disp", "AB.app.onStatus(readLevels)"} {
 		if !strings.Contains(ui, want) {
 			t.Errorf("ui.js lacks %s", want)

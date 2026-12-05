@@ -48,7 +48,7 @@ const win = { AB, devicePixelRatio: 1, WebSocket: function (u) { sockets.push(u)
     addEventListener(n, fn) { (docListeners[n] = docListeners[n] || []).push(fn); }, dispatchEvent: () => true } };
 win.window = win;
 vm.createContext(win);
-for (const f of ["plotview.js", "spectrum.js", "waterfall.js"]) vm.runInContext(fs.readFileSync(path.join(root, "js", f), "utf8"), win);
+for (const f of ["plotview.js", "spectrum.js", "waterfall.js", "plothost.js"]) vm.runInContext(fs.readFileSync(path.join(root, "js", f), "utf8"), win);
 const SP = win.AB.spectrum, W = win.AB.waterfall;
 W.setClock(() => now);
 

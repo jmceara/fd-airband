@@ -14,6 +14,7 @@
 <script src="js/plotview.js" defer></script>
 <script src="js/spectrum.js" defer></script>
 <script src="js/waterfall.js" defer></script>
+<script src="js/plothost.js" defer></script>
 <script src="js/audio-worklet.js" defer></script>
 <script src="js/bgaudio.js" defer></script>
 <script src="js/mixer.js" defer></script>
@@ -27,6 +28,7 @@
 <script src="js/wizard.js" defer></script>
 <script src="js/suggest.js" defer></script>
 <script src="js/scanner.js" defer></script>
+<script src="js/levels.js" defer></script>
 <script src="js/ui.js" defer></script>
 <script src="third_party/alpine.min.js" defer></script>
 </head>
@@ -115,43 +117,7 @@
       </div>
 
       <div class="spec-wrap" id="specWrap">
-        <div class="spec-bar" x-data="abSpecBar" @ab:peak.document="peak = $event.detail">
-          <div class="seg" id="devSeg" role="group" aria-label="Device shown" data-i18n-aria="spec.device_aria"></div>
-          <span class="sp"></span>
-          <span class="adv-hide sp-click" data-i18n="spec.hint">Click the spectrum for details · right-click to add a channel</span><span class="adv-hide sp-tap" data-i18n="spec.hint_touch">Tap the spectrum for details</span>
-          <span class="adv"><span data-i18n="spec.palette">Palette</span> <select id="wfPalette" aria-label="Palette" data-i18n-aria="spec.palette" x-model="palette" @change="setPalette()" style="background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px"><option value="receiver" data-i18n="spec.palette_receiver">Receiver</option><option value="classic" data-i18n="spec.palette_classic">Classic</option><option value="viridis" data-i18n="spec.palette_viridis">Viridis</option><option value="heat" data-i18n="spec.palette_heat">Heat</option><option value="grayscale" data-i18n="spec.palette_gray">Grayscale</option></select></span>
-          <span class="adv"><span data-i18n="spec.smooth">Smoothing</span> <select id="specSmooth" aria-label="Smoothing" data-i18n-aria="spec.smooth" x-model="smooth" @change="setSmooth()" style="background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px"><option value="medium" data-i18n="spec.smooth_medium">Medium</option><option value="light" data-i18n="spec.smooth_light">Light</option><option value="strong" data-i18n="spec.smooth_strong">Strong</option></select></span>
-          <span class="adv"><span data-i18n="spec.zoom">Zoom</span> <span class="seg" id="specZoom"><button type="button" :aria-pressed="zoom === 1" @click="setZoom(1)">1×</button><button type="button" :aria-pressed="zoom === 2" @click="setZoom(2)">2×</button><button type="button" :aria-pressed="zoom === 4" @click="setZoom(4)">4×</button></span></span>
-          <span class="adv"><span class="seg"><button type="button" id="specPeak" :aria-pressed="peak" @click="togglePeak()" aria-keyshortcuts="P" data-i18n="spec.peak">Peak hold</button></span></span>
-        </div>
-        <div class="band-tabs" id="bandTabs" role="tablist" aria-label="Bands" data-i18n-aria="bands.aria" hidden></div>
-        <div class="panels" id="panels">
-          <template id="bandPanelTpl">
-            <section class="band-panel">
-              <div class="bp-head">
-                <button type="button" class="bp-title" aria-expanded="true"><span class="bp-chev" aria-hidden="true"></span><span class="bp-name"></span></button>
-                <span class="bp-stat"><span class="ldot" hidden aria-hidden="true"></span><span class="bp-txt"></span></span>
-              </div>
-              <div class="bp-body">
-                <div class="bp-row">
-                <div class="spec-stack">
-                  <canvas class="bp-spec" aria-label="Spectrum" data-i18n-aria="spec.canvas_aria"></canvas>
-                  <canvas class="bp-trace" aria-hidden="true"></canvas>
-                  <div class="spec-level" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="-60" aria-valuemax="20" aria-valuenow="-15" aria-label="Level scale" data-i18n-aria="spec.level_aria" aria-keyshortcuts="P"></div>
-                </div>
-                <div class="lvl lvl-spec" hidden><label class="lvl-s"><input type="range" data-lvl="top" min="-60" max="20" step="1" data-i18n-aria="spec.top_aria" aria-label="Top of the spectrum, in dB"><span data-i18n="spec.top">Top</span></label><label class="lvl-s"><input type="range" data-lvl="range" min="20" max="140" step="1" data-i18n-aria="spec.range_aria" aria-label="Height of the spectrum, in dB"><span data-i18n="spec.range">Range</span></label></div>
-                </div>
-                <div class="bp-row">
-                <div class="wf-stack">
-                  <canvas class="bp-wf" aria-label="Waterfall" data-i18n-aria="spec.waterfall_aria"></canvas>
-                  <canvas class="bp-bands" aria-hidden="true"></canvas>
-                </div>
-                <div class="lvl lvl-wf" hidden><label class="lvl-s"><input type="range" data-lvl="max" min="-160" max="0" step="1" data-i18n-aria="wf.max_aria" aria-label="Strongest level painted, in dB"><span data-i18n="wf.max">Strong</span></label><label class="lvl-s"><input type="range" data-lvl="min" min="-160" max="0" step="1" data-i18n-aria="wf.min_aria" aria-label="Weakest level painted, in dB"><span data-i18n="wf.min">Weak</span></label></div>
-                </div>
-              </div>
-            </section>
-          </template>
-        </div>
+        <!--plotkit:plots-->
         <div class="wf-range cal-bar" x-data="abCalib" x-show="on" style="display:none" @ab:calibrate.document="open($event.detail)">
           <span class="wr-title" data-i18n="cal.title">Calibrate on a known carrier</span>
           <label class="wr-f"><span data-i18n="cal.freq">Its frequency</span><input type="text" inputmode="decimal" x-model="freq" @keydown.enter="measure()" :aria-label="$t('cal.freq')" style="width:96px"><span class="u">MHz</span></label>
@@ -162,8 +128,7 @@
           <span class="wr-hint" role="status" x-show="msg" style="display:none" x-text="msg"></span>
           <span class="wr-err" role="alert" x-show="err" style="display:none" x-text="err"></span>
         </div>
-        <div class="tip" id="tip"></div>
-        <div class="spec-menu" id="specMenu" role="menu" hidden></div>
+        <!--plotkit:popups-->
       </div>
 
       <div x-data="abCards" class="listen-cards">
@@ -478,8 +443,7 @@
             <div class="opt"><label class="toggle" for="s6"><input type="checkbox" id="s6" x-model="duck" @change="saveDuck()"><span class="tr"></span><span data-i18n="set.duck">Lower the others when a ★ channel talks</span></label><span class="hint" data-i18n="set.duck_hint">A priority channel turns the others down while it talks, so you do not miss it.</span></div>
           </div></div>
           <div class="card"><div class="card-h"><h3 data-i18n="set.wf_title">Waterfall</h3></div><div class="card-b stack">
-            <div class="opt"><label class="toggle" for="s8"><input type="checkbox" id="s8" x-model="wfBands" @change="saveWfBands()"><span class="tr"></span><span data-i18n="set.wf_bands">Show the channels over the waterfall</span></label><span class="hint" data-i18n="set.wf_bands_hint">Draws each channel as a coloured strip over the waterfall, as it already does over the spectrum.</span></div>
-            <div class="opt"><label class="toggle" for="s9"><input type="checkbox" id="s9" x-model="wfLevel" @change="saveWfLevel()"><span class="tr"></span><span data-i18n="set.wf_level">Manual levels</span></label><span class="hint" data-i18n="set.wf_level_hint">Off: the spectrum scale and the waterfall colours follow the noise floor of the band shown. On: sliders beside the spectrum and the waterfall set them. Saved in the receiver's configuration, the same in every browser.</span></div>
+            <!--plotkit:settings-->
           </div></div>
           <div class="card"><div class="card-h"><h3 data-i18n="set.alerts_title">Alerts</h3></div><div class="card-b stack">
             <div class="opt"><label class="toggle" for="s7"><input type="checkbox" id="s7" x-model="emg" @change="saveEmergency()"><span class="tr"></span><span data-i18n="set.emg">Watch emergency 121.500 MHz</span></label><span class="hint" data-i18n="set.emg_hint">Keeps 121.500 MHz as a ★ priority channel and always recorded.</span></div>

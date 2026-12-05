@@ -50,7 +50,7 @@ func loadLocale(t *testing.T, lang string) map[string]string {
 
 func TestAssetsEmbedded(t *testing.T) {
 	files := readAll(t)
-	for _, p := range []string{"index.html", "css/airband.css", "js/i18n.js", "js/api.js", "js/freq.js", "js/app.js", "js/events.js", "js/plotview.js", "js/spectrum.js", "js/waterfall.js",
+	for _, p := range []string{"index.html", "css/airband.css", "js/i18n.js", "js/api.js", "js/freq.js", "js/app.js", "js/events.js", "js/plotview.js", "js/spectrum.js", "js/waterfall.js", "js/plothost.js", "js/levels.js",
 		"js/audio-worklet.js", "js/mixer.js", "js/channels.js", "js/ui.js", "third_party/alpine.min.js",
 		"fonts/Inter-latin.woff2", "fonts/JetBrainsMono-latin.woff2", "fonts/Inter-OFL.txt", "fonts/JetBrainsMono-OFL.txt",
 		"locales/en.json", "locales/pt.json", "locales/es.json"} {
@@ -405,7 +405,7 @@ const win = { AB: { lsGet: () => null, lsSet: () => {}, t: k => k, i18n: { lang:
   document: { readyState: "complete", getElementById: () => null, addEventListener() {} } };
 win.window = win;
 vm.createContext(win);
-for (const f of ["plotview.js", "spectrum.js", "waterfall.js"]) vm.runInContext(fs.readFileSync(path.join(root, "js", f), "utf8"), win);
+for (const f of ["plotview.js", "spectrum.js", "waterfall.js", "plothost.js"]) vm.runInContext(fs.readFileSync(path.join(root, "js", f), "utf8"), win);
 const AB = win.AB, S = AB.spectrum;
 
 function frame(bins, over) {
