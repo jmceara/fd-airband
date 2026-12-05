@@ -15,6 +15,7 @@
 <script src="js/spectrum.js" defer></script>
 <script src="js/waterfall.js" defer></script>
 <script src="js/audio-worklet.js" defer></script>
+<script src="js/bgaudio.js" defer></script>
 <script src="js/mixer.js" defer></script>
 <script src="js/channels.js" defer></script>
 <script src="js/config.js" defer></script>
@@ -473,6 +474,7 @@
           </div></div>
           <div class="card"><div class="card-h"><h3 data-i18n="set.audio_title">Audio in the browser</h3></div><div class="card-b stack">
             <div class="field"><label for="s5" data-i18n="set.quality">Quality</label><select id="s5" x-model="codec" @change="saveCodec()"><option value="adpcm" data-i18n="set.q_adpcm">Economical (32 kbit/s)</option><option value="pcm16" data-i18n="set.q_pcm">High (PCM, local network)</option></select><span class="hint" data-i18n="set.q_hint">Economical uses little data over Wi-Fi or mobile; High sounds better on a home network.</span></div>
+            <div class="opt"><label class="toggle" for="sBg"><input type="checkbox" id="sBg" x-model="bg" @change="saveBg()"><span class="tr"></span><span data-i18n="set.bg">Keep playing with the screen off</span></label><span class="hint" data-i18n="set.bg_hint">The receiver mixes the channels and the browser plays them like a radio station, also in the background. It adds a few seconds of delay. On by default on phones and tablets.</span></div>
             <div class="opt"><label class="toggle" for="s6"><input type="checkbox" id="s6" x-model="duck" @change="saveDuck()"><span class="tr"></span><span data-i18n="set.duck">Lower the others when a ★ channel talks</span></label><span class="hint" data-i18n="set.duck_hint">A priority channel turns the others down while it talks, so you do not miss it.</span></div>
           </div></div>
           <div class="card"><div class="card-h"><h3 data-i18n="set.wf_title">Waterfall</h3></div><div class="card-b stack">

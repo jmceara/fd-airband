@@ -5,8 +5,7 @@
  *
  *   AB.scanner.step(ids, current, dir)   the channel the previous / next button moves to (wraps around)
  *   AB.scanner.now(cards)                the card shown as "Talking now" (the first channel with its squelch open, else null)
- *   AB.scanner.startIds(cards, resume)   what the play button starts: the channels it paused, else the one talking, else the first
- *                                        enabled channel (the button must never do nothing)
+ *   AB.scanner.startIds(cards)           what the play button starts: every enabled channel
  */
 (function (g) {
   "use strict";
@@ -25,13 +24,11 @@
     return null;
   }
 
-  function startIds(cards, resume) {
-    var live = (resume || []).filter(function (id) { return cards.some(function (c) { return c.id === id; }); });
-    if (live.length) return live;
-    var talk = now(cards);
-    if (talk) return [talk.id];
-    for (var i = 0; i < cards.length; i++) if (cards[i].enabled !== false) return [cards[i].id];
-    return cards.length ? [cards[0].id] : [];
+  // startIds: what the play button starts: every enabled channel (all of them when none is enabled). The limit of
+  // channels heard at once is the mixer's business.
+  function startIds(cards) {
+    var on = cards.filter(function (c) { return c.enabled !== false; });
+    return (on.length ? on : cards).map(function (c) { return c.id; });
   }
 
   AB.scanner = { step: step, now: now, startIds: startIds };
@@ -39,7 +36,7 @@
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abScanner", function () {
       return {
-        items: [], tick: 0, resume: [],
+        items: [], tick: 0,
         init: function () {
           var self = this;
           AB.channels.onChange(function () { self.sync(); });
@@ -80,10 +77,10 @@
           AB.mixer.stopAll();
           AB.mixer.setListening(to, true);
         },
-        // pause stops the browser audio and remembers what was heard; the button then resumes it
+        // pause stops all the browser audio; play starts every channel (one channel alone: tap its tile)
         pause: function () {
-          if (this.anyListening) { this.resume = AB.mixer.ids(); AB.mixer.stopAll(); }
-          else { AB.scanner.startIds(this.items, this.resume).forEach(function (id) { AB.mixer.setListening(id, true); }); this.resume = []; }
+          if (this.anyListening) AB.mixer.stopAll();
+          else AB.mixer.setMany(AB.scanner.startIds(this.items));
         },
         // why the sound cannot play (unsupported browser, audio blocked), else nothing
         get problem() { void this.tick; void this.$store.app.i18n; return AB.mixer.problemText(); },

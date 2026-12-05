@@ -90,7 +90,8 @@ type Handler struct {
 	cancel   context.CancelFunc
 	wsMu     sync.Mutex
 	wsClosed bool
-	wg       sync.WaitGroup // WebSocket loops
+	streams  map[string]*liveStream // running live/stream answers, under wsMu
+	wg       sync.WaitGroup         // WebSocket loops
 }
 
 // New returns the API handler.
@@ -171,6 +172,8 @@ func (h *Handler) routes() {
 	r("GET ws/spectrum", h.wsSpectrum)
 	r("GET ws/audio", h.wsAudio)
 	r("GET ws/events", h.wsEvents)
+	r("GET live/stream", h.getLiveStream)
+	r("POST live/stream/{sid}", h.postLiveStream)
 }
 
 // ServeHTTP authenticates (standalone mode) and routes.

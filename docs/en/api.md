@@ -256,6 +256,14 @@ Frame, little-endian: `[0]u8 ver=1` · `[1]u8 kind=1` · `[2]u16 deviceIdx` (ind
 While a dongle scans, every frame carries the centre and span of the window it was taken in: that pair (rounded to 1 kHz) is the
 identity of a scan band, and the web UI keeps one waterfall history per band from it, so the frame needs no window index.
 
+### `live/stream` (listening in the background)
+
+`GET live/stream?sid=<8-64 letters, digits, - or _>&s=<JSON>[&fmt=ogg]` answers with endless audio: the followed
+channels mixed by the receiver to 16 kHz stereo, silence included, so a plain `<audio>` element plays it with the
+phone's screen off. `s` is `{"sub":[{"id":"twr","gain":0.35,"pan":0,"prio":false}],"duck":12}` (`gain` 0..1, `pan`
+-1..1, `duck` in dB). With `fmt=ogg` and libopus present the answer is Ogg Opus, else WAV. At most 16 streams
+(`503 busy`). `POST live/stream/{sid}` with the same JSON changes a running stream (`204`, or `404 no_stream`).
+
 ### `ws/audio` (live listening)
 
 Binary audio frames plus JSON control. `503 no_live_audio` without a live hub. The client subscribes with

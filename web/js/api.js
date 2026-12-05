@@ -75,6 +75,12 @@
       if (tok) path += (path.indexOf("?") < 0 ? "?" : "&") + "token=" + encodeURIComponent(tok);
       return url(path).replace(/^http/, "ws");
     },
+    // mediaUrl: a route for a media element, which cannot set headers either
+    mediaUrl: function (path) {
+      var tok = hostToken();
+      if (tok) path += (path.indexOf("?") < 0 ? "?" : "&") + "token=" + encodeURIComponent(tok);
+      return url(path);
+    },
     get: function (path) { return call("GET", path); },
     post: function (path, body) { return call("POST", path, body === undefined ? {} : body); },
     put: function (path, body) { return call("PUT", path, body); },

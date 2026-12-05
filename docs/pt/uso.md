@@ -73,6 +73,9 @@ escolha outro canal para ouvi-lo também.
 
 ## As abas
 
+- **No celular:** o ▶ liga todos os canais habilitados (no máximo 16) e o pause desliga todos; toque em um canal para
+  ouvir só ele. O som continua com a tela apagada, alguns segundos atrás do ar (Configurações, "Continuar tocando com a
+  tela apagada").
 - **Ouvir:** espectro, waterfall e cartões dos canais. Toque no alto-falante para ouvir um canal no
   navegador; *Solo* deixa só ele. Um canal prioritário (★) abaixa os outros enquanto fala. Clique no
   espectro para ver detalhes; clique com o botão direito para criar um canal ali. Uma banda aparece por

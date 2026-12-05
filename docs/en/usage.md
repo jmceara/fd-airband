@@ -72,6 +72,9 @@ choose another channel to hear it too.
 
 ## The tabs
 
+- **On a phone:** play (▶) starts every enabled channel (at most 16) and pause stops them all; tap one channel to hear
+  only it. The sound keeps playing with the screen off, a few seconds behind the air (Settings, "Keep playing with the
+  screen off").
 - **Listen:** spectrum, waterfall and channel cards. Tap the speaker to hear a channel in the browser;
   *Solo* keeps only that one. A priority channel (★) lowers the others while it talks. Click the spectrum
   for details; right-click to add a channel there. One band is shown at a time, as tall as the screen
