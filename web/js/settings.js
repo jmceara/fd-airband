@@ -97,7 +97,7 @@
       return {
         cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
         rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
-        codec: "adpcm", duck: true, emg: false, wfBands: false, wfLevel: false,
+        codec: "adpcm", duck: true, bg: false, emg: false, wfBands: false, wfLevel: false,
         watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, vadMin: 0.24, vadShort: 1.5, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
         tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], presets: [], vocabPreset: "", kwPreset: "", models: MODELS, langs: LANGS, trSt: null,
@@ -112,6 +112,7 @@
             if (vd && vd.length) { self.vocabDefault = vd; if (!self.tr.vocab) self.tr.vocab = vd.join("\n"); } });
           AB.api.get("transcription/presets").then(function (b) { if (b && b.presets) self.presets = b.presets; }).catch(function () {});
           this.duck = AB.mixer.ducking();
+          this.bg = AB.mixer.background();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
         },
@@ -177,6 +178,7 @@
           this.write(function (cfg) { cfg.audio.stream_codec = codec; });
         },
         saveDuck: function () { AB.mixer.setDucking(this.duck); },
+        saveBg: function () { AB.mixer.setBackground(this.bg); },
         // the Waterfall card: the channel bands are kept in this browser (ab-wf-bands); manual levels go to the configuration (AB.levels)
         saveWfBands: function () { AB.waterfall.setBands(this.wfBands); },
         saveWfLevel: function () { AB.levels.setManual(this.wfLevel); },

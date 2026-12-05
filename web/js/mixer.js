@@ -19,6 +19,12 @@
  *   AB.mixer.problem() / problemText()           why no sound can play: "" | "unsupported" | "blocked" | "failed" (and the text)
  *   AB.mixer.wake()                              un-mute a suspended audio context (from a tap)
  *
+ * On a phone (and wherever Settings turns it on) the sound does not go through this page's audio core: the server mixes
+ * the channels and bgaudio.js plays that as an ordinary audio file, which goes on with the screen off.
+ *
+ *   AB.mixer.setMany(ids)                        start hearing several channels at once (one tap)
+ *   AB.mixer.setBackground(on) / background()    that way of playing, remembered in this browser
+ *
  * volumeGain(v) maps the 0..100 slider to dB: 100 is 0 dB, every point below is 0.3 dB less, 0 is silence.
  */
 (function (g) {
@@ -37,7 +43,8 @@
   var S = {
     ids: [], vol: {}, pan: {}, solo: {}, prio: {}, duck: AB.lsGet("ab-duck") !== "0",
     ctx: null, node: null, core: null, ready: null, post: null,
-    ws: null, mapped: false, retry: 0, delay: 1000, fails: 0, state: "idle", hooks: [], saveT: 0, problem: "", chk: 0
+    ws: null, mapped: false, retry: 0, delay: 1000, fails: 0, state: "idle", hooks: [], saveT: 0, problem: "", chk: 0,
+    bg: !!(AB.bgAudio && AB.bgAudio.enabled()), hidden: false
   };
 
   function emit() {
@@ -195,6 +202,12 @@
     return volumeGain(S.vol[id] != null ? S.vol[id] : DEFAULT_VOL);
   }
   function pushSettings() {
+    if (S.bg) {
+      AB.bgAudio.sync({ duck: S.duck ? DUCK_DB : 0, sub: S.ids.map(function (id) {
+        return { id: id, gain: effectiveGain(id), pan: S.pan[id] || 0, prio: !!S.prio[id] };
+      }) });
+      return;
+    }
     S.ids.forEach(function (id) {
       post({ t: "set", id: id, gain: effectiveGain(id), pan: S.pan[id] || 0, prio: !!S.prio[id] });
     });
@@ -218,7 +231,7 @@
   }
   function connect() {
     S.retry = 0;
-    if (S.ws || !S.ids.length) return;
+    if (S.bg || S.ws || !S.ids.length) return;
     S.state = "connecting";
     var w = new g.WebSocket(AB.api.wsUrl("ws/audio"));
     w.binaryType = "arraybuffer";
@@ -262,31 +275,55 @@
     S.ids.splice(i, 1);
     post({ t: "drop", id: id });
   }
-  function setListening(id, on) {
-    var has = S.ids.indexOf(id) >= 0;
-    if (on === has) return;
-    if (on) {
-      if (S.ids.length >= 16) return; // the server follows 16 channels at most
-      for (var other in S.solo) if (other !== id) delete S.solo[other]; // asking for another channel ends the solo
-      S.ids.push(id);
-      startAudio().then(wake, function () { /* the reason is in problem() */ });
-      wake(); // inside the tap: a context made by an earlier tap may be muted again (phone locked, tab in the background)
-      if (S.chk) g.clearTimeout(S.chk);
-      S.chk = g.setTimeout(function () { S.chk = 0; checkRunning(); }, 1200);
-      post({ t: "set", id: id, gain: effectiveGain(id), pan: S.pan[id] || 0, prio: !!S.prio[id] });
-    } else {
-      delete S.solo[id];
-      drop(id);
-    }
+  // add puts a channel in the listened set; false when it is full
+  function add(id) {
+    if (S.ids.length >= 16) return false; // the server follows 16 channels at most
+    for (var other in S.solo) if (other !== id) delete S.solo[other]; // asking for another channel ends the solo
+    S.ids.push(id);
+    return true;
+  }
+  // startOutput gets the Web Audio path going; it runs inside the tap that asked for sound
+  function startOutput() {
+    startAudio().then(wake, function () { /* the reason is in problem() */ });
+    wake(); // inside the tap: a context made by an earlier tap may be muted again (phone locked, tab in the background)
+    if (S.chk) g.clearTimeout(S.chk);
+    S.chk = g.setTimeout(function () { S.chk = 0; checkRunning(); }, 1200);
+  }
+  // apply brings the sound and the socket in line with the listened set
+  function apply() {
     if (!S.ids.length) {
       if (S.ws) sendSub();
       closeSocket();
       S.state = "idle";
       S.problem = "";
+    } else if (S.bg) {
+      if (S.state === "idle") S.state = "connecting";
     } else if (S.ws) sendSub();
     else if (!S.retry) connect();
     pushSettings();
     emit();
+  }
+  function setListening(id, on) {
+    var has = S.ids.indexOf(id) >= 0;
+    if (on === has) return;
+    if (on) {
+      if (!add(id)) return;
+      if (!S.bg) {
+        startOutput();
+        post({ t: "set", id: id, gain: effectiveGain(id), pan: S.pan[id] || 0, prio: !!S.prio[id] });
+      }
+    } else {
+      delete S.solo[id];
+      drop(id);
+    }
+    apply();
+  }
+  function setMany(ids) {
+    var n = 0;
+    ids.forEach(function (id) { if (S.ids.indexOf(id) < 0 && add(id)) n++; });
+    if (!n) return;
+    if (!S.bg) startOutput();
+    apply();
   }
   // setSolo(id, true) is exclusive: this channel is heard (listening is switched on) and nothing else is, so every other
   // solo and every other listening choice is dropped. Switching it off keeps the channel playing.
@@ -307,12 +344,66 @@
     S.state = "idle";
     S.problem = "";
     post({ t: "clear" });
+    if (S.bg) pushSettings();
     emit();
   }
+
+  /* ----- the two ways of playing ----- */
+  function teardown() {
+    closeSocket();
+    if (S.ctx) { try { S.ctx.onstatechange = null; S.ctx.close(); } catch (e) { /* already closed */ } }
+    if (S.el) { try { S.el.pause(); S.el.srcObject = null; } catch (e) { /* gone */ } }
+    S.ctx = S.node = S.core = S.post = S.el = S.out = S.ready = null;
+    S.pending = [];
+  }
+  // back on screen: a phone may have stopped the audio context, its element or the socket without telling the page, so
+  // a stopped output is built again and the socket is always opened anew
+  function resumeFromHidden() {
+    if (S.bg || !S.ids.length) return;
+    if (!S.ctx || S.ctx.state !== "running" || (S.el && S.el.paused)) {
+      teardown();
+      startOutput();
+    } else closeSocket();
+    apply();
+  }
+  function setBackground(on) {
+    on = !!on;
+    if (!AB.bgAudio) return;
+    AB.bgAudio.setEnabled(on);
+    if (on === S.bg) return;
+    var ids = S.ids.slice(), solo = S.solo;
+    stopAll();
+    teardown();
+    S.bg = on;
+    S.solo = solo;
+    if (ids.length) {
+      S.ids = ids;
+      if (!on) startOutput();
+      apply();
+    }
+  }
+  if (AB.bgAudio) AB.bgAudio.on({
+    state: function (st, problem) {
+      if (!S.bg || !S.ids.length) return;
+      S.state = st;
+      S.problem = problem;
+      emit();
+    },
+    // this browser cannot play the stream: the page's own audio core takes over (not remembered)
+    fail: function () {
+      if (!S.bg) return;
+      S.bg = false;
+      S.problem = "";
+      if (S.ids.length) { startOutput(); apply(); }
+    }
+  });
 
   AB.mixer = {
     volumeGain: volumeGain,
     setListening: setListening,
+    setMany: setMany,
+    setBackground: setBackground,
+    background: function () { return S.bg; },
     toggle: function (id) { setListening(id, S.ids.indexOf(id) < 0); },
     listening: function (id) { return S.ids.indexOf(id) >= 0; },
     ids: function () { return S.ids.slice(); },
@@ -338,14 +429,18 @@
     // audio muted: tap again) or "failed" (the audio could not be set up)
     problem: function () { return S.problem; },
     problemText: function () { return S.problem ? AB.t(PROBLEM_KEY[S.problem] || "audio.failed") : ""; },
-    wake: wake,
+    wake: function () { if (S.bg) AB.bgAudio.wake(); else wake(); },
     // forget a deleted channel
-    forget: function (id) { drop(id); delete S.solo[id]; if (!S.ids.length) { closeSocket(); S.state = "idle"; } else sendSub(); emit(); }
+    forget: function (id) { drop(id); delete S.solo[id]; apply(); }
   };
 
   load();
   // any tap on the page may be the one the browser needs to un-mute the audio (iOS mutes it again after a call or a lock)
-  d.addEventListener("pointerdown", function () { if (S.ids.length) wake(); }, true);
+  d.addEventListener("pointerdown", function () { if (S.ids.length) AB.mixer.wake(); }, true);
+  d.addEventListener("visibilitychange", function () {
+    if (d.hidden) { S.hidden = true; return; }
+    if (S.hidden) { S.hidden = false; resumeFromHidden(); }
+  });
   // the session ended (login screen): stop the audio and the socket
   d.addEventListener("ab:session", function () { if (S.ids.length || S.ws) stopAll(); });
 })(window);

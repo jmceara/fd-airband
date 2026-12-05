@@ -54,7 +54,8 @@ make moving over easier.
 **Listen, record, share**
 
 - **Listening in the browser** with live spectrum and waterfall, per-channel volume, exclusive solo,
-  priority with ducking, a phone layout and background audio on the phone.
+  priority with ducking, a phone layout, and sound that keeps playing with the phone's screen off or the browser in the
+  background (the receiver mixes the channels and the phone plays them like a radio station).
 - **Several outputs** with channel routing and mixers: recordings (WAV, Opus, MP3), Icecast with channel
   tags and listener count, sound card, UDP and an external command.
 - **Activity log** with playback of every transmission and, when an ADS-B source is configured, the

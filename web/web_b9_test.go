@@ -35,31 +35,24 @@ function mkWin(extra) {
 const run = (win, ...files) => { for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, "js", f), "utf8"), win); };
 `
 
-// The big play button of the phone Scanner must never do nothing: it resumes what the pause button stopped, else it starts the
-// channel being heard talking, else the first enabled one.
+// The big play button of the phone Scanner starts every enabled channel, as the pause button stops every one.
 const startIdsScript = b9Stub + `
 const win = mkWin();
 run(win, "scanner.js");
 const S = win.AB.scanner;
-const cards = [{ id: "a", open: false, enabled: false }, { id: "b", open: false, enabled: true }, { id: "c", open: true, enabled: true }];
-out.talking = S.startIds(cards, []);
-out.resume = S.startIds(cards, ["b", "gone"]);
-out.resumeGone = S.startIds(cards.slice(0, 2), ["gone"]);
-out.firstEnabled = S.startIds([cards[0], cards[1]], []);
-out.allOff = S.startIds([cards[0]], []);
-out.none = S.startIds([], []);
+const cards = [{ id: "a", enabled: false }, { id: "b", enabled: true }, { id: "c", open: true, enabled: true }];
+out.all = S.startIds(cards);
+out.allOff = S.startIds([cards[0]]);
+out.none = S.startIds([]);
 console.log(JSON.stringify(out));
 `
 
-func TestScannerPlayStartsSomething_Regression2026(t *testing.T) {
+func TestScannerPlayStartsEveryChannel_Regression2026(t *testing.T) {
 	got := runNode(t, startIdsScript)
 	expect(t, got, map[string]any{
-		"talking":      []any{"c"},
-		"resume":       []any{"b"},
-		"resumeGone":   []any{"b"},
-		"firstEnabled": []any{"b"},
-		"allOff":       []any{"a"},
-		"none":         []any{},
+		"all":    []any{"b", "c"},
+		"allOff": []any{"a"},
+		"none":   []any{},
 	})
 }
 
