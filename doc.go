@@ -5,7 +5,7 @@
 // Sub-packages: freq (frequency parsing/formatting), config (airband.json),
 // demod (demodulators and the per-channel voice chain), enhance (audio
 // filters and voice enhancements), squelch (squelch and noise floor), planner (windows, dongles, scan),
-// engine (the running receiver), calib (frequency-error measurement and drift tracking),
+// engine (the running receiver; frequency-error measurement is fd-sdr/calib),
 // audio (IMA-ADPCM, WAV), output (routing to the configured outputs, file recordings, retention, IQ snippets),
 // activity (SQLite transmission log), watch (emergency watch and the aircraft-nearby correlation),
 // discover (active-frequency discovery), vad (voice-activity detection), rfhealth (noise-floor trend).

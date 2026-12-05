@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jmceara/fd-airband/calib"
 	"github.com/jmceara/fd-airband/config"
 	"github.com/jmceara/fd-airband/demod"
 	"github.com/jmceara/fd-airband/discover"
@@ -16,6 +15,7 @@ import (
 	"github.com/jmceara/fd-airband/rfhealth"
 	"github.com/jmceara/fd-airband/squelch"
 	"github.com/jmceara/fd-airband/vad"
+	"github.com/jmceara/fd-sdr/calib"
 	"github.com/jmceara/fd-sdr/channelizer"
 	"github.com/jmceara/fd-sdr/driver"
 	"github.com/jmceara/fd-sdr/dsp"
