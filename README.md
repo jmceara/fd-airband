@@ -6,6 +6,11 @@
 It listens to many channels at once with inexpensive SDR receivers, records and streams the audio, and
 runs on anything from a desktop to a 64-bit Raspberry Pi.
 
+FD Airband is **inspired by [RTLSDR-Airband](https://github.com/rtl-airband/RTLSDR-Airband)**
+(`rtl_airband`), but it is **not a copy or a fork of it**: it is an independent implementation, written
+from scratch in Go, with no code taken from that project. It can import an existing `rtl_airband.conf` to
+make moving over easier.
+
 > [!WARNING]
 > **This software was created with artificial intelligence tools. It comes with no warranty, and you use
 > it entirely at your own risk.** It must not be used for aviation or safety purposes. Receiving,
@@ -236,16 +241,6 @@ it.
 - A one-hour run was not repeated with this version (the last one was on a Raspberry Pi 4 with
   0.1.0.22: no drops, flat memory).
 - With the default governor the previous version (0.1.0.22) used 1.7–2.4 times this CPU on the same board.
-
-## About the name
-
-The **fd** (common potoo, *Nyctibius griseus*) is a nocturnal bird found in Brazil and across much of
-Central and South America. By day it sits motionless on a branch stub, looking like a piece of broken wood,
-and small slits in its eyelids let it notice movement with its eyes closed. A quiet watcher that misses
-little: that is the idea behind this receiver software.
-
-This is an independent open-source project. It is not affiliated with, sponsored by or endorsed by any
-company or product that uses the name FD.
 
 ## Licence
 
