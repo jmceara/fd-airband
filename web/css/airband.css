@@ -103,8 +103,6 @@ body.advanced .adv-hide{display:none}
 .wf-range .wr-hint{flex:1 1 100%;font-size:11.5px;color:#8ea0c4;line-height:1.35}
 .wf-range .wr-err{flex:1 1 100%;font-size:11.5px;color:#ff8a7a}
 .cal-bar input[type=text]{min-width:0;padding:3px 6px;background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px;font:inherit}
-.sp-tap{display:none}
-@media (pointer:coarse){.sp-click{display:none}.sp-tap{display:inline}}
 
 /* channel cards */
 .grid-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;margin-top:12px}
@@ -190,7 +188,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .phone .ctrl button{width:56px;height:56px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);font-size:20px;cursor:pointer}
 
 .hidden{display:none!important}
-.plan:empty,.spec-bar .seg:empty{display:none}
+.plan:empty{display:none}
 
 /* standalone shell: login, embedded mode, first paint */
 body.embed .hdr{display:none}
