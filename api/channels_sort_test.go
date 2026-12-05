@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // TestSortedChannels: frequency first, then the name (label, else id; case ignored), then the id; the input is untouched.

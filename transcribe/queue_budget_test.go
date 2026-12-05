@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 var t0 = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)

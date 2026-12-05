@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/iqfile"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-sdr/driver/iqfile"
 )
 
 type guardFunc func() bool

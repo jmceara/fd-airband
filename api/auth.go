@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // Standalone login: one admin password, stored as a

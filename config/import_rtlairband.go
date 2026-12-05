@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/rtlairbandconf"
+	"github.com/jmceara/fd-airband/rtlairbandconf"
 )
 
 // ImportNote is one thing of an rtl_airband.conf that did not map exactly,

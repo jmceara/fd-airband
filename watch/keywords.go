@@ -6,8 +6,8 @@ import (
 	"time"
 	"unicode"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // BuiltinKeywords are the emergency phrases of ICAO radiotelephony (Annex 10, Vol. II, 5.3.2): the distress

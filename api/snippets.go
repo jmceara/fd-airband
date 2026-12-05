@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"github.com/jmceara/fd-airband/output"
 )
 
 // getSnippets lists the IQ snippets on disk, newest first (not polled: the

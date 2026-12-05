@@ -7,7 +7,7 @@ import (
 	"math"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/calib"
+	"github.com/jmceara/fd-airband/calib"
 )
 
 // Frequency correction: a one-off measurement on a carrier the operator knows

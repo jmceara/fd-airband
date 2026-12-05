@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // GET suggest: the airports near the position with their frequencies, the configured channels marked, the position

@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/driver"
 )
 
 // One RTL-SDR showed as two dongles: the native driver and SoapyRTLSDR both

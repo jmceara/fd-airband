@@ -3,7 +3,7 @@ package enhance
 import (
 	"math"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
+	"github.com/jmceara/fd-sdr/dsp/fft"
 )
 
 // NRStrength selects the noise reduction (airband.json "nr").

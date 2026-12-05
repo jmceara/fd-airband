@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // Transcripts: stored once per row (replaced when transcribed again), attached by Get and List, searched by

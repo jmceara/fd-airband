@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // The remote client retries what failed for the server's sake (5xx, 429, connection refused) with a growing wait,

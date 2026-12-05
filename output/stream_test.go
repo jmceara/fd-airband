@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/opus"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/opus"
 )
 
 // TestMain lets the test binary stand in for ffmpeg/aplay/the operator's

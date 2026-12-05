@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/opus"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/opus"
 )
 
 type guardFlag struct{ low atomic.Bool }

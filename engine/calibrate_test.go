@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/calib"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/calib"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // TestEngine_MeasureCarrierOnShiftedDongle: a dongle whose reference runs 7.3 ppm fast shows a known carrier 7.3 ppm

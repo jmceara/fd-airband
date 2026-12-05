@@ -20,7 +20,7 @@ import (
 	"strings"
 	"sync"
 
-	"git.jonis.com.br/jmaurin/fd-airband/freq"
+	"github.com/jmceara/fd-airband/freq"
 )
 
 //go:embed data/airports.tsv.gz

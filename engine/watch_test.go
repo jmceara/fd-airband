@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 type iqSinkFunc func(IQBlock)

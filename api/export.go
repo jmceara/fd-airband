@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // sectionsOf reads ?sections=channels,settings (empty = the caller's default).

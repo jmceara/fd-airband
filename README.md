@@ -23,33 +23,74 @@ runs on anything from a desktop to a 64-bit Raspberry Pi.
 
 ## What it does
 
-- Many **AM and NFM** channels at once, on one or several receivers: RTL-SDR, Airspy, SoapySDR,
-  `rtl_tcp` and IQ files.
-- **Automatic scanning** when the channels do not fit in what a receiver sees at once.
-- Live spectrum and waterfall; automatic squelch and voice enhancement.
-- **Listening in the browser** with per-channel volume, solo and priority; works on phones.
-- **Outputs** with channel routing: recordings (WAV, Opus, MP3), Icecast, sound card, UDP and an
-  external command.
-- **Activity log** with playback of every transmission.
-- **Frequency calibration** on a known carrier (an ATIS, a VOLMET), drift tracking and automatic
-  tuner gain.
-- **Emergency watch** on 121.5 and 243.0 MHz with alerts and forced recording; **diversity** (a spare
-  receiver on the same channel, best signal heard); suggestions of active frequencies nobody
-  configured; optional voice detection; noise-floor alerts.
-- Import of `rtl_airband.conf` files.
-- Interface in English, Portuguese and Spanish, with an admin password.
-- A single binary, no cgo; it can also be [embedded in another Go application](docs/en/embedding.md).
+**Receive**
 
-**Not yet available:** voice transcription, airport frequency suggestions and the SpyServer and SDR++
-remote receivers.
+- Many **AM, synchronous AM and NFM** channels at once, with 25 kHz and 8.33 kHz spacing.
+- **Several receivers at the same time**, planned together: RTL-SDR, Airspy, SoapySDR, `rtl_tcp` and IQ
+  files. Each dongle is used only when you choose it, and can be switched on and off without a restart.
+- **Automatic scanning** when the channels do not fit in what a receiver sees at once.
+- **Diversity**: a spare receiver follows the same channel on its own antenna and you hear the better one.
+
+**Clean audio**
+
+- Automatic squelch, **noise reduction** (three levels), impulse noise blanker, automatic whistle notch,
+  voice enhancement and volume limiter.
+- **Voice detection (VAD)**: openings with only noise, an empty carrier or a tone are neither recorded
+  nor listed.
+
+**Set-up that does itself**
+
+- **Smart gain**, **frequency calibration** on a known carrier with drift tracking, and IQ correction.
+- **Discovery** of active frequencies you have not configured, and **suggestions of nearby airports** with
+  their frequencies.
+- A built-in `setup` command that checks the computer and offers to install what is missing.
+- Channel list and settings **export and import** (JSON and CSV), also between machines.
+
+**Listen, record, share**
+
+- **Listening in the browser** with live spectrum and waterfall, per-channel volume, exclusive solo,
+  priority with ducking, a phone layout and background audio on the phone.
+- **Several outputs** with channel routing and mixers: recordings (WAV, Opus, MP3), Icecast with channel
+  tags and listener count, sound card, UDP and an external command.
+- **Activity log** with playback of every transmission and, when an ADS-B source is configured, the
+  aircraft that were around at that moment.
+- **Voice transcription** (optional, with whisper.cpp on the same machine or on another one), an editable
+  aviation vocabulary, text search and keyword alerts.
+- **Emergency watch** on 121.5 and 243.0 MHz with alerts and forced recording; RF health and noise-floor
+  alerts.
+
+**Practical**
+
+- Interface in English, Portuguese and Spanish, with an admin password, light and dark themes.
+- A single binary, no cgo; HTTP and WebSocket API; it can be [embedded in another Go application](docs/en/embedding.md).
+- Imports existing `rtl_airband.conf` files.
+
+**Not yet available:** SpyServer and SDR++ Server remote receivers.
+
+## What is different
+
+| | FD Airband | The usual command-line airband receiver |
+|---|---|---|
+| Configuration | web interface, applied while running | text file and restart |
+| Monitoring | live spectrum, waterfall, listening in the browser | external players |
+| Several dongles | planned automatically, scan and diversity | configured by hand |
+| Empty openings | removed by voice detection | recorded |
+| Audio clean-up | noise reduction, blanker, notch, voice enhancement | basic filters |
+| Gain and frequency error | adjusted and calibrated automatically | set by hand |
+| After the fact | searchable activity log, playback, transcription | audio files |
+| CPU on a Raspberry Pi 3B+ | 20–47 % less with one channel or scanning; about the same with 8 channels | reference |
+| Memory | about 50 MB | about 14 MB |
 
 ## Quick start
 
-Clone both repositories **side by side** and build (Go 1.25 or newer, 64-bit):
+**Ready-made programs** for Windows x64, Linux x64 and Linux ARM64 are on the
+[releases page](https://github.com/jmceara/fd-airband/releases) (see [Running a ready-made binary](#running-a-ready-made-binary)).
+
+To build from source: clone both repositories **side by side** and build (Go 1.25 or newer, 64-bit):
 
 ```bash
-git clone https://git.jonis.com.br/jmaurin/fd-sdr.git
-git clone https://git.jonis.com.br/jmaurin/fd-airband.git
+git clone https://github.com/jmceara/fd-sdr.git
+git clone https://github.com/jmceara/fd-airband.git
 cd fd-airband
 ```
 
@@ -71,7 +112,7 @@ Open `http://localhost:8090` and create the admin password.
 
 ## Running a ready-made binary
 
-You received a program such as `fd-airband-windows-amd64.exe` and do not want to compile anything.
+You downloaded a program such as `fd-airband-windows-amd64.exe` and do not want to compile anything.
 Prepare the computer once, then just run it. Only 64-bit systems are supported.
 
 ### Windows
@@ -165,18 +206,18 @@ chmod +x fd-airband-linux-arm64
 
 ## Status
 
-Early development. Verified so far: the automated tests, use with RTL-SDR and with simulated signals.
-**Not yet verified:** installation through the scripts on a clean Debian, the package on a real system,
-and macOS on hardware.
+First public release. Verified: the automated tests, use with RTL-SDR and with simulated signals,
+installation through the scripts on a clean Debian (x86-64 and ARM64) and on a Raspberry Pi 4.
+**Not yet verified:** the Windows package on a freshly installed computer, and macOS on hardware.
 
 ## Performance
 
-CPU use against rtl_airband 7.0.1, measured on a Raspberry Pi 3B+ with version 0.1.0.102 (December
+CPU use against a widely used airband receiver written in C, measured on a Raspberry Pi 3B+ with version 0.1.0.102 (December
 2026). Both programs used the same dongle (RTL-SDR), channels and gain, one at a time: 3 repetitions
 of 60 s after 30 s of warm-up. CPU is % of one core, all threads; the difference is ours compared with
-rtl_airband.
+it.
 
-| Clock | Scenario | FD Airband | rtl_airband | Difference |
+| Clock | Scenario | FD Airband | C receiver | Difference |
 |---|---|---|---|---|
 | fixed at 1.2 GHz | 1 channel | 6.1 % | 11.5 % | **−47 %** |
 | | 8 channels (2.048 MS/s) | 14.7 % | 14.3 % | +3 % |
@@ -186,12 +227,12 @@ rtl_airband.
 | | scan of 6 channels | 11.5 % | 14.4 % | **−20 %** |
 
 - No samples were dropped in any run, by either program.
-- Memory: FD Airband 49–56 MB, rtl_airband 14 MB (about 3.5–4 times).
+- Memory: FD Airband 49–56 MB, the C receiver 14 MB (about 3.5–4 times).
 - The antenna was live, so the two programs did not hear the same transmissions; with 8 channels this
   moves our number by about ±0.5 point between repetitions.
 - With 8 channels the remaining difference includes discovery and RF health (0.7 point), which
-  rtl_airband does not have; each of our channels also goes through a 70 dB channel filter, while
-  rtl_airband uses one bin of its FFT.
+  the C receiver does not have; each of our channels also goes through a 70 dB channel filter, while
+  the C receiver uses one bin of its FFT.
 - A one-hour run was not repeated with this version (the last one was on a Raspberry Pi 4 with
   0.1.0.22: no drops, flat memory).
 - With the default governor the previous version (0.1.0.22) used 1.7–2.4 times this CPU on the same board.

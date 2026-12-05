@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/driver"
 )
 
 // Smart gain: with gain "auto" on an 8-bit receiver that has a gain table, the

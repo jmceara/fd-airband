@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/deploy"
+	"github.com/jmceara/fd-airband/deploy"
 )
 
 func zipOf(t *testing.T, names ...string) []byte {

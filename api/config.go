@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // configBody is GET/PUT config: the document with every secret blanked, and

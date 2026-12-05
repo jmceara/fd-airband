@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/planner"
+	"github.com/jmceara/fd-sdr/driver"
 )
 
 const testRate = 256_000

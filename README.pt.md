@@ -23,32 +23,74 @@ computador comum a um Raspberry Pi de 64 bits.
 
 ## O que faz
 
-- Vários canais **AM e NFM** ao mesmo tempo, em um ou mais receptores: RTL-SDR, Airspy, SoapySDR,
-  `rtl_tcp` e arquivos IQ.
-- **Varredura automática** quando os canais não cabem na faixa que o receptor enxerga de uma vez.
-- Espectro e waterfall ao vivo; squelch automático e melhorias de voz.
-- **Escuta no navegador**, com volume por canal, solo e prioridade; funciona no celular.
-- **Saídas** com escolha de canais: gravação (WAV, Opus, MP3), Icecast, placa de som, UDP e comando externo.
-- **Registro de atividade** com reprodução de cada transmissão.
-- **Calibração de frequência** numa portadora conhecida (um ATIS, um VOLMET), acompanhamento da deriva e
-  ganho automático do sintonizador.
-- **Vigia de emergência** em 121,5 e 243,0 MHz com alerta e gravação obrigatória; **diversidade** (um
-  receptor sobrando no mesmo canal, ouve-se o melhor sinal); sugestão de frequências ativas que ninguém
-  configurou; detector de voz opcional; alerta de piso de ruído.
-- Importação de configurações `rtl_airband.conf`.
-- Interface em inglês, português e espanhol, com senha de administrador.
-- Um único binário, sem cgo; também pode ser [embutido em outra aplicação Go](docs/pt/integracao.md).
+**Recepção**
 
-Ainda **não** há: transcrição de voz, sugestão de frequências por aeroporto e os receptores remotos
-SpyServer e SDR++.
+- Vários canais **AM, AM síncrono e NFM** ao mesmo tempo, com espaçamento de 25 kHz e 8,33 kHz.
+- **Vários receptores ao mesmo tempo**, planejados em conjunto: RTL-SDR, Airspy, SoapySDR, `rtl_tcp` e
+  arquivos IQ. Cada dongle só é usado quando você o escolhe, e liga e desliga sem reiniciar.
+- **Varredura automática** quando os canais não cabem na faixa que o receptor enxerga de uma vez.
+- **Diversidade**: um receptor sobrando acompanha o mesmo canal em outra antena e você ouve o melhor.
+
+**Áudio limpo**
+
+- Squelch automático, **redução de ruído** (três níveis), supressor de ruído impulsivo, filtro automático
+  de assobios, realce de voz e limitador de volume.
+- **Detector de voz (VAD)**: aberturas só com ruído, portadora vazia ou tom não são gravadas nem listadas.
+
+**Ajustes que se fazem sozinhos**
+
+- **Ganho inteligente**, **calibração de frequência** numa portadora conhecida com acompanhamento da
+  deriva, e correção de IQ.
+- **Descoberta** de frequências ativas que você não configurou e **sugestão de aeroportos próximos** com
+  suas frequências.
+- Comando `setup` embutido, que confere o computador e oferece instalar o que falta.
+- **Exportação e importação** de canais e configurações (JSON e CSV), inclusive entre máquinas.
+
+**Ouvir, gravar, compartilhar**
+
+- **Escuta no navegador** com espectro e waterfall ao vivo, volume por canal, solo exclusivo, prioridade
+  com atenuação dos demais, layout para celular e áudio em segundo plano no celular.
+- **Várias saídas** com escolha de canais e mixers: gravação (WAV, Opus, MP3), Icecast com etiquetas de
+  canal e contagem de ouvintes, placa de som, UDP e comando externo.
+- **Registro de atividade** com reprodução de cada transmissão e, com uma fonte ADS-B configurada, as
+  aeronaves que estavam por perto naquele momento.
+- **Transcrição de voz** (opcional, com whisper.cpp na própria máquina ou em outra), vocabulário
+  aeronáutico editável, busca no texto e alertas por palavra.
+- **Vigia de emergência** em 121,5 e 243,0 MHz com alerta e gravação obrigatória; saúde de RF e alerta de
+  piso de ruído.
+
+**Na prática**
+
+- Interface em inglês, português e espanhol, com senha de administrador e temas claro e escuro.
+- Um único binário, sem cgo; API HTTP e WebSocket; pode ser [embutido em outra aplicação Go](docs/pt/integracao.md).
+- Importa configurações `rtl_airband.conf` existentes.
+
+Ainda **não** há: os receptores remotos SpyServer e SDR++ Server.
+
+## O que é diferente
+
+| | FD Airband | O receptor airband comum, de linha de comando |
+|---|---|---|
+| Configuração | interface web, aplicada em funcionamento | arquivo de texto e reinício |
+| Acompanhamento | espectro, waterfall e escuta no navegador | programas externos |
+| Vários dongles | planejados automaticamente, varredura e diversidade | configurados à mão |
+| Aberturas vazias | eliminadas pelo detector de voz | gravadas |
+| Limpeza do áudio | redução de ruído, supressor, notch, realce de voz | filtros básicos |
+| Ganho e erro de frequência | ajustados e calibrados automaticamente | definidos à mão |
+| Depois do fato | registro pesquisável, reprodução, transcrição | arquivos de áudio |
+| CPU num Raspberry Pi 3B+ | 20 a 47 % menos com um canal ou em varredura; parecido com 8 canais | referência |
+| Memória | cerca de 50 MB | cerca de 14 MB |
 
 ## Começo rápido
 
-Clone os dois repositórios **lado a lado** e compile (Go 1.25 ou mais novo, 64 bits):
+**Programas prontos** para Windows x64, Linux x64 e Linux ARM64 estão na
+[página de releases](https://github.com/jmceara/fd-airband/releases) (veja [Usando um binário pronto](#usando-um-binário-pronto)).
+
+Para compilar do código-fonte: clone os dois repositórios **lado a lado** e compile (Go 1.25 ou mais novo, 64 bits):
 
 ```bash
-git clone https://git.jonis.com.br/jmaurin/fd-sdr.git
-git clone https://git.jonis.com.br/jmaurin/fd-airband.git
+git clone https://github.com/jmceara/fd-sdr.git
+git clone https://github.com/jmceara/fd-airband.git
 cd fd-airband
 ```
 
@@ -70,7 +112,7 @@ Abra `http://localhost:8090` e crie a senha de administrador.
 
 ## Usando um binário pronto
 
-Você recebeu um programa como `fd-airband-windows-amd64.exe` e não quer compilar nada. Prepare o
+Você baixou um programa como `fd-airband-windows-amd64.exe` e não quer compilar nada. Prepare o
 computador uma vez e depois é só executar. Só há suporte a sistemas de 64 bits.
 
 ### Windows
@@ -165,18 +207,18 @@ chmod +x fd-airband-linux-arm64
 
 ## Situação
 
-Em desenvolvimento inicial. Já verificado: testes automáticos, uso com RTL-SDR e com sinais simulados.
-**Ainda não verificado:** instalação pelos scripts em um Debian limpo, o pacote em um sistema real e o
-macOS em hardware.
+Primeira versão pública. Verificado: testes automáticos, uso com RTL-SDR e com sinais simulados,
+instalação pelos scripts em Debian limpo (x86-64 e ARM64) e num Raspberry Pi 4.
+**Ainda não verificado:** o pacote do Windows num computador recém-instalado e o macOS em hardware.
 
 ## Desempenho
 
-Uso de CPU comparado ao rtl_airband 7.0.1, medido num Raspberry Pi 3B+ com a versão 0.1.0.102
+Uso de CPU comparado a um receptor airband muito usado, escrito em C, medido num Raspberry Pi 3B+ com a versão 0.1.0.102
 (dezembro de 2026). Os dois programas usaram o mesmo dongle (RTL-SDR), canais e ganho, um de cada vez:
 3 repetições de 60 s depois de 30 s de aquecimento. CPU em % de um núcleo, todas as threads; a
-diferença é a do nosso em relação ao rtl_airband.
+diferença é a do nosso em relação a ele.
 
-| Clock | Cenário | FD Airband | rtl_airband | Diferença |
+| Clock | Cenário | FD Airband | Receptor em C | Diferença |
 |---|---|---|---|---|
 | fixo em 1,2 GHz | 1 canal | 6,1 % | 11,5 % | **−47 %** |
 | | 8 canais (2,048 MS/s) | 14,7 % | 14,3 % | +3 % |
@@ -186,12 +228,12 @@ diferença é a do nosso em relação ao rtl_airband.
 | | varredura de 6 canais | 11,5 % | 14,4 % | **−20 %** |
 
 - Nenhuma amostra foi perdida em nenhuma execução, nos dois programas.
-- Memória: FD Airband 49–56 MB, rtl_airband 14 MB (cerca de 3,5 a 4 vezes).
+- Memória: FD Airband 49–56 MB, receptor em C 14 MB (cerca de 3,5 a 4 vezes).
 - A antena era real, então os dois programas não ouviram as mesmas transmissões; com 8 canais isso
   move o nosso número cerca de ±0,5 ponto entre repetições.
 - Com 8 canais, a diferença que sobra inclui a descoberta e a saúde de RF (0,7 ponto), que o
-  rtl_airband não tem; além disso, cada canal nosso passa por um filtro de canal de 70 dB, enquanto o
-  rtl_airband usa um bin da sua FFT.
+  receptor em C não tem; além disso, cada canal nosso passa por um filtro de canal de 70 dB, enquanto o
+  receptor em C usa um bin da sua FFT.
 - Uma execução de uma hora não foi repetida com esta versão (a última foi num Raspberry Pi 4 com a
   0.1.0.22: nenhuma perda, memória estável).
 - Com o governador padrão, a versão anterior (0.1.0.22) usava de 1,7 a 2,4 vezes essa CPU na mesma placa.

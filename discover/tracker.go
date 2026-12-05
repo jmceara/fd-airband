@@ -14,7 +14,7 @@ import (
 	"math"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/freq"
+	"github.com/jmceara/fd-airband/freq"
 )
 
 // RasterHz is the airband channel raster: 25 kHz split in three (8.33 kHz

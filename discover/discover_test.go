@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
+	"github.com/jmceara/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-sdr/dsp/fft"
 )
 
 var t0 = time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
+	"github.com/jmceara/fd-airband/activity"
 )
 
 // getActivity pages, sorts and filters the transmission log in the database.

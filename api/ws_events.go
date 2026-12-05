@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
-	"git.jonis.com.br/jmaurin/fd-airband/watch"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/planner"
+	"github.com/jmceara/fd-airband/watch"
 )
 
 // eventsQueue is the engine event buffer per client; a client that falls

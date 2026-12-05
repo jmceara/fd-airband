@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/deploy"
+	"github.com/jmceara/fd-airband/deploy"
 )
 
 // Install reports like Check and then offers to fix what is missing. Nothing

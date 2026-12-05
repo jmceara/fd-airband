@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // 16-bit levels of the amplitudes the tests use (0.25, 0.5, 0.125 full scale).

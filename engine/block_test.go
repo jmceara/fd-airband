@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/planner"
 )
 
 // A device on one window streams long blocks; a scanning one keeps the

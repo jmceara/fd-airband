@@ -22,8 +22,8 @@ import (
 	"math"
 	"sort"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
+	"github.com/jmceara/fd-sdr/dsp"
+	"github.com/jmceara/fd-sdr/dsp/fft"
 )
 
 // Capture defaults.

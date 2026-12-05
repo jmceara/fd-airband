@@ -4,10 +4,10 @@ import (
 	"math"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/discover"
-	"git.jonis.com.br/jmaurin/fd-airband/rfhealth"
-	"git.jonis.com.br/jmaurin/fd-sdr/channelizer"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/discover"
+	"github.com/jmceara/fd-airband/rfhealth"
+	"github.com/jmceara/fd-sdr/channelizer"
 )
 
 // Active-frequency discovery and RF health read the channelizer's forward FFT

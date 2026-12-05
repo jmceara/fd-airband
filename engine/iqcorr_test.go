@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/spectrum"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-sdr/dsp/spectrum"
 )
 
 // centreExcess is how far the centre bin of a spectrum frame stands above the median bin, in dB.

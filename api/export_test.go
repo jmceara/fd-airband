@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 func exportRigConfig() *config.Config {

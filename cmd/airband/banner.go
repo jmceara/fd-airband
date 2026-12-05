@@ -6,7 +6,7 @@ import (
 	"net"
 	"sort"
 
-	"git.jonis.com.br/jmaurin/fd-airband/setup"
+	"github.com/jmceara/fd-airband/setup"
 )
 
 // listenNetwork is "tcp4" unless the address names an IPv6 host explicitly:

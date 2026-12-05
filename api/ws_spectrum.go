@@ -11,8 +11,8 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/spectrum"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-sdr/dsp/spectrum"
 )
 
 // Spectrum frame constants.

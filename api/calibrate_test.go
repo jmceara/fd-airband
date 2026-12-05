@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/iqfile"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-sdr/driver/iqfile"
 )
 
 // writeCarrierIQ writes a 2 s looping capture with a steady AM carrier at offsetHz from the centre (whole cycles per

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/deploy"
+	"github.com/jmceara/fd-airband/deploy"
 )
 
 // Names are the values Options.With accepts.

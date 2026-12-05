@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/airspy"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/iqfile"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/rtlsdr"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/rtltcp"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/soapy"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/driver/airspy"
+	"github.com/jmceara/fd-sdr/driver/iqfile"
+	"github.com/jmceara/fd-sdr/driver/rtlsdr"
+	"github.com/jmceara/fd-sdr/driver/rtltcp"
+	"github.com/jmceara/fd-sdr/driver/soapy"
 )
 
 // nativeSources are the dongle drivers the device manager discovers: RTL-SDR,

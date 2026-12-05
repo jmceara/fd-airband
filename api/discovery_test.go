@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // GET discovery answers from memory with the switches in force; a dismissal needs a frequency in Hz that was heard.

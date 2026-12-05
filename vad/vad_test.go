@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-airband/internal/siggen"
 )
 
 const rate = 8000

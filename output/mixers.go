@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // MixerSourcePrefix marks a mixer in an output's sources ("mix:<mixer id>").

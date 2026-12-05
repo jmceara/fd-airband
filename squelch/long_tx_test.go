@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-airband/internal/siggen"
 )
 
 // Reported on real hardware: the auto squelch closed in the middle

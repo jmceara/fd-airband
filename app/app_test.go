@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/driver"
 )
 
 // noDevice is an Opener that never has a dongle: the receiver must still serve.

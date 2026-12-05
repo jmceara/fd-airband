@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/output"
 )
 
 func baseConfig() *config.Config {

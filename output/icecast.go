@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/opus"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/opus"
 )
 
 // Native Icecast source client: an HTTP PUT to the mount with Basic

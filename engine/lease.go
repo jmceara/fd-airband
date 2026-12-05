@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/spectrum"
+	"github.com/jmceara/fd-airband/planner"
+	"github.com/jmceara/fd-sdr/dsp/fft"
+	"github.com/jmceara/fd-sdr/dsp/spectrum"
 )
 
 // EventKind classifies an Event.

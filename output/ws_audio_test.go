@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 func tone(n int, amp float64) []float32 {

@@ -20,16 +20,16 @@ import (
 	"sync"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/api"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/eeprom"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/output"
-	"git.jonis.com.br/jmaurin/fd-airband/transcribe"
-	"git.jonis.com.br/jmaurin/fd-airband/watch"
-	"git.jonis.com.br/jmaurin/fd-airband/web"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/api"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/eeprom"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/output"
+	"github.com/jmceara/fd-airband/transcribe"
+	"github.com/jmceara/fd-airband/watch"
+	"github.com/jmceara/fd-airband/web"
+	"github.com/jmceara/fd-sdr/device"
 )
 
 // Options configures New.

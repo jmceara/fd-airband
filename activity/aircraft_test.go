@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 func alt(v int) *int { return &v }

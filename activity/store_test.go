@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 var base = time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)

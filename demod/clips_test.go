@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/squelch"
-	"git.jonis.com.br/jmaurin/fd-airband/vad"
+	"github.com/jmceara/fd-airband/squelch"
+	"github.com/jmceara/fd-airband/vad"
 )
 
 // TestClips_VADReplay replays recorded channel IQ snippets (.cs16, 16 kHz) through the real voice chain and the

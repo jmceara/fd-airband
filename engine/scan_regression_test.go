@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/planner"
 )
 
 // A priority channel in a scan plan on a fixed-centre source (IQ file): the

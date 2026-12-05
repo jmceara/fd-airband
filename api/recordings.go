@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
+	"github.com/jmceara/fd-airband/activity"
 )
 
 // Recordings are addressed by the activity row that links them

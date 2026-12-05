@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // procsEvery is how often the GOMAXPROCS controller looks at the load.

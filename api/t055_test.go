@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/eeprom"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/fake"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/eeprom"
+	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/driver/fake"
 )
 
 // A 422 must name each field as "path"/"msg": the UI printed

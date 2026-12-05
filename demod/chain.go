@@ -3,9 +3,9 @@ package demod
 import (
 	"math"
 
-	"git.jonis.com.br/jmaurin/fd-airband/enhance"
-	"git.jonis.com.br/jmaurin/fd-airband/squelch"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp"
+	"github.com/jmceara/fd-airband/enhance"
+	"github.com/jmceara/fd-airband/squelch"
+	"github.com/jmceara/fd-sdr/dsp"
 )
 
 // Mode selects the demodulator.

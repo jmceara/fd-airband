@@ -2,7 +2,7 @@
 // frames it in Ogg (RFC 3533, RFC 7845), for the Icecast output and the .ogg
 // recordings. libopus is BSD-3-Clause; it is never linked: the
 // binary stays CGO_ENABLED=0 and finds the library like the SDR libraries
-// (git.jonis.com.br/jmaurin/fd-sdr/driver/native). Only plain C calls are made
+// (github.com/jmceara/fd-sdr/driver/native). Only plain C calls are made
 // (opus_encoder_create/ctl/encode/destroy, opus_get_version_string).
 package opus
 
@@ -12,7 +12,7 @@ import (
 	"runtime"
 	"sync"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/native"
+	"github.com/jmceara/fd-sdr/driver/native"
 )
 
 // ErrUnavailable is returned (wrapped, with the reason) when libopus cannot be loaded.

@@ -7,12 +7,12 @@ import (
 	"slices"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/demod"
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
-	"git.jonis.com.br/jmaurin/fd-airband/squelch"
-	"git.jonis.com.br/jmaurin/fd-airband/vad"
-	"git.jonis.com.br/jmaurin/fd-sdr/channelizer"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/demod"
+	"github.com/jmceara/fd-airband/planner"
+	"github.com/jmceara/fd-airband/squelch"
+	"github.com/jmceara/fd-airband/vad"
+	"github.com/jmceara/fd-sdr/channelizer"
 )
 
 // warmUp is how long a new chain runs before its squelch starts measuring.

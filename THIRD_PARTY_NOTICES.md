@@ -11,7 +11,7 @@
 | `github.com/ebitengine/purego` | Apache-2.0 |
 | `github.com/dustin/go-humanize`, `github.com/mattn/go-isatty`, `github.com/ncruces/go-strftime` | MIT |
 | `github.com/google/uuid`, `github.com/remyoudompheng/bigfft` | BSD-3-Clause |
-| `git.jonis.com.br/jmaurin/fd-sdr` | Apache-2.0 (sister project) |
+| `github.com/jmceara/fd-sdr` | Apache-2.0 (sister project) |
 
 ## Embedded in the web interface
 

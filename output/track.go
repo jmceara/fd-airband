@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/opus"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/opus"
 )
 
 // File formats of a "file" output.

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // Live-audio frame constants.

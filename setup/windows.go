@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/deploy"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/deploy"
 )
 
 // needs is what the configuration asks for.

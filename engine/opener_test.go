@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/fake"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/driver/fake"
 )
 
 func TestManagerOpener_ClaimsThroughTheManager(t *testing.T) {

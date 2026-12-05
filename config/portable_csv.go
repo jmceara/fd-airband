@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/freq"
+	"github.com/jmceara/fd-airband/freq"
 )
 
 // CSV exchange of the channel list, for people who keep their frequencies in a spreadsheet. Columns (header row

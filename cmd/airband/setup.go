@@ -10,7 +10,7 @@ import (
 	"log"
 	"os"
 
-	"git.jonis.com.br/jmaurin/fd-airband/setup"
+	"github.com/jmceara/fd-airband/setup"
 )
 
 // errSetupIncomplete ends the setup command with exit code 1; the report has

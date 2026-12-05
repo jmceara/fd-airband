@@ -6,7 +6,7 @@
 //	airband setup                 check this computer and offer to install what is missing
 //	airband setup -check          report only
 //
-// The receiver is assembled by git.jonis.com.br/jmaurin/fd-airband/app; this file only adds
+// The receiver is assembled by github.com/jmceara/fd-airband/app; this file only adds
 // what a process needs: flags, the listener, panic boundaries and a graceful
 // shutdown on SIGINT/SIGTERM. It never opens a dongle by itself: only the
 // devices airband.json lists as enabled are opened.
@@ -31,10 +31,10 @@ import (
 	"syscall"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/app"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/setup"
-	"git.jonis.com.br/jmaurin/fd-airband/version"
+	"github.com/jmceara/fd-airband/app"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/setup"
+	"github.com/jmceara/fd-airband/version"
 )
 
 const (

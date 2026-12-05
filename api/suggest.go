@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/suggest"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/suggest"
 )
 
 // suggestBody is GET suggest: the airports near the station with their airband frequencies.

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/rtlairbandconf"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/rtlairbandconf"
 )
 
 // importRequest is the JSON form of POST import/rtl-airband. The raw .conf

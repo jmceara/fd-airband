@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/freq"
+	"github.com/jmceara/fd-airband/freq"
 )
 
 // The embedded data file is what the generator promises: header with source and date, airports sorted by ident and

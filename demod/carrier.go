@@ -4,9 +4,9 @@ import (
 	"math"
 	"slices"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/fft"
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/simd"
+	"github.com/jmceara/fd-sdr/dsp"
+	"github.com/jmceara/fd-sdr/dsp/fft"
+	"github.com/jmceara/fd-sdr/dsp/simd"
 )
 
 // Offset-carrier (climax) detector parameters. A 256-point Hann FFT every

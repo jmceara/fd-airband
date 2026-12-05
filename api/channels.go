@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // channelItem is one channel of GET channels: its configuration and, when

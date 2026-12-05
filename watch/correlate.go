@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // Aircraft is one aircraft position the host knows (ADS-B, MLAT…).

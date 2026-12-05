@@ -14,7 +14,7 @@ import (
 	"time"
 	"unsafe"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // newSoundcard plays on the machine's own audio output through the Windows

@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"slices"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/output"
 )
 
 // outputItem is one output of GET outputs: configuration (password blanked),

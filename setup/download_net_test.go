@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/deploy"
+	"github.com/jmceara/fd-airband/deploy"
 )
 
 // The real downloads, into a temporary directory. Needs the network, so it only

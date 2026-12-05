@@ -7,7 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // ConfigStore holds the configuration in force. Reads are one atomic load

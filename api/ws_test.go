@@ -11,9 +11,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"git.jonis.com.br/jmaurin/fd-airband/audio"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/output"
+	"github.com/jmceara/fd-airband/audio"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/output"
 )
 
 func (r *rig) dial(path string) *websocket.Conn {

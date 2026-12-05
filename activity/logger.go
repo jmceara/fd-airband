@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // LoggerOptions configures NewLogger.

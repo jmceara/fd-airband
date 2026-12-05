@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/enhance"
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-airband/enhance"
+	"github.com/jmceara/fd-airband/internal/siggen"
 )
 
 // The idle path (stages after the resampler skipped while the gate is shut)

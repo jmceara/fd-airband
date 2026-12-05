@@ -3,7 +3,7 @@ package enhance
 import (
 	"math"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/simd"
+	"github.com/jmceara/fd-sdr/dsp/simd"
 )
 
 // NotchMode selects the adaptive notch behaviour (airband.json "notch").

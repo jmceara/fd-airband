@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"git.jonis.com.br/jmaurin/fd-airband/eeprom"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
+	"github.com/jmceara/fd-airband/eeprom"
+	"github.com/jmceara/fd-sdr/device"
 )
 
 // SerialWriter gives an RTL-SDR dongle its own serial (eeprom.Writer runs rtl_eeprom).

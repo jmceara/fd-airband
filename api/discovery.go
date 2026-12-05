@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"git.jonis.com.br/jmaurin/fd-airband/discover"
+	"github.com/jmceara/fd-airband/discover"
 )
 
 // discoveryBody is GET discovery: the frequencies heard inside the tuned

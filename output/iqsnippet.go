@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver/iqfile"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-sdr/driver/iqfile"
 )
 
 // IQ snippets: when a channel's squelch opens, its baseband IQ from Pre before

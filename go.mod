@@ -1,4 +1,4 @@
-module git.jonis.com.br/jmaurin/fd-airband
+module github.com/jmceara/fd-airband
 
 go 1.25.0
 
@@ -22,8 +22,8 @@ require (
 )
 
 require (
-	git.jonis.com.br/jmaurin/fd-sdr v0.0.0
+	github.com/jmceara/fd-sdr v0.0.0
 	golang.org/x/sys v0.46.0
 )
 
-replace git.jonis.com.br/jmaurin/fd-sdr => ../fd-sdr
+replace github.com/jmceara/fd-sdr => ../fd-sdr

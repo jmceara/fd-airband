@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/rtlairbandconf"
+	"github.com/jmceara/fd-airband/rtlairbandconf"
 )
 
 const sampleConf = `

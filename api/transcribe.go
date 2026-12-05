@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/transcribe"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/transcribe"
 )
 
 // Transcriber is the speech-to-text queue (transcribe.Service).

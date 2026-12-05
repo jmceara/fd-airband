@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-airband/internal/siggen"
 )
 
 // TestSquelch_GainStepsDoNotOpenOnNoise_Regression1202: the smart gain stepped

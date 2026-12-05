@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"sync/atomic"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
+	"github.com/jmceara/fd-airband/config"
 )
 
 // DefaultIcecastKbps is the MP3 bitrate when the output does not set one

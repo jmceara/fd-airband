@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · *[Português](../pt/compilacao.md)*
 
-Requirements: Go 1.25 or newer and the [fd-sdr](https://git.jonis.com.br/jmaurin/fd-sdr) repository cloned next to this one
+Requirements: Go 1.25 or newer and the [fd-sdr](https://github.com/jmceara/fd-sdr) repository cloned next to this one
 (`../fd-sdr`). The web interface needs no build step.
 
 ```bash

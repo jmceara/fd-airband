@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/watch"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/watch"
 )
 
 // A transcript with an alert word reaches ws/events as a "kw" frame carrying the row, the channel, the words and the text.

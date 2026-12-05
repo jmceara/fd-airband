@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-airband/internal/siggen"
 )
 
 const rate = 16000

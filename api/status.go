@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/output"
-	"git.jonis.com.br/jmaurin/fd-airband/transcribe"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/output"
+	"github.com/jmceara/fd-airband/transcribe"
 )
 
 // statusBody is GET status: everything the UI header and overview poll.

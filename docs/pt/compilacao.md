@@ -2,7 +2,7 @@
 
 [← README](../../README.pt.md) · *[English](../en/building.md)*
 
-Requisitos: Go 1.25 ou mais novo e o repositório [fd-sdr](https://git.jonis.com.br/jmaurin/fd-sdr) clonado ao lado deste
+Requisitos: Go 1.25 ou mais novo e o repositório [fd-sdr](https://github.com/jmceara/fd-sdr) clonado ao lado deste
 (`../fd-sdr`). Não há etapa de build para a interface web.
 
 ```bash

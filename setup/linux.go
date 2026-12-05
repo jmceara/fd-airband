@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"git.jonis.com.br/jmaurin/fd-airband/deploy"
+	"github.com/jmceara/fd-airband/deploy"
 )
 
 // extractScripts writes the scripts into a new directory only this user can

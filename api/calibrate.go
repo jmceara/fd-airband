@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/calib"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
+	"github.com/jmceara/fd-airband/calib"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
 )
 
 // calibrateTimeout bounds one measurement (about one second of stream).

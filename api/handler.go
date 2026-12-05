@@ -20,11 +20,11 @@ import (
 	"sync"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/activity"
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/engine"
-	"git.jonis.com.br/jmaurin/fd-airband/output"
-	"git.jonis.com.br/jmaurin/fd-sdr/device"
+	"github.com/jmceara/fd-airband/activity"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/output"
+	"github.com/jmceara/fd-sdr/device"
 )
 
 // Prefix is the root of every route.

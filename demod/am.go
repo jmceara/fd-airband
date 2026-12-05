@@ -10,7 +10,7 @@ package demod
 import (
 	"errors"
 
-	"git.jonis.com.br/jmaurin/fd-sdr/dsp/simd"
+	"github.com/jmceara/fd-sdr/dsp/simd"
 )
 
 // ErrInvalidParameter is returned by constructors given a value outside its range.

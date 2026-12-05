@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/config"
-	"git.jonis.com.br/jmaurin/fd-airband/internal/siggen"
-	"git.jonis.com.br/jmaurin/fd-sdr/driver"
+	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/internal/siggen"
+	"github.com/jmceara/fd-sdr/driver"
 )
 
 // carrier is an AM carrier at an absolute frequency, on during [from, to)

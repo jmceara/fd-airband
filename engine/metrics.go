@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"git.jonis.com.br/jmaurin/fd-airband/planner"
+	"github.com/jmceara/fd-airband/planner"
 )
 
 // StageLoad is the share of real time each stage costs: busy time ÷ stream
