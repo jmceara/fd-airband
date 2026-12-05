@@ -178,7 +178,7 @@ check_rtlsdr() {
     for id in $(deps usb.rtlsdr); do udev_rule_present "$id" || missing="$missing $id"; done
     for module in $(deps dvb_modules); do module_loaded "$module" && loaded="$loaded $module"; done
     local access=0
-    if [ -n "$missing" ]; then required "udev rules for the RTL-SDR ($(echo $missing))"; access=1; else ok "udev rules (RTL-SDR)"; fi
+    if [ -n "$missing" ]; then required "udev rules for the RTL-SDR (${missing# })"; access=1; else ok "udev rules (RTL-SDR)"; fi
     if ! dvb_blacklisted; then required "DVB-T kernel driver not blacklisted"; access=1; else ok "DVB-T driver blacklisted"; fi
     if [ -n "$loaded" ]; then required "DVB-T kernel modules loaded:$loaded"; access=1; fi
     check_plugdev || access=1
