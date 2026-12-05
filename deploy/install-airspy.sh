@@ -14,7 +14,7 @@ RULES="/etc/udev/rules.d/52-airspy-fd.rules"
 if [ "${1:-}" != "--access-only" ]; then
     command -v apt-get >/dev/null 2>&1 || die "no apt-get here: install libairspy with your package manager, then run $0 --access-only"
     # shellcheck disable=SC2046
-    as_root apt-get install -y $(deps apt.airspy)
+    apt_install $(deps apt.airspy)
 fi
 
 # The distribution package ships its own rules; ours only fill the gap.

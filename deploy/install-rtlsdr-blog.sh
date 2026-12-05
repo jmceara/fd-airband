@@ -81,7 +81,7 @@ fi
 
 info "Installing the build dependencies"
 # shellcheck disable=SC2046
-as_root apt-get install -y $(deps rtlsdr_blog.build_packages)
+apt_install $(deps rtlsdr_blog.build_packages)
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

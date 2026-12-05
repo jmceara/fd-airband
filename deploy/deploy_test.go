@@ -129,6 +129,29 @@ func TestRunShDryRunAnsweringOnlyS(t *testing.T) {
 	}
 }
 
+// A freshly installed Debian has never run "apt-get update": every install then fails with "Unable to locate package".
+// The installers refresh the index first when the machine has none, and only then.
+func TestRunShRefreshesAnEmptyAptIndex_Regression20261205(t *testing.T) {
+	run := func(root string) string {
+		env := []string{"FD_SYSROOT=" + root, "FD_SDR_USER=root", "FD_DRY_RUN=1", "FD_ASSUME_TTY=1"}
+		out, err := bash(t, env, strings.Repeat("s\n", 6), "install-rtlsdr-blog.sh")
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return out
+	}
+	empty := run(t.TempDir())
+	update, install := strings.Index(empty, "apt-get update"), strings.Index(empty, "apt-get install")
+	if update < 0 || install < 0 || update > install {
+		t.Errorf("an empty package index must be refreshed before the install:\n%s", empty)
+	}
+	root := t.TempDir()
+	write(t, filepath.Join(root, "var/lib/apt/lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages.xz"), "x", 0o644)
+	if out := run(root); strings.Contains(out, "apt-get update") {
+		t.Errorf("a machine with a package index must not be refreshed again:\n%s", out)
+	}
+}
+
 func TestRunShDeclinedSkipsAndFails(t *testing.T) {
 	env := []string{"FD_SYSROOT=" + t.TempDir(), "FD_SDR_USER=root", "FD_ASSUME_TTY=1"}
 	out, err := bash(t, env, "n\nn\n", "run.sh", "setup")

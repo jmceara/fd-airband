@@ -72,6 +72,16 @@ as_root() {
     if [ "$(id -u)" -eq 0 ]; then run_cmd "$@"; else run_cmd sudo "$@"; fi
 }
 
+# apt_install <packages...>: apt-get install -y. A freshly installed Debian has never run "apt-get update", so every
+# install fails with "Unable to locate package": refresh the package index first when the machine has none.
+apt_install() {
+    if ! ls "$FD_SYSROOT"/var/lib/apt/lists/*Packages* >/dev/null 2>&1; then
+        info "The package index is empty: refreshing it (apt-get update)"
+        as_root apt-get update
+    fi
+    as_root apt-get install -y "$@"
+}
+
 # write_root_file <path>: writes stdin to a root-owned file.
 write_root_file() {
     if [ "$FD_DRY_RUN" = "1" ]; then

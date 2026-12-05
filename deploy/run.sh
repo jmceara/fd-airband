@@ -273,7 +273,7 @@ install_packages_command() {
     if [ "$OS" = "Darwin" ]; then
         echo "run_cmd brew install ${PACKAGES[*]}"
     else
-        echo "as_root apt-get install -y ${PACKAGES[*]}"
+        echo "apt_install ${PACKAGES[*]}"
     fi
 }
 
