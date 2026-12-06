@@ -15,7 +15,8 @@ type Retention struct {
 	MaxAge   time.Duration // 0 = no age limit
 	MaxBytes int64         // 0 = no size limit
 	Now      time.Time
-	// Skip reports files that must not be deleted (being written).
+	// Skip reports further files that must not be deleted. Recordings being
+	// written by an output of this process never are.
 	Skip func(path string) bool
 	// OnRemove is told each deleted file.
 	OnRemove func(path string)
@@ -75,7 +76,7 @@ func Sweep(dir string, rt Retention) (SweepResult, error) {
 		total += f.size
 	}
 	remove := func(f file) bool {
-		if rt.Skip != nil && rt.Skip(f.path) {
+		if fileClaimed(f.path) || rt.Skip != nil && rt.Skip(f.path) {
 			return false
 		}
 		if err := os.Remove(f.path); err != nil && !errors.Is(err, fs.ErrNotExist) {

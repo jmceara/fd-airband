@@ -143,7 +143,7 @@ outputs record every channel separately.
 | `per_transmission` | bool | `false` | - | `true` = one WAV per transmission; `false` = continuous hourly files. |
 | `format` | string | `""` (= `wav`) | `wav`, `opus`, `mp3` | `wav` = PCM16; `opus` = Ogg Opus (`.ogg`) encoded in process by libopus loaded at run time (without libopus the output fails to start with "libopus not found"); `mp3` = an external `ffmpeg` per file (fails to start without it). Opus needs an audio rate of 8 or 16 kHz (`audio.rate_hz`). Stereo (mixer) sources are recorded as their mono downmix. |
 | `max_age_days` | int | `0` | `>= 0` | Retention by age; `0` = unlimited. |
-| `max_gb` | number | `0` | `>= 0` | Retention by size; `0` = unlimited. Age is applied first (by modification time), then the oldest files go until the rest fit. |
+| `max_gb` | number | `0` | `>= 0` | Retention by size; `0` = unlimited. Age is applied first (by modification time), then the oldest files go until the rest fit. A file still being written is never deleted, also when several outputs share a directory (each applies its own limits to all of it). |
 | `min_free_gb` | number | `0` (= `1`) | `>= 0` | Disk guard: while the disk holding `dir` has less free space than this, new recordings are skipped (`disk_low` and `skipped` in the status, one log line on each change); recording resumes by itself. Free space is read at most every 5 s. |
 
 **`icecast`**: streams to an Icecast mount with the built-in source client (HTTP `PUT` with Basic auth; the password never appears in a command line). Reconnects with the router's back-off.
