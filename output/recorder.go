@@ -80,6 +80,8 @@ type Recorder struct {
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
 
+	afterMkdir func() // tests: runs between making a day directory and creating the file
+
 	openMu sync.Mutex
 	open   map[string]struct{} // paths being written: retention skips them
 
@@ -269,17 +271,19 @@ func (r *Recorder) create(source string, at time.Time, rate int) (*recording, er
 	}
 	at = at.UTC()
 	day := filepath.Join(r.dir, at.Format("2006-01-02"))
-	if err := os.MkdirAll(day, 0o755); err != nil {
-		return nil, err
-	}
 	base := safeName(source) + "_" + at.Format("20060102T150405.000") + "Z"
 	ext := formatExt(r.cfg.Format)
-	path := filepath.Join(day, base+ext)
-	w, err := r.createTrack(path, rate)
-	for i := 1; errors.Is(err, os.ErrExist) && i < 100; i++ {
-		path = filepath.Join(day, fmt.Sprintf("%s_%d%s", base, i, ext))
+	var path string
+	var w track
+	err := inDayDir(day, r.afterMkdir, func() (err error) {
+		path = filepath.Join(day, base+ext)
 		w, err = r.createTrack(path, rate)
-	}
+		for i := 1; errors.Is(err, os.ErrExist) && i < 100; i++ {
+			path = filepath.Join(day, fmt.Sprintf("%s_%d%s", base, i, ext))
+			w, err = r.createTrack(path, rate)
+		}
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
