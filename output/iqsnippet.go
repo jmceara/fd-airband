@@ -76,6 +76,7 @@ type IQSnippets struct {
 
 	files, bytes, skipped atomic.Uint64
 	diskLow               atomic.Bool
+	afterMkdir            func()       // tests: runs between making a day directory and writing the file
 	total                 atomic.Int64 // bytes in Dir after the last sweep plus those written since
 }
 
@@ -335,22 +336,23 @@ func (s *IQSnippets) write(c *iqCapture) {
 func (s *IQSnippets) writeFile(c *iqCapture) (string, error) {
 	at := c.start.UTC()
 	day := filepath.Join(s.o.Dir, at.Format("2006-01-02"))
-	if err := os.MkdirAll(day, 0o755); err != nil {
-		return "", err
-	}
 	base := safeName(c.ch) + "_" + at.Format("20060102T150405.000") + "Z"
-	path := filepath.Join(day, base+snippetExt)
-	for i := 1; i < 100; i++ {
-		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			break
-		}
-		path = filepath.Join(day, fmt.Sprintf("%s_%d%s", base, i, snippetExt))
-	}
 	raw := make([]byte, 2*len(c.data))
 	for i, v := range c.data {
 		binary.LittleEndian.PutUint16(raw[2*i:], uint16(v))
 	}
-	if err := os.WriteFile(path, raw, 0o644); err != nil {
+	var path string
+	err := inDayDir(day, s.afterMkdir, func() error {
+		path = filepath.Join(day, base+snippetExt)
+		for i := 1; i < 100; i++ {
+			if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+				break
+			}
+			path = filepath.Join(day, fmt.Sprintf("%s_%d%s", base, i, snippetExt))
+		}
+		return os.WriteFile(path, raw, 0o644)
+	})
+	if err != nil {
 		return "", err
 	}
 	side := iqfile.Sidecar{CenterHz: c.freqHz, Rate: c.rate, Format: "cs16", CapturedAt: at,
