@@ -113,7 +113,7 @@ prioridade. Para ouvir canais juntos, envie um mixer (`mix:<id>`), que é sempre
 
 | `type` | Bloco |
 |---|---|
-| `file` | `dir`, `per_transmission`, `format` (`wav`, `opus`, `mp3`), `max_age_days`, `max_gb`, `min_free_gb` (pausa a gravação com pouco espaço; padrão 1 GB) |
+| `file` | `dir`, `per_transmission`, `format` (`wav`, `opus`, `mp3`), `max_age_days`, `max_gb` (a retenção nunca apaga um arquivo ainda em gravação, mesmo com várias saídas na mesma pasta; cada uma aplica os próprios limites à pasta toda), `min_free_gb` (pausa a gravação com pouco espaço; padrão 1 GB) |
 | `icecast` | `url` (`http(s)://host:porta/ponto`), `user`, `password`, `bitrate_kbps`, `format` (`opus` ou `mp3`), `send_tags` (envia o nome do canal que começa a falar como título) |
 | `soundcard` | `device` (vazio = padrão do sistema) |
 | `udp` | `addr` (`host:porta`), PCM de 16 bits |

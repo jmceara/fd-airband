@@ -80,10 +80,8 @@ type Recorder struct {
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
 
-	afterMkdir func() // tests: runs between making a day directory and creating the file
-
-	openMu sync.Mutex
-	open   map[string]struct{} // paths being written: retention skips them
+	afterMkdir  func() // tests: runs between making a day directory and creating the file
+	afterCreate func() // tests: runs as soon as a recording file exists
 
 	bytes, files, skipped, removed atomic.Uint64
 	active                         atomic.Int32
@@ -92,11 +90,12 @@ type Recorder struct {
 }
 
 type recording struct {
-	w     track
-	path  string
-	start time.Time
-	last  time.Time // wall time of the last frame (idle close)
-	hour  time.Time // continuous: the hour this file covers
+	w       track
+	release func() // lets retention have the file again
+	path    string
+	start   time.Time
+	last    time.Time // wall time of the last frame (idle close)
+	hour    time.Time // continuous: the hour this file covers
 }
 
 // NewRecorder returns a file output; Start opens nothing until audio arrives.
@@ -124,7 +123,7 @@ func NewRecorder(id string, c config.FileOut, o RecorderOptions) *Recorder {
 		o.Guard = newFreeGuard(dir, c.MinFree(), o.Now)
 	}
 	return &Recorder{id: id, cfg: c, o: o, dir: dir, recs: map[string]*recording{},
-		sweepKick: make(chan struct{}, 1), open: map[string]struct{}{}}
+		sweepKick: make(chan struct{}, 1)}
 }
 
 // Dir is the resolved recordings directory.
@@ -275,22 +274,29 @@ func (r *Recorder) create(source string, at time.Time, rate int) (*recording, er
 	ext := formatExt(r.cfg.Format)
 	var path string
 	var w track
-	err := inDayDir(day, r.afterMkdir, func() (err error) {
-		path = filepath.Join(day, base+ext)
-		w, err = r.createTrack(path, rate)
+	var release func()
+	// open creates the file, claimed first so that no sweep sees it unclaimed.
+	open := func(p string) (err error) {
+		path, release = p, claimFile(p)
+		if w, err = r.createTrack(p, rate); err != nil {
+			release()
+		}
+		return err
+	}
+	err := inDayDir(day, r.afterMkdir, func() error {
+		err := open(filepath.Join(day, base+ext))
 		for i := 1; errors.Is(err, os.ErrExist) && i < 100; i++ {
-			path = filepath.Join(day, fmt.Sprintf("%s_%d%s", base, i, ext))
-			w, err = r.createTrack(path, rate)
+			err = open(filepath.Join(day, fmt.Sprintf("%s_%d%s", base, i, ext)))
 		}
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	r.openMu.Lock()
-	r.open[path] = struct{}{}
-	r.openMu.Unlock()
-	rec := &recording{w: w, path: path, start: at, last: r.o.Now()}
+	if r.afterCreate != nil {
+		r.afterCreate()
+	}
+	rec := &recording{w: w, release: release, path: path, start: at, last: r.o.Now()}
 	r.recs[source] = rec
 	r.active.Add(1)
 	r.bytes.Add(uint64(w.FileBytes()))
@@ -343,9 +349,7 @@ func (r *Recorder) finish(source string, discard bool) error {
 	delete(r.recs, source)
 	r.active.Add(-1)
 	err := rec.w.Close()
-	r.openMu.Lock()
-	delete(r.open, rec.path)
-	r.openMu.Unlock()
+	rec.release()
 	if discard || rec.w.Samples() == 0 {
 		os.Remove(rec.path)
 		r.skipped.Add(1)
@@ -386,19 +390,11 @@ func (r *Recorder) retentionLoop(ctx context.Context) {
 func (r *Recorder) sweep() {
 	maxAge := time.Duration(r.cfg.MaxAgeDays) * 24 * time.Hour
 	maxBytes := int64(r.cfg.MaxGB * (1 << 30))
-	res, err := Sweep(r.dir, Retention{MaxAge: maxAge, MaxBytes: maxBytes, Now: r.o.Now(), Skip: r.isOpen,
-		OnRemove: r.o.OnRemove})
+	res, err := Sweep(r.dir, Retention{MaxAge: maxAge, MaxBytes: maxBytes, Now: r.o.Now(), OnRemove: r.o.OnRemove})
 	r.removed.Add(uint64(res.Removed))
 	r.lastTotal.Store(res.Kept)
 	r.sinceSweep.Store(0)
 	_ = err // best effort: an unreadable entry is retried on the next sweep
-}
-
-func (r *Recorder) isOpen(path string) bool {
-	r.openMu.Lock()
-	defer r.openMu.Unlock()
-	_, ok := r.open[path]
-	return ok
 }
 
 // safeName makes a source id usable in a file name ("mix:sbsp" → "mix-sbsp").
