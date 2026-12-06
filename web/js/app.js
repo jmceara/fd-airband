@@ -35,7 +35,7 @@
   // with the reactive version, which is the one every later write must go through.
   var st = {
     tab: "listen", adv: false, embed: false, view: "boot", loginMode: "login",
-    statusCls: "", statusText: "", shareNote: "", cpuShown: false, cpuText: "", logoutShown: false, i18n: 0, wizard: false, phSpec: true,
+    statusCls: "", statusText: "", shareNote: "", shareRed: false, cpuShown: false, cpuText: "", logoutShown: false, i18n: 0, wizard: false, phSpec: true,
     show: function (name) { show(name); },
     tabKey: function (e) { tabKey(e); },
     togglePhSpec: function () { st.phSpec = !st.phSpec; AB.lsSet("ab-ph-spec", st.phSpec ? "1" : "0"); },
@@ -137,8 +137,12 @@
     if (running && noisy) setPill("warn", AB.t("status.rf_alarm", { name: noisy }));
     var load = 0;
     devs.forEach(function (x) { load += (x.load && x.load.total) || 0; });
-    st.shareNote = s && s.shared && s.shared.length
-      ? AB.t("share.notice", { names: s.shared.map(function (u) { return u.name; }).join(", ") }) : "";
+    var shared = (s && s.shared) || [];
+    var turns = shared.filter(function (u) { return u.mode === "time-shared"; });
+    st.shareRed = turns.length > 0; // taking turns costs the guest most of its messages: permanent and red
+    st.shareNote = turns.length
+      ? AB.t("share.timeshared", { names: turns.map(function (u) { return u.name; }).join(", "), pct: Math.round(100 * Math.min.apply(null, turns.map(function (u) { return u.fraction || 0; }))) })
+      : shared.length ? AB.t("share.notice", { names: shared.map(function (u) { return u.name; }).join(", ") }) : "";
     st.cpuShown = running;
     st.cpuText = AB.t("status.cpu", { n: Math.round(load * 100) });
     statusHooks.forEach(function (fn) {

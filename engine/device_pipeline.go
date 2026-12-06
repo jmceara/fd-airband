@@ -145,6 +145,7 @@ type pipeline struct {
 	scanner *planner.Scanner
 	window  int
 	tuned   int64
+	guest   guestState
 	// winCentre and scanning mirror tuned and "this device scans several windows" for readers on other
 	// goroutines (Engine.Windows).
 	winCentre atomic.Int64
@@ -490,6 +491,15 @@ func (p *pipeline) process(it ringItem) {
 		at = time.Unix(0, b.CaptureNs)
 	}
 
+	if p.e.o.Share != nil && (p.guest.cur != nil || p.guest.plan.Load() != nil) {
+		bi := blockInfo{block: b, retuned: b.Retuned, centre: b.Center, duration: time.Duration(n) * time.Second / time.Duration(max(p.rate, 1))}
+		if p.guestStep(bi) {
+			b.Release()
+			p.blockDone()
+			return
+		}
+	}
+
 	discard := len(p.active) == 0
 	if !discard && p.fixedCentre == 0 && b.Center != 0 && b.Center != p.tuned {
 		// Still from the previous window. A driver that reports a slightly
@@ -587,6 +597,7 @@ func (p *pipeline) process(it ringItem) {
 			break
 		}
 	}
+	p.guest.voiceOpen = open
 	if p.drift != nil {
 		p.followDrift(at)
 	}

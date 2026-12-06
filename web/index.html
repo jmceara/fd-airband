@@ -43,7 +43,7 @@
   <button class="btn sm" id="logoutBtn" type="button" hidden :hidden="!$store.app.logoutShown" @click="$store.app.logout()" data-i18n="auth.logout">Sign out</button>
   <button class="btn sm" id="themeBtn" type="button" @click="$store.app.toggleTheme()" data-i18n="theme.toggle" data-i18n-aria="theme.toggle_aria" aria-label="Switch between light and dark theme">Theme</button>
 </header>
-<div class="sharebar" role="status" hidden :hidden="!$store.app.shareNote" x-text="$store.app.shareNote"></div>
+<div class="sharebar" :class="{ red: $store.app.shareRed }" role="status" hidden :hidden="!$store.app.shareNote" x-text="$store.app.shareNote"></div>
 
 <div class="shell">
   <!-- ===================== LOGIN (standalone) ===================== -->

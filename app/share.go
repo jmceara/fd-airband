@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
+	"time"
 
 	"github.com/jmceara/fd-airband/api"
+	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-sdr/driver"
 	"github.com/jmceara/fd-sdr/share"
 )
@@ -36,16 +37,42 @@ func (p providerOf) Attach(req share.Request) (share.Lease, error) {
 		case w.Scanning:
 			reason = "the voice receiver scans, so its tuning keeps changing"
 		case share.Fits(req.FreqsHz, w.CentreHz, w.Rate):
-			sub := r.hub.Subscribe(w.Device, 16)
-			l := &lease{r: r, sub: sub, name: req.Name,
-				offer: share.Offer{Mode: share.Simultaneous, Device: w.Device, Center: w.CentreHz, Rate: w.Rate}}
-			r.leaseMu.Lock()
-			r.leases = append(r.leases, l)
-			r.leaseMu.Unlock()
-			return l, nil
+			return r.addLease(&lease{r: r, sub: r.hub.Subscribe(w.Device, 16), name: req.Name,
+				offer: share.Offer{Mode: share.Simultaneous, Device: w.Device, Center: w.CentreHz, Rate: w.Rate}}), nil
 		}
 	}
+	if !req.AllowTimeShare {
+		return nil, fmt.Errorf("%w: %s", share.ErrRefused, reason)
+	}
+	// Taking turns: the dongle leaves the voice window for a slice of every period, never while a squelch is open.
+	lo, hi := slices.Min(req.FreqsHz), slices.Max(req.FreqsHz)
+	centre := (lo + hi) / 2
+	for _, w := range wins {
+		if !share.Fits(req.FreqsHz, centre, w.Rate) {
+			continue
+		}
+		plan := &engine.GuestPlan{CentreHz: centre, Period: GuestPeriod, Slice: GuestSlice}
+		if err := r.eng.SetGuest(w.Device, plan); err != nil {
+			reason = err.Error()
+			continue
+		}
+		return r.addLease(&lease{r: r, sub: r.hub.Subscribe(engine.GuestKey(w.Device), 16), name: req.Name, guestOn: w.Device,
+			offer: share.Offer{Mode: share.TimeShared, Reason: reason, Device: w.Device, Center: centre, Rate: w.Rate}}), nil
+	}
 	return nil, fmt.Errorf("%w: %s", share.ErrRefused, reason)
+}
+
+// Time-sharing takes GuestSlice of every GuestPeriod from the voice receiver's dongle.
+var (
+	GuestPeriod = 10 * time.Second
+	GuestSlice  = 3 * time.Second
+)
+
+func (r *Receiver) addLease(l *lease) *lease {
+	r.leaseMu.Lock()
+	r.leases = append(r.leases, l)
+	r.leaseMu.Unlock()
+	return l
 }
 
 // SharedUse is one consumer of the dongle, for the interface's notice.
@@ -54,6 +81,8 @@ type SharedUse struct {
 	Device  string `json:"device"`
 	Mode    string `json:"mode"`
 	Dropped uint64 `json:"dropped"`
+	// Fraction is the share of the time the receiver was really served (measured).
+	Fraction float64 `json:"fraction"`
 }
 
 // Shared lists the receivers using a dongle of this one.
@@ -62,7 +91,7 @@ func (r *Receiver) Shared() []SharedUse {
 	defer r.leaseMu.Unlock()
 	out := make([]SharedUse, 0, len(r.leases))
 	for _, l := range r.leases {
-		out = append(out, SharedUse{Name: l.name, Device: l.offer.Device, Mode: l.offer.Mode.String(), Dropped: l.sub.Dropped()})
+		out = append(out, SharedUse{Name: l.name, Device: l.offer.Device, Mode: l.offer.Mode.String(), Dropped: l.sub.Dropped(), Fraction: l.Fraction()})
 	}
 	return out
 }
@@ -81,16 +110,25 @@ type lease struct {
 	sub   *share.Sub
 	name  string
 	offer share.Offer
-	once  sync.Once
-	_     atomic.Bool
+	// guestOn is the device whose guest plan this lease holds ("" for a simultaneous one).
+	guestOn string
+	once    sync.Once
 }
 
 func (l *lease) Offer() share.Offer           { return l.offer }
 func (l *lease) Blocks() <-chan *driver.Block { return l.sub.Blocks() }
 func (l *lease) Dropped() uint64              { return l.sub.Dropped() }
-func (l *lease) Fraction() float64            { return 1 }
+func (l *lease) Fraction() float64 {
+	if l.offer.Mode == share.Simultaneous {
+		return 1
+	}
+	return l.sub.Fraction()
+}
 func (l *lease) Close() {
 	l.once.Do(func() {
+		if l.guestOn != "" {
+			_ = l.r.eng.SetGuest(l.guestOn, nil)
+		}
 		l.sub.Close()
 		l.r.leaseMu.Lock()
 		l.r.leases = slices.DeleteFunc(l.r.leases, func(x *lease) bool { return x == l })

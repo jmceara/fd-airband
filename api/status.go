@@ -27,6 +27,8 @@ type SharedUse struct {
 	Device  string `json:"device"`
 	Mode    string `json:"mode"`
 	Dropped uint64 `json:"dropped"`
+	// Fraction is the share of the time the receiver was really served (measured).
+	Fraction float64 `json:"fraction"`
 }
 
 // watchStatus is the state of the automatic watches.
