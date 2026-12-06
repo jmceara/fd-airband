@@ -1,6 +1,7 @@
 {
   "app.title": "Airband",
   "app.brand": "FD Airband",
+  "share.notice": "Shared dongle: {names} also use(s) a dongle of this receiver. It works, but it is not recommended: a dongle of its own is better.",
   "theme.toggle": "Theme",
   "theme.toggle_aria": "Switch between light and dark theme",
   "page.title": "Airband listening",

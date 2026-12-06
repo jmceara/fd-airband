@@ -197,6 +197,12 @@ chmod +x fd-airband-linux-arm64
 ./fd-airband-linux-arm64
 ```
 
+## Letting another receiver use a dongle
+
+A host application can hand `Receiver.Provider()` to a second receiver (for example a datalink decoder) so it uses a
+dongle this receiver holds, when its channels fit in the window the dongle is tuned to and the dongle does not scan.
+It is not recommended, and the interface shows a notice while a share is in use. See the `share` package of fd-sdr.
+
 ## Documentation
 
 | Topic | |

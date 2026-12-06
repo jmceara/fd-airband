@@ -31,6 +31,7 @@ import (
 	"github.com/jmceara/fd-airband/planner"
 	"github.com/jmceara/fd-sdr/device"
 	"github.com/jmceara/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/share"
 )
 
 // Defaults of Options fields left at zero.
@@ -154,6 +155,9 @@ type Options struct {
 	Audio  AudioSink // nil: audio is computed and dropped (squelch/activity only)
 	// IQ receives each channel's baseband (nil: none). Used by the IQ snippets.
 	IQ IQSink
+	// Share, when set, receives a copy of every block a device delivers while someone is subscribed
+	// to it: how a second receiver of the host application uses the same dongle (package share).
+	Share *share.Hub
 	// Workers bounds the goroutines running voice chains (default GOMAXPROCS).
 	Workers int
 	// QueueBlocks is the ring depth between a driver and its pipeline.
@@ -324,6 +328,30 @@ func (e *Engine) SetPresent(id string, present bool) {
 	if e.cfg != nil {
 		e.reconcileLocked()
 	}
+}
+
+// Window is what a running device is tuned to, for a receiver that shares the dongle.
+type Window struct {
+	Device   string
+	CentreHz int64
+	Rate     int
+	// Scanning is true when the device steps through several windows: its centre then changes
+	// and a second receiver cannot rely on it.
+	Scanning bool
+}
+
+// Windows lists the devices that are open and tuned.
+func (e *Engine) Windows() []Window {
+	var out []Window
+	for _, v := range *e.view.Load() {
+		if v.p == nil || v.state != StateRunning {
+			continue
+		}
+		if c := v.p.winCentre.Load(); c != 0 {
+			out = append(out, Window{Device: v.id, CentreHz: c, Rate: v.p.rate, Scanning: v.p.scanning.Load()})
+		}
+	}
+	return out
 }
 
 // Plan returns the plan in force.

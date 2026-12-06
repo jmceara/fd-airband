@@ -198,6 +198,12 @@ chmod +x fd-airband-linux-arm64
 ./fd-airband-linux-arm64
 ```
 
+## Deixar outro receptor usar um dongle
+
+Uma aplicação hospedeira pode entregar `Receiver.Provider()` a um segundo receptor (por exemplo um decodificador de
+datalink) para que ele use um dongle que este receptor usa, quando os canais cabem na janela sintonizada e o dongle não
+faz varredura. Não é recomendado, e a interface mostra um aviso enquanto houver divisão. Veja o pacote `share` do fd-sdr.
+
 ## Documentação
 
 | Assunto | |

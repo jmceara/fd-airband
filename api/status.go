@@ -16,6 +16,17 @@ type statusBody struct {
 	Watch   watchStatus       `json:"watch"`
 	// Transcription is the speech-to-text queue (absent when the host runs none).
 	Transcription *transcribe.Status `json:"transcription,omitempty"`
+	// Shared lists the receivers of the host application that use a dongle of this one; the interface
+	// shows a notice while it is not empty.
+	Shared []SharedUse `json:"shared,omitempty"`
+}
+
+// SharedUse is one receiver using a dongle of this one.
+type SharedUse struct {
+	Name    string `json:"name"`
+	Device  string `json:"device"`
+	Mode    string `json:"mode"`
+	Dropped uint64 `json:"dropped"`
 }
 
 // watchStatus is the state of the automatic watches.
@@ -54,6 +65,9 @@ func (h *Handler) getStatus(w http.ResponseWriter, _ *http.Request) {
 	if h.o.Transcriber != nil {
 		s := h.o.Transcriber.Status()
 		b.Transcription = &s
+	}
+	if h.o.Shared != nil {
+		b.Shared = h.o.Shared()
 	}
 	writeJSON(w, http.StatusOK, b)
 }

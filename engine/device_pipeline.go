@@ -137,14 +137,18 @@ type pipeline struct {
 	jobsWG  sync.WaitGroup
 
 	// pipeline goroutine only
-	started   bool
-	asg       *assignment
-	devCfg    config.Device
-	chains    map[string]*chanState
-	active    []*chanState
-	scanner   *planner.Scanner
-	window    int
-	tuned     int64
+	started bool
+	asg     *assignment
+	devCfg  config.Device
+	chains  map[string]*chanState
+	active  []*chanState
+	scanner *planner.Scanner
+	window  int
+	tuned   int64
+	// winCentre and scanning mirror tuned and "this device scans several windows" for readers on other
+	// goroutines (Engine.Windows).
+	winCentre atomic.Int64
+	scanning  atomic.Bool
 	mismatch  int
 	samples   int64
 	lastSeq   uint64
@@ -496,6 +500,7 @@ func (p *pipeline) process(it ringItem) {
 		} else {
 			p.e.logf("airband: device %s reports %d Hz for %d Hz, adopting it", p.id, b.Center, p.tuned)
 			p.tuned = b.Center
+			p.winCentre.Store(b.Center)
 		}
 	} else if !discard && b.Retuned {
 		discard = true // settling samples after a retune
@@ -518,6 +523,9 @@ func (p *pipeline) process(it ringItem) {
 	for _, cs := range p.active {
 		cs.iq = cs.iq[:0]
 		cs.at = at
+	}
+	if hub := p.e.o.Share; hub != nil {
+		hub.Publish(p.id, b)
 	}
 	p.gainStats(b)
 	if cap(p.cx) < convChunk {

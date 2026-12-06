@@ -32,6 +32,8 @@ const Prefix = "/api/v1/airband/"
 
 // Options configures New.
 type Options struct {
+	// Shared reports the receivers using a dongle of this one (nil: none can).
+	Shared func() []SharedUse
 	Engine *engine.Engine // required
 	Config *ConfigStore   // required
 	// Router gives outputs their live status (nil: outputs show config only).

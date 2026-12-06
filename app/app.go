@@ -30,6 +30,7 @@ import (
 	"github.com/jmceara/fd-airband/watch"
 	"github.com/jmceara/fd-airband/web"
 	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/share"
 )
 
 // Options configures New.
@@ -86,6 +87,10 @@ type Receiver struct {
 	h   *api.Handler
 	mux http.Handler
 
+	hub     *share.Hub // copies of the dongle blocks for a receiver that shares it
+	leaseMu sync.Mutex
+	leases  []*lease
+
 	router *output.Router
 	forced *output.Router // the emergency watch's own recorder
 	snips  *output.IQSnippets
@@ -128,7 +133,7 @@ func New(o Options) (*Receiver, error) {
 		}
 	}
 
-	r := &Receiver{o: o, watching: make(chan struct{})}
+	r := &Receiver{o: o, watching: make(chan struct{}), hub: share.NewHub()}
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel = cancel
 	fail := func(err error) (*Receiver, error) {
@@ -194,7 +199,7 @@ func New(o Options) (*Receiver, error) {
 		opener = newOpener(r.mgr)
 	}
 
-	r.eng, err = engine.New(engine.Options{Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers, r.forced},
+	r.eng, err = engine.New(engine.Options{Share: r.hub, Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers, r.forced},
 		IQ: r.snips, Logf: o.Logf, Profile: o.Profile})
 	if err != nil {
 		return fail(fmt.Errorf("app: engine: %w", err))
@@ -218,7 +223,7 @@ func New(o Options) (*Receiver, error) {
 		return fail(fmt.Errorf("app: first apply: %w", err))
 	}
 
-	r.h, err = api.New(api.Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
+	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
 		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
 		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw,
 		Station: stationOf(o.Aircraft)})

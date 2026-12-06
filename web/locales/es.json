@@ -1,6 +1,7 @@
 {
   "app.title": "Escucha aérea",
   "app.brand": "FD Airband",
+  "share.notice": "Dongle compartido: {names} también usa(n) un dongle de este receptor. Funciona, pero no se recomienda: un dongle propio es mejor.",
   "theme.toggle": "Tema",
   "theme.toggle_aria": "Alternar tema claro/oscuro",
   "page.title": "Escucha aérea",

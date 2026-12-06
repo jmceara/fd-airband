@@ -99,6 +99,7 @@ func (p *pipeline) applyAssignment(a *assignment) {
 		}
 	}
 	p.scanner = nil
+	p.scanning.Store(len(a.order) > 1)
 	if len(a.order) == 0 {
 		p.leaveWindow(true)
 		p.m.mu.Lock()
@@ -161,6 +162,7 @@ func (p *pipeline) setWindow(wi int) {
 	}
 	fresh := p.bank.Hops() == 0 || centre != p.tuned
 	p.tuned = centre
+	p.winCentre.Store(centre)
 	p.window = wi
 	if h := p.e.o.onRetune; h != nil {
 		h(p.id, wi, p.streamTime())
