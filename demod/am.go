@@ -10,22 +10,12 @@ package demod
 import (
 	"errors"
 
-	"github.com/jmceara/fd-sdr/dsp/simd"
+	"github.com/jmceara/fd-sdr/dsp"
 )
 
 // ErrInvalidParameter is returned by constructors given a value outside its range.
 var ErrInvalidParameter = errors.New("demod: invalid parameter")
 
-// Envelope is the AM envelope detector: y = |x| (exact square root, SIMD).
-// The output carries the carrier as DC; the chain's DC blocker removes it.
-type Envelope struct{}
-
-// Process writes |src[i]| into dst and returns min(len(dst), len(src)).
-func (Envelope) Process(dst []float32, src []complex64) int {
-	n := min(len(dst), len(src))
-	simd.Magnitude(dst[:n], src[:n])
-	return n
-}
-
-// Reset is a no-op (the detector has no state).
-func (Envelope) Reset() {}
+// Envelope is the AM envelope detector, shared with the other receivers
+// through fd-sdr (y = |x|, exact square root, SIMD).
+type Envelope = dsp.Envelope
