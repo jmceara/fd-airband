@@ -18,6 +18,10 @@ The runner advances the build number: commit `version/build.num` with your chang
 
 All of them must pass. A data race is a bug to fix, never to silence.
 
+## Branches
+
+Work and commit on `dev`. `main` holds releases: `dev` is merged into it when a release is made, before it.
+
 ## Code
 
 - Go, current stable release. Production builds use `CGO_ENABLED=0`: no cgo. Native libraries are

@@ -19,6 +19,10 @@ O executor avança o número de build: faça commit de `version/build.num` junto
 
 Tudo precisa passar. Uma corrida de dados é um defeito a corrigir, nunca a esconder.
 
+## Branches
+
+Trabalhe e faça commit na `dev`. A `main` guarda os releases: a `dev` entra nela por merge quando um release é feito, antes dele.
+
 ## Código
 
 - Go, versão estável atual. Builds de produção usam `CGO_ENABLED=0`: sem cgo. Bibliotecas nativas são
