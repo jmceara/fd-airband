@@ -3,6 +3,7 @@
   "app.brand": "FD Airband",
   "share.notice": "Dongle compartido: {names} también usa(n) un dongle de este receptor. Funciona, pero no se recomienda: un dongle propio es mejor.",
   "share.timeshared": "Dongle en turnos: {names} se turna(n) con este receptor y oye(n) solo el {pct}% del tiempo. La voz tiene prioridad; un dongle propio es mejor.",
+  "share.timeshared_bands": "Ese tiempo se divide entre {n} bandas de frecuencia: cada una se escucha solo cerca del {each}% del tiempo.",
   "theme.toggle": "Tema",
   "theme.toggle_aria": "Alternar tema claro/oscuro",
   "page.title": "Escucha aérea",

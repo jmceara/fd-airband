@@ -45,22 +45,29 @@ func (p providerOf) Attach(req share.Request) (share.Lease, error) {
 		return nil, fmt.Errorf("%w: %s", share.ErrRefused, reason)
 	}
 	// Taking turns: the dongle leaves the voice window for a slice of every period, never while a squelch is open.
-	lo, hi := slices.Min(req.FreqsHz), slices.Max(req.FreqsHz)
-	centre := (lo + hi) / 2
+	// Channels too far apart for one window get a window each, one per slice.
 	for _, w := range wins {
-		if !share.Fits(req.FreqsHz, centre, w.Rate) {
+		groups := share.Group(req.FreqsHz, int64(float64(w.Rate)*share.UsableFraction/2), guestKeepOffHz)
+		if len(groups) == 0 {
 			continue
 		}
-		plan := &engine.GuestPlan{CentreHz: centre, Period: GuestPeriod, Slice: GuestSlice}
+		centres := make([]int64, len(groups))
+		for i, g := range groups {
+			centres[i] = g.Center
+		}
+		plan := &engine.GuestPlan{CentresHz: centres, Period: GuestPeriod, Slice: GuestSlice}
 		if err := r.eng.SetGuest(w.Device, plan); err != nil {
 			reason = err.Error()
 			continue
 		}
 		return r.addLease(&lease{r: r, sub: r.hub.Subscribe(engine.GuestKey(w.Device), 16), name: req.Name, guestOn: w.Device,
-			offer: share.Offer{Mode: share.TimeShared, Reason: reason, Device: w.Device, Center: centre, Rate: w.Rate}}), nil
+			offer: share.Offer{Mode: share.TimeShared, Reason: reason, Device: w.Device, Center: centres[0], Centres: centres, Rate: w.Rate}}), nil
 	}
 	return nil, fmt.Errorf("%w: %s", share.ErrRefused, reason)
 }
+
+// guestKeepOffHz keeps a guest's channels away from the receiver's own offset at the centre of its window.
+const guestKeepOffHz = 15_000
 
 // Time-sharing takes GuestSlice of every GuestPeriod from the voice receiver's dongle.
 var (
@@ -83,6 +90,8 @@ type SharedUse struct {
 	Dropped uint64 `json:"dropped"`
 	// Fraction is the share of the time the receiver was really served (measured).
 	Fraction float64 `json:"fraction"`
+	// Windows is how many windows a time-shared receiver takes turns between: each is heard Fraction/Windows.
+	Windows int `json:"windows,omitempty"`
 }
 
 // Shared lists the receivers using a dongle of this one.
@@ -91,7 +100,7 @@ func (r *Receiver) Shared() []SharedUse {
 	defer r.leaseMu.Unlock()
 	out := make([]SharedUse, 0, len(r.leases))
 	for _, l := range r.leases {
-		out = append(out, SharedUse{Name: l.name, Device: l.offer.Device, Mode: l.offer.Mode.String(), Dropped: l.sub.Dropped(), Fraction: l.Fraction()})
+		out = append(out, SharedUse{Name: l.name, Device: l.offer.Device, Mode: l.offer.Mode.String(), Dropped: l.sub.Dropped(), Fraction: l.Fraction(), Windows: len(l.offer.Centres)})
 	}
 	return out
 }

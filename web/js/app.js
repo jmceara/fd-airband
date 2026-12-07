@@ -140,8 +140,11 @@
     var shared = (s && s.shared) || [];
     var turns = shared.filter(function (u) { return u.mode === "time-shared"; });
     st.shareRed = turns.length > 0; // taking turns costs the guest most of its messages: permanent and red
+    var pct = Math.round(100 * Math.min.apply(null, turns.map(function (u) { return u.fraction || 0; })));
+    var bands = Math.max.apply(null, [1].concat(turns.map(function (u) { return u.windows || 1; })));
     st.shareNote = turns.length
-      ? AB.t("share.timeshared", { names: turns.map(function (u) { return u.name; }).join(", "), pct: Math.round(100 * Math.min.apply(null, turns.map(function (u) { return u.fraction || 0; }))) })
+      ? AB.t("share.timeshared", { names: turns.map(function (u) { return u.name; }).join(", "), pct: pct }) +
+        (bands > 1 ? " " + AB.t("share.timeshared_bands", { n: bands, each: Math.round(pct / bands) }) : "")
       : shared.length ? AB.t("share.notice", { names: shared.map(function (u) { return u.name; }).join(", ") }) : "";
     st.cpuShown = running;
     st.cpuText = AB.t("status.cpu", { n: Math.round(load * 100) });

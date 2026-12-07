@@ -203,7 +203,9 @@ chmod +x fd-airband-linux-arm64
 
 Uma aplicação hospedeira pode entregar `Receiver.Provider()` a um segundo receptor (por exemplo um decodificador de
 datalink) para que ele use um dongle que este receptor usa, quando os canais cabem na janela sintonizada e o dongle não
-faz varredura. Não é recomendado, e a interface mostra um aviso enquanto houver divisão. Veja o pacote `share` do fd-sdr.
+faz varredura. Não é recomendado, e a interface mostra um aviso enquanto houver divisão. Um receptor cujos canais não cabem pode
+revezar (3 segundos a cada 10, nunca com um squelch aberto); várias faixas de frequência são visitadas uma por vez,
+e o aviso informa quão pouco tempo cada uma recebe. Veja o pacote `share` do fd-sdr.
 
 ## Documentação
 

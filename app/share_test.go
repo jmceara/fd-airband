@@ -147,3 +147,41 @@ func TestProvider_TimeSharesWhenTheChannelsDoNotFit(t *testing.T) {
 	}
 	t.Fatal("the dongle did not return to the voice window")
 }
+
+// Channels too far apart for one window are visited one window per slice, and the offer says how many there are.
+func TestProvider_TimeSharesSeveralWindows(t *testing.T) {
+	oldP, oldS := GuestPeriod, GuestSlice
+	GuestPeriod, GuestSlice = 400*time.Millisecond, 150*time.Millisecond
+	t.Cleanup(func() { GuestPeriod, GuestSlice = oldP, oldS })
+	r := sharedReceiver(t)
+	w := waitWindow(t, r)
+	l, err := r.Provider().Attach(share.Request{Name: "datalink", AllowTimeShare: true,
+		FreqsHz: []int64{w.CentreHz + 3_000_000, w.CentreHz + 9_000_000}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	o := l.Offer()
+	if len(o.Centres) != 2 || o.Center != o.Centres[0] {
+		t.Fatalf("offer %+v", o)
+	}
+	seen := map[int64]bool{}
+	deadline := time.After(15 * time.Second)
+	for len(seen) < 2 {
+		select {
+		case b := <-l.Blocks():
+			if b.Center != 0 {
+				if b.Center != o.Centres[0] && b.Center != o.Centres[1] {
+					t.Fatalf("a guest block at %d Hz", b.Center)
+				}
+				seen[b.Center] = true
+			}
+			b.Release()
+		case <-deadline:
+			t.Fatalf("windows heard: %v of %v", seen, o.Centres)
+		}
+	}
+	if u := r.Shared(); len(u) != 1 || u[0].Windows != 2 {
+		t.Fatalf("shared %+v", u)
+	}
+}

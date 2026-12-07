@@ -29,6 +29,8 @@ type SharedUse struct {
 	Dropped uint64 `json:"dropped"`
 	// Fraction is the share of the time the receiver was really served (measured).
 	Fraction float64 `json:"fraction"`
+	// Windows is how many windows a time-shared receiver takes turns between: each is heard Fraction/Windows.
+	Windows int `json:"windows,omitempty"`
 }
 
 // watchStatus is the state of the automatic watches.
