@@ -79,9 +79,6 @@ type PortableOptions struct {
 	Sections []string
 	// Replace makes each chosen list (channels, dongles, mixers and outputs) exactly the document's; false merges.
 	Replace bool
-	// Present says whether a dongle of the document is plugged in on this machine; one that is not arrives
-	// switched off. nil = unknown (no change).
-	Present func(Device) bool
 }
 
 // SortedChannels returns chs ordered by frequency, then name (the label, else the id; case ignored), then id.
@@ -295,11 +292,28 @@ func (c *Config) mergeChannels(in []Channel, replace bool, remap map[string]stri
 	}
 }
 
+// localDongle reports a receiver plugged into this machine, as opposed to one on the network or a recording.
+func localDongle(d Device) bool {
+	switch d.Driver {
+	case "rtltcp", "spyserver", "sdrpp", "iqfile":
+		return false
+	}
+	return true
+}
+
 func (c *Config) mergeDevices(in []Device, o PortableOptions, rep *PortableReport) {
+	// An import never switches a dongle on: another program on this machine may be using it. What is already
+	// on here stays on unless the document turns it off; everything else waits for the operator in Devices.
 	prep := func(d Device) Device {
-		if o.Present != nil && d.Enabled && !o.Present(d) {
+		if d.Enabled && localDongle(d) {
 			d.Enabled = false
-			rep.note("devices/"+d.ID, "not plugged in on this machine: added switched off")
+			rep.note("devices/"+d.ID, "dongle added switched off: switch it on in Devices to use it")
+		}
+		return d
+	}
+	keep := func(here, d Device) Device {
+		if localDongle(d) && !(localDongle(here) && here.Enabled && here.Driver == d.Driver && here.Serial == d.Serial) {
+			return prep(d)
 		}
 		return d
 	}
@@ -310,7 +324,7 @@ func (c *Config) mergeDevices(in []Device, o PortableOptions, rep *PortableRepor
 		}
 		c.Devices = nil
 		for _, d := range in {
-			d = prep(d)
+			d = keep(old[d.ID], d)
 			c.Devices = append(c.Devices, d)
 			switch prev, ok := old[d.ID]; {
 			case !ok:
@@ -333,7 +347,8 @@ func (c *Config) mergeDevices(in []Device, o PortableOptions, rep *PortableRepor
 		}
 		if i >= 0 {
 			n := c.Devices[i] // keep our id and address; the tuning comes from the document
-			n.Enabled, n.SampleRate, n.Gain, n.PPM, n.BiasTee = d.Enabled, d.SampleRate, d.Gain, d.PPM, d.BiasTee
+			n.SampleRate, n.Gain, n.PPM, n.BiasTee = d.SampleRate, d.Gain, d.PPM, d.BiasTee
+			n.Enabled = d.Enabled && (n.Enabled || !localDongle(n))
 			n.IQCorrection, n.SmartGain, n.PPMTracking = d.IQCorrection, d.SmartGain, d.PPMTracking
 			if sameJSON(c.Devices[i], n) {
 				rep.Unchanged = append(rep.Unchanged, "device:"+n.ID)

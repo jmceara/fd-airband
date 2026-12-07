@@ -32,7 +32,8 @@ a mudança.
 
 - Vários canais **AM, AM síncrono e NFM** ao mesmo tempo, com espaçamento de 25 kHz e 8,33 kHz.
 - **Vários receptores ao mesmo tempo**, planejados em conjunto: RTL-SDR, Airspy, SoapySDR, `rtl_tcp` e
-  arquivos IQ. Cada dongle só é usado quando você o escolhe, e liga e desliga sem reiniciar.
+  arquivos IQ. Cada dongle só é usado quando você o escolhe, e liga e desliga sem reiniciar; importar configurações nunca
+  liga um dongle.
 - **Varredura automática** quando os canais não cabem na faixa que o receptor enxerga de uma vez.
 - **Diversidade**: um receptor sobrando acompanha o mesmo canal em outra antena e você ouve o melhor.
 

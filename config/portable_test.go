@@ -188,7 +188,7 @@ func TestPortable_ReplaceChannels(t *testing.T) {
 	}
 }
 
-// Dongles: matched by serial (our id and address stay) and an unplugged one arrives switched off.
+// Dongles: matched by serial (our id and address stay) and a new one arrives switched off.
 func TestPortable_DevicesBySerial(t *testing.T) {
 	dst := Default()
 	dst.Devices = []Device{{ID: "mine", Driver: "rtlsdr", Serial: "00000040", Enabled: true, Gain: "auto"}}
@@ -196,8 +196,7 @@ func TestPortable_DevicesBySerial(t *testing.T) {
 		{ID: "theirs", Driver: "rtlsdr", Serial: "00000040", Enabled: true, Gain: "38.6", PPM: 3, SampleRate: 2048000},
 		{ID: "second", Driver: "rtlsdr", Serial: "00000001", Enabled: true, Gain: "auto"},
 	}}
-	present := func(d Device) bool { return d.Serial == "00000040" }
-	rep, err := dst.MergePortable(roundTrip(t, doc), PortableOptions{Present: present})
+	rep, err := dst.MergePortable(roundTrip(t, doc), PortableOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,10 +208,38 @@ func TestPortable_DevicesBySerial(t *testing.T) {
 		t.Errorf("serial match: %+v", d)
 	}
 	if d := dst.Devices[1]; d.Serial != "00000001" || d.Enabled {
-		t.Errorf("absent dongle: %+v (want added switched off)", d)
+		t.Errorf("new dongle: %+v (want added switched off)", d)
 	}
 	if !slices.Contains(rep.Updated, "device:mine") || !slices.Contains(rep.Added, "device:second") || len(rep.Notes) == 0 {
 		t.Errorf("report %+v", rep)
+	}
+}
+
+// An import never switches a dongle on: not one switched off here, not one new to this machine. A receiver on
+// the network keeps what the document says.
+func TestPortable_ImportNeverSwitchesADongleOn(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		dst := Default()
+		dst.Devices = []Device{
+			{ID: "off", Driver: "rtlsdr", Serial: "00000001", Gain: "auto"},
+			{ID: "on", Driver: "rtlsdr", Serial: "00000002", Gain: "auto", Enabled: true},
+		}
+		doc := &Portable{Format: PortableFormat, Version: 1, Sections: []string{SectionDevices}, Devices: []Device{
+			{ID: "off", Driver: "rtlsdr", Serial: "00000001", Gain: "auto", Enabled: true},
+			{ID: "on", Driver: "rtlsdr", Serial: "00000002", Gain: "auto", Enabled: true},
+			{ID: "new", Driver: "airspy", Serial: "a1", Gain: "auto", Enabled: true},
+			{ID: "net", Driver: "rtltcp", URL: "tcp://receiver.example:1234", Gain: "auto", Enabled: true},
+		}}
+		if _, err := dst.MergePortable(roundTrip(t, doc), PortableOptions{Replace: replace}); err != nil {
+			t.Fatal(err)
+		}
+		on := map[string]bool{}
+		for _, d := range dst.Devices {
+			on[d.ID] = d.Enabled
+		}
+		if on["off"] || !on["on"] || on["new"] || !on["net"] {
+			t.Errorf("replace=%v: switched on %v", replace, on)
+		}
 	}
 }
 

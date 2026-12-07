@@ -32,7 +32,8 @@ make moving over easier.
 
 - Many **AM, synchronous AM and NFM** channels at once, with 25 kHz and 8.33 kHz spacing.
 - **Several receivers at the same time**, planned together: RTL-SDR, Airspy, SoapySDR, `rtl_tcp` and IQ
-  files. Each dongle is used only when you choose it, and can be switched on and off without a restart.
+  files. Each dongle is used only when you choose it, and can be switched on and off without a restart; importing
+  settings never switches one on.
 - **Automatic scanning** when the channels do not fit in what a receiver sees at once.
 - **Diversity**: a spare receiver follows the same channel on its own antenna and you hear the better one.
 

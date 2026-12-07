@@ -51,26 +51,6 @@ type portableReply struct {
 	Config  *config.Config        `json:"config"`
 }
 
-// presentFunc says whether a dongle of a document is plugged in here; nil without a device manager (unknown).
-func (h *Handler) presentFunc() func(config.Device) bool {
-	m := h.o.Devices
-	if m == nil {
-		return nil
-	}
-	snap := m.Snapshot()
-	return func(d config.Device) bool {
-		if d.Serial == "" {
-			return true // a remote receiver or a file: not something to unplug
-		}
-		for _, e := range snap {
-			if e.Info.Serial == d.Serial && e.Info.Driver == d.Driver {
-				return true
-			}
-		}
-		return false
-	}
-}
-
 // postImportConfig reads a portable document (the body, JSON) and merges it into the configuration. Query:
 // apply=true saves (default: a dry run that only reports), mode=merge|replace (default merge), sections= (default:
 // every section the file holds). 400 bad_document/bad_sections, 409 nothing_to_import, 422 invalid.
@@ -100,7 +80,7 @@ func (h *Handler) importPortable(w http.ResponseWriter, r *http.Request, doc *co
 		writeError(w, http.StatusBadRequest, "bad_mode", "mode must be merge or replace")
 		return
 	}
-	opt := config.PortableOptions{Sections: sectionsOf(r), Replace: mode == "replace", Present: h.presentFunc()}
+	opt := config.PortableOptions{Sections: sectionsOf(r), Replace: mode == "replace"}
 	var rep config.PortableReport
 	var err error
 	if q.Get("apply") != "true" {
