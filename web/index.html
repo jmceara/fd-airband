@@ -329,7 +329,7 @@
                 <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
                 <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
                 <div class="field" x-show="c.remote"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove')">Remove</button></div><span class="hint" x-text="$t('dev.remove_hint')">Stops using this remote receiver and takes it off the list. Tap twice to confirm.</span></div>
-                <div class="field" x-show="c.absent"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove_cfg')">Remove configuration</button></div><span class="hint" x-text="$t('dev.remove_cfg_hint')">This dongle is not plugged in. Deletes its saved settings; plugging it in again offers it as new. Tap twice to confirm.</span></div>
+                <div class="field" x-show="!c.remote"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove_cfg')">Remove configuration</button></div><span class="hint" x-text="c.absent ? $t('dev.remove_cfg_hint') : $t('dev.remove_cfg_here')">Deletes this dongle's saved settings and releases it; it is then listed as available. Tap twice to confirm.</span></div>
               </div>
             </template>
             <template x-if="c.kind !== 'cfg'">

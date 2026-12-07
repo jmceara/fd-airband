@@ -22,14 +22,14 @@ func TestDevicesAbsentScopeAndRemove(t *testing.T) {
 			t.Errorf("devices.js lost %q", want)
 		}
 	}
-	for _, want := range []string{`x-show="c.absent"`, `@change="setScope($event.target.value)"`, `$t('dev.remove_cfg')`} {
+	for _, want := range []string{`x-show="!c.remote"`, `@change="setScope($event.target.value)"`, `$t('dev.remove_cfg')`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lost %q", want)
 		}
 	}
 	for _, lang := range []string{"en", "pt", "es"} {
 		loc := read("locales/" + lang + ".json")
-		for _, k := range []string{"dev.scope", "dev.scope_all", "dev.scope_present", "dev.scope_hint", "dev.remove_cfg", "dev.remove_cfg_hint"} {
+		for _, k := range []string{"dev.scope", "dev.scope_all", "dev.scope_present", "dev.scope_hint", "dev.remove_cfg", "dev.remove_cfg_hint", "dev.remove_cfg_here"} {
 			if !strings.Contains(loc, `"`+k+`"`) {
 				t.Errorf("%s.json lacks %s", lang, k)
 			}

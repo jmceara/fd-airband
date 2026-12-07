@@ -259,6 +259,7 @@
   "dev.scope_hint": "Los dongles configurados que ya no están conectados se ocultan en la segunda vista; sus ajustes siguen guardados.",
   "dev.remove_cfg": "Quitar configuración",
   "dev.remove_cfg_hint": "Este dongle no está conectado. Borra sus ajustes guardados; al conectarlo de nuevo aparece como nuevo. Toque dos veces para confirmar.",
+  "dev.remove_cfg_here": "Borra los ajustes guardados de este dongle y lo libera; pasa a aparecer como disponible. Toque dos veces para confirmar.",
   "dev.add_title": "Añadir receptor remoto",
   "dev.addr": "Dirección",
   "dev.addr_hint": "Acepta",

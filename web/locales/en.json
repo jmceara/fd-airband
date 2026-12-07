@@ -259,6 +259,7 @@
   "dev.scope_hint": "Dongles that were configured and are no longer plugged in are hidden in the second view; their settings stay saved.",
   "dev.remove_cfg": "Remove configuration",
   "dev.remove_cfg_hint": "This dongle is not plugged in. Deletes its saved settings; plugging it in again offers it as new. Tap twice to confirm.",
+  "dev.remove_cfg_here": "Deletes this dongle's saved settings and releases it; it is then listed as available. Tap twice to confirm.",
   "dev.add_title": "Add a remote receiver",
   "dev.addr": "Address",
   "dev.addr_hint": "Accepts",
