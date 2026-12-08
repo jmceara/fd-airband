@@ -26,6 +26,17 @@ const status = open => statusHook({ engine: { devices: [{ id: "d1", state: "runn
   SP.select(SP.panels()[0].key); SP.setFollow(true); now += 20000; step();
   out.start = [SP.selected(), els.bandTabs.hidden, tabs().length, SP.follow()];
 
+  // the dot is where the dongle is: one band at a time, the one of the newest frame, on the same buttons
+  const dots = () => tabs().map(b => b.classList.contains("live"));
+  const first = tabs()[0];
+  SP.feed(buf(A, 30, 4)); step();
+  out.onA = dots();
+  SP.feed(buf(B, 30, 5)); step();
+  out.onB = dots();
+  out.sameButtons = tabs()[0] === first;
+  now += 20000; step();
+  out.silent = dots();
+
   // somebody talks on C: Follow goes there (the last change was 20 s ago)
   status(["c"]); step();
   out.toC = [SP.selected(), tabs()[2].classList.contains("talk"), tabs()[2].attrs["aria-selected"]];
@@ -55,6 +66,10 @@ func TestFollowTalkDoesNotFlap(t *testing.T) {
 	got := runNode(t, followScript())
 	expect(t, got, map[string]any{
 		"start":          []any{"118000/2048", false, 3, true},
+		"onA":            []any{true, false, false},
+		"onB":            []any{false, true, false},
+		"sameButtons":    true,
+		"silent":         []any{false, false, false},
 		"toC":            []any{"131000/2048", true, "true"},
 		"tooSoon":        "131000/2048",
 		"staysWhileOpen": "131000/2048",
