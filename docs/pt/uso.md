@@ -93,6 +93,14 @@ escolha outro canal para ouvi-lo também.
   própria antena, e a cada 20 ms você ouve o que tiver o melhor sinal (a troca de antena se faz em 5 ms e
   exige um sinal 2 dB melhor, então não se ouve). O canal continua um canal só: uma gravação, um alerta, uma
   linha na Atividade. O cartão mostra o dongle ouvido agora ("Antena: dongle 2").
+- **Contadores de atividade** (no alto da **Atividade**): transmissões, clipes de áudio, tempo de áudio
+  recebido, duração média, canais com tráfego, aberturas de emergência, transcrições e palavras de alerta,
+  um gráfico das transmissões por hora, dia ou mês, uma tabela por canal e o piso de ruído (subidas, a
+  maior, tempo com o ruído elevado, piso médio de cada dongle). Escolha o período acima deles: hoje, um dia
+  (com um calendário colorido pelo tráfego), um mês, um ano, uma faixa de horas ou dois momentos quaisquer.
+  Os contadores ficam guardados para sempre, à parte do registro: a retenção dele não os toca. Cada família
+  (totais, por canal, piso de ruído) tem o seu botão **Zerar…** e **Zerar todos os contadores…** zera
+  tudo; os dois pedem que se digite RESET antes e mostram desde quando cada família conta.
 - **Atividade:** transmissões anteriores, com reprodução e download. Quando o receptor roda dentro de um
   aplicativo que rastreia aeronaves (ADS-B), cada transmissão mostra também as aeronaves que estavam perto do
   canal quando ela começou, e a lista pode ser filtrada por indicativo ou endereço ICAO. É uma indicação de

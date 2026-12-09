@@ -29,6 +29,8 @@
 <script src="js/suggest.js" defer></script>
 <script src="js/scanner.js" defer></script>
 <script src="js/levels.js" defer></script>
+<script src="js/period.js" defer></script>
+<script src="js/counters.js" defer></script>
 <script src="js/ui.js" defer></script>
 <script src="third_party/alpine.min.js" defer></script>
 </head>
@@ -263,6 +265,24 @@
 
     <!-- ===================== ATIVIDADE ===================== -->
     <section data-panel="activity" id="p-activity" role="tabpanel" aria-labelledby="t-activity" :class="{hidden: $store.app.tab !== 'activity'}">
+      <div class="card cnt-card" id="cntCard" x-ignore>
+        <div class="card-h"><h3 data-i18n="cnt.title">Activity counters</h3><span class="sp" style="flex:1"></span><span class="since" id="cntSince"></span><button class="btn sm danger" type="button" data-reset="all" data-i18n="cnt.reset_all">Reset all counters…</button></div>
+        <div class="card-b stack">
+          <div id="cntPeriod"></div>
+          <div class="small muted" id="cntShowing"></div>
+          <div class="parse err" role="alert" id="cntErr" hidden></div>
+          <div class="stack" id="cntBody"></div>
+        </div>
+      </div>
+      <dialog class="modal" id="cntDlg" aria-labelledby="cntDlgTitle" x-ignore>
+        <div class="card-h"><h3 id="cntDlgTitle"></h3></div>
+        <div class="card-b">
+          <p id="cntDlgBody"></p>
+          <p class="small muted" data-i18n="cnt.dlg_keep">Recordings, transcripts and settings are not touched. This cannot be undone.</p>
+          <div class="field"><label for="cntDlgType" data-i18n="cnt.dlg_type">Type RESET to confirm</label><input type="text" id="cntDlgType" autocomplete="off" spellcheck="false"></div>
+        </div>
+        <div class="foot"><button type="button" class="btn sm" id="cntDlgNo" data-i18n="cnt.cancel">Cancel</button><button type="button" class="btn sm danger" id="cntDlgYes" disabled></button></div>
+      </dialog>
       <div x-data="abActivity">
         <div class="kw-alerts" x-data="abKeywordAlerts" x-show="list.length" style="display:none" role="alert"><template x-for="a in list" :key="a.key"><div class="kw-alert"><div><b x-text="line(a)"></b><div class="small act-text" x-text="a.text"></div></div><span class="sp" style="flex:1"></span><button class="btn sm" type="button" @click="dismiss(a)" x-text="$t('kw.dismiss')" :aria-label="$t('kw.dismiss')">Dismiss</button></div></template></div>
         <div class="row" style="margin-bottom:12px">

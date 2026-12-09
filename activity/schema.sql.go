@@ -1,9 +1,11 @@
 package activity
 
 // SchemaVersion is stored in PRAGMA user_version.
-const SchemaVersion = 3
+const SchemaVersion = 4
 
-// schema creates the activity log (fd-airband). Version 3 adds
+// schema creates the activity log (fd-airband). Version 4 adds counters and
+// counter_marks: the Activity counters kept forever (see counters.go), which
+// the retention (Prune) never touches. Version 3 adds
 // activity_text: the transcript of a transmission's recording (one row per
 // transmission, replaced when transcribed again). Version 2 adds
 // activity_aircraft: the aircraft near the channel's area when a transmission
@@ -50,5 +52,18 @@ CREATE TABLE IF NOT EXISTS activity_text (
 	model       TEXT    NOT NULL DEFAULT '',
 	at_ms       INTEGER NOT NULL DEFAULT 0
 );
-PRAGMA user_version = 3;
+CREATE TABLE IF NOT EXISTS counters (
+	res    INTEGER NOT NULL,
+	bucket INTEGER NOT NULL,
+	family TEXT    NOT NULL,
+	ckey   TEXT    NOT NULL,
+	n      INTEGER NOT NULL DEFAULT 0,
+	mx     INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (res, bucket, family, ckey)
+);
+CREATE TABLE IF NOT EXISTS counter_marks (
+	name TEXT    PRIMARY KEY,
+	ts   INTEGER NOT NULL
+);
+PRAGMA user_version = 4;
 `

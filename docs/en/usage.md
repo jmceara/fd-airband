@@ -92,6 +92,14 @@ choose another channel to hear it too.
   on its own antenna, and every 20 ms you hear the one with the better signal (a change of antenna fades
   over 5 ms and needs a 2 dB better signal, so it is not heard). The channel stays one channel: one
   recording, one alert, one row in Activity. Its card shows the dongle heard now ("Antenna: dongle 2").
+- **Activity counters** (top of **Activity**): transmissions, audio clips, received audio time, average
+  length, channels with traffic, emergency openings, transcripts and alert-word hits, a chart of the
+  transmissions per hour, day or month, a table per channel and the noise floor (rises, the largest, time
+  risen, average floor of each dongle). Pick the period above them: today, a day (with a calendar coloured
+  by traffic), a month, a year, a range of hours or any two moments. The counters are kept forever, apart
+  from the log: its retention does not touch them. Each family (totals, per channel, noise floor) has its
+  own **Reset…** button and **Reset all counters…** clears them all; both ask you to type RESET first and
+  show from when each family counts.
 - **Activity:** past transmissions, with playback and download. When the receiver runs inside an application
   that tracks aircraft (ADS-B), each transmission also shows the aircraft that were near the channel when it
   began, and the list can be filtered by a callsign or an ICAO address. It is an indication of who may have

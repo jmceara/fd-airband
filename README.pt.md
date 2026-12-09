@@ -61,6 +61,8 @@ a mudança.
   canal e contagem de ouvintes, placa de som, UDP e comando externo.
 - **Registro de atividade** com reprodução de cada transmissão e, com uma fonte ADS-B configurada, as
   aeronaves que estavam por perto naquele momento.
+- **Contadores de atividade guardados para sempre** (transmissões, clipes, áudio recebido, por canal, piso
+  de ruído) com filtro de período, gráfico e zerar por família que pede para digitar RESET.
 - **Transcrição de voz** (opcional, com whisper.cpp na própria máquina ou em outra), vocabulário
   aeronáutico editável, busca no texto e alertas por palavra.
 - **Vigia de emergência** em 121,5 e 243,0 MHz com alerta e gravação obrigatória; saúde de RF e alerta de

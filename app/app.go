@@ -23,6 +23,7 @@ import (
 	"github.com/jmceara/fd-airband/activity"
 	"github.com/jmceara/fd-airband/api"
 	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/counters"
 	"github.com/jmceara/fd-airband/eeprom"
 	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-airband/output"
@@ -97,6 +98,7 @@ type Receiver struct {
 	live   *output.LiveHub
 	mixers *output.Mixers
 	store  *activity.Store
+	cnt    *counters.Counter
 	trans  *transcribe.Service
 	kw     *watch.Keywords
 
@@ -145,13 +147,18 @@ func New(o Options) (*Receiver, error) {
 	if err != nil {
 		return fail(fmt.Errorf("app: activity log: %w", err))
 	}
+	// The Activity counters live in the same database, apart from the log: its retention never touches them.
+	r.cnt, err = counters.New(counters.Options{Store: r.store, Logf: o.Logf})
+	if err != nil {
+		return fail(fmt.Errorf("app: counters: %w", err))
+	}
 	lo := activity.LoggerOptions{Logf: o.Logf}
 	if corr := watch.NewCorrelator(o.Aircraft, r.Config); corr != nil {
 		lo.Aircraft = corr.Nearby
 	}
 	r.kw = watch.NewKeywords(r.Config, r.channelLabel, o.KeywordAlerts, o.Logf)
 	r.trans = transcribe.NewService(transcribe.ServiceOptions{Store: r.store, Config: r.Config, DataDir: o.DataDir,
-		OnTranscript: r.kw.Observe, Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
+		OnTranscript: func(e activity.Entry, t activity.Transcript) { r.cnt.Transcribed(); r.kw.Observe(e, t) }, Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
 	lo.Linked = r.trans.Linked
 	logger := activity.NewLogger(r.store, lo)
 
@@ -171,8 +178,11 @@ func New(o Options) (*Receiver, error) {
 		return false
 	}})
 	recOpts := output.RecorderOptions{
-		BaseDir:  o.DataDir,
-		OnFile:   func(rec output.Recording) { logger.FileWritten(rec.Source, rec.Start, rec.Path) },
+		BaseDir: o.DataDir,
+		OnFile: func(rec output.Recording) {
+			logger.FileWritten(rec.Source, rec.Start, rec.Path)
+			r.cnt.Clip(rec.Source)
+		},
 		OnRemove: logger.FileRemoved,
 		Logf:     o.Logf,
 	}
@@ -223,7 +233,7 @@ func New(o Options) (*Receiver, error) {
 		return fail(fmt.Errorf("app: first apply: %w", err))
 	}
 
-	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
+	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store, Counters: r.cnt,
 		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
 		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw,
 		Station: stationOf(o.Aircraft)})
@@ -237,6 +247,20 @@ func New(o Options) (*Receiver, error) {
 
 	events, unsub := r.eng.Subscribe(256)
 	r.goroutine(func() { defer unsub(); logger.Run(ctx, events) })
+	cntEvents, unsubCnt := r.eng.Subscribe(256)
+	r.goroutine(func() { defer unsubCnt(); r.cnt.Run(ctx, cntEvents, r.floors) })
+	kwHits, unsubKw := r.kw.Subscribe(64)
+	r.goroutine(func() {
+		defer unsubKw()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-kwHits:
+				r.cnt.KeywordHit()
+			}
+		}
+	})
 	if o.Alerts != nil {
 		emg := watch.NewEmergency(o.Alerts, r.channelLabel, o.Logf)
 		evs, unsubEmg := r.eng.Subscribe(64)
@@ -387,6 +411,17 @@ func stationOf(src watch.AircraftSource) func() (lat, lon float64, ok bool) {
 		return s.Station
 	}
 	return nil
+}
+
+// floors is the noise floor of every dongle whose floor watch has a reading (the Activity counters average them).
+func (r *Receiver) floors() []counters.Floor {
+	var out []counters.Floor
+	for _, d := range r.eng.Metrics().Devices {
+		if d.RF != nil && d.RF.FloorDB != 0 {
+			out = append(out, counters.Floor{Device: d.ID, DB: d.RF.FloorDB})
+		}
+	}
+	return out
 }
 
 // engineDrops is the transcription budget's view of reception: the blocks every dongle lost (monotonic) and the

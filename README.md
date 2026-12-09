@@ -61,6 +61,8 @@ make moving over easier.
   tags and listener count, sound card, UDP and an external command.
 - **Activity log** with playback of every transmission and, when an ADS-B source is configured, the
   aircraft that were around at that moment.
+- **Activity counters kept forever** (transmissions, clips, received audio, per channel, noise floor) with
+  a period filter, a chart and a reset per family that asks you to type RESET.
 - **Voice transcription** (optional, with whisper.cpp on the same machine or on another one), an editable
   aviation vocabulary, text search and keyword alerts.
 - **Emergency watch** on 121.5 and 243.0 MHz with alerts and forced recording; RF health and noise-floor

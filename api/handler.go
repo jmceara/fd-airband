@@ -22,6 +22,7 @@ import (
 
 	"github.com/jmceara/fd-airband/activity"
 	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/counters"
 	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-airband/output"
 	"github.com/jmceara/fd-sdr/device"
@@ -42,6 +43,8 @@ type Options struct {
 	Live *output.LiveHub
 	// Activity serves GET activity and the recordings routes (nil: 503).
 	Activity *activity.Store
+	// Counters serves GET counters and POST counters/reset: the Activity counters kept forever (nil: 503).
+	Counters *counters.Counter
 	// Devices lists detected dongles and runs rescans (nil: configured ones only).
 	Devices *device.Manager
 	// Serials writes a dongle's serial into its EEPROM (POST devices/serial;
@@ -94,6 +97,8 @@ type Handler struct {
 	wsClosed bool
 	streams  map[string]*liveStream // running live/stream answers, under wsMu
 	wg       sync.WaitGroup         // WebSocket loops
+
+	cntC countersCache // GET counters answers, 30 s
 }
 
 // New returns the API handler.
@@ -156,6 +161,8 @@ func (h *Handler) routes() {
 	r("GET plan", h.getPlan)
 	r("GET activity", h.getActivity)
 	r("GET activity/summary", h.getActivitySummary)
+	r("GET counters", h.getCounters)
+	r("POST counters/reset", h.postCountersReset)
 	r("GET recordings/{id}", h.getRecording)
 	r("DELETE recordings/{id}", h.deleteRecording)
 	r("POST calibrate/ppm", h.postCalibratePPM)
