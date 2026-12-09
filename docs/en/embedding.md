@@ -47,7 +47,11 @@ Neither makes the receiver depend on the host: both are interfaces of this modul
   - it reads the host's token from `sessionStorage["jwt_token"]` and sends it as
     `Authorization: Bearer` and as `?token=` on WebSockets;
   - on a `401` it sends the whole window to `/login.html`;
-  - it follows the host page's theme.
+  - it wears the host page's look, followed live: its colour tokens (`--bg`, `--surface`, `--text`, `--accent`
+    and the rest), its `data-layout` (with `sidebar` the tabs become a menu beside the content on wide screens) and
+    its `data-density`; the Appearance settings are hidden, since the host owns them;
+  - the frame's document is the only scroller: no panel of the page has a vertical scroll bar of its own, so the host
+    should give the frame the height of its area and let the frame scroll.
 - **Receivers used by other programs:** the host can reserve them (`device.ExternalClaim`), so the
   receiver never opens them.
 - **Shutdown:** call `Close`; it ends WebSockets, releases the receivers and flushes recordings.

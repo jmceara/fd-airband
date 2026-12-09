@@ -70,7 +70,10 @@ make moving over easier.
 
 **Practical**
 
-- Interface in English, Portuguese and Spanish, with an admin password, light and dark themes.
+- Interface in English, Portuguese and Spanish, with an admin password, ten colour themes, five layouts (Standard,
+  Sidebar menu, Accordion, Wizard flow, Central hub) and two densities, chosen in Settings > Appearance and kept in the
+  browser. Embedded in a host application, the page wears the host's colours, layout and density, live, and hides
+  those settings; it scrolls as one document in every layout.
 - A single binary, no cgo; HTTP and WebSocket API; it can be [embedded in another Go application](docs/en/embedding.md).
 - Imports existing `rtl_airband.conf` files.
 

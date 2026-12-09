@@ -4,8 +4,6 @@
   "share.notice": "Shared dongle: {names} also use(s) a dongle of this receiver. It works, but it is not recommended: a dongle of its own is better.",
   "share.timeshared": "Time-shared dongle: {names} take(s) turns with this receiver and hear only {pct}% of the time. Voice has priority; a dongle of its own is better.",
   "share.timeshared_bands": "That time is split between {n} frequency bands: each one is heard only about {each}% of the time.",
-  "theme.toggle": "Theme",
-  "theme.toggle_aria": "Switch between light and dark theme",
   "page.title": "Airband listening",
   "adv.toggle": "Advanced mode",
   "status.connecting": "Connecting…",
@@ -774,5 +772,17 @@
   "scan.sheet_listening": "Listening",
   "scan.sheet_volume": "Volume in the browser",
   "scan.sheet_last": "Last activity",
-  "scan.sheet_state": "Status"
+  "scan.sheet_state": "Status",
+  "set.hosted_note": "Inside the host application, these settings come from it and are not shown here: theme, layout, density, language and sign-in. Change them in the host's own settings.",
+  "set.standalone_tag": "stand-alone",
+  "set.look_title": "Appearance and language",
+  "set.look_desc": "Theme, layout, density, language; this browser only",
+  "set.look_theme": "Theme",
+  "set.look_theme_hint": "The spectrum and the waterfall stay dark in every theme.",
+  "set.look_layout": "Layout",
+  "set.look_layout_hint": "Sidebar menu puts the pages in a menu on the left on a wide screen; the others change how Settings is laid out.",
+  "set.look_density": "Density",
+  "set.look_density_hint": "Compact fits more on a small screen.",
+  "set.look_lang": "Language",
+  "set.look_lang_hint": "The page reloads in the chosen language."
 }

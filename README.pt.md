@@ -70,7 +70,10 @@ a mudança.
 
 **Na prática**
 
-- Interface em inglês, português e espanhol, com senha de administrador e temas claro e escuro.
+- Interface em inglês, português e espanhol, com senha de administrador, dez temas de cores, cinco layouts (Padrão,
+  Menu lateral, Acordeão, Assistente, Central) e duas densidades, escolhidos em Configurações > Aparência e guardados
+  no navegador. Embutida em uma aplicação hospedeira, a página veste as cores, o layout e a densidade do hospedeiro, ao
+  vivo, e oculta essas configurações; ela rola como um documento só em todos os layouts.
 - Um único binário, sem cgo; API HTTP e WebSocket; pode ser [embutido em outra aplicação Go](docs/pt/integracao.md).
 - Importa configurações `rtl_airband.conf` existentes.
 

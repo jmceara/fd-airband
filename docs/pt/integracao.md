@@ -49,7 +49,11 @@ Nenhuma das duas faz o receptor depender do hospedeiro: ambas são interfaces de
   - ela lê o token da hospedeira em `sessionStorage["jwt_token"]` e o envia como `Authorization: Bearer`
     e como `?token=` nos WebSockets;
   - num `401`, leva a janela inteira para `/login.html`;
-  - acompanha o tema da página hospedeira.
+  - veste a aparência da página hospedeira, acompanhada ao vivo: os tokens de cor dela (`--bg`, `--surface`,
+    `--text`, `--accent` e os demais), o `data-layout` (com `sidebar` as abas viram um menu ao lado do conteúdo em
+    telas largas) e o `data-density`; as configurações de Aparência ficam ocultas, porque são da hospedeira;
+  - o documento do frame é o único que rola: nenhum painel da página tem barra de rolagem vertical própria, então a
+    hospedeira deve dar ao frame a altura da sua área e deixar o frame rolar.
 - **Receptores usados por outros programas:** a hospedeira pode reservá-los (`device.ExternalClaim`), e o
   receptor nunca os abre.
 - **Encerramento:** chame `Close`; ele encerra os WebSockets, libera os receptores e descarrega as gravações.

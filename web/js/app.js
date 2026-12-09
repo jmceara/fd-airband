@@ -1,7 +1,8 @@
-/* Airband UI: shell (header, tabs, Advanced switch, theme), login and the live status line.
+/* Airband UI: shell (header, tabs, Advanced switch), login and the live status line. The look (theme, layout, density)
+ * belongs to the plot kit's appstyle.js.
  *
  * Structure and behaviour:
- * tabs with aria-selected, "Advanced mode" as body.advanced remembered per browser, theme button. The local UI state
+ * tabs with aria-selected, "Advanced mode" as body.advanced remembered per browser. The local UI state
  * (tab, Advanced, login form, status pill) lives in the Alpine store "app" (Alpine for local state only); the
  * data (GET auth, GET status) is fetched here with plain code and pushed into that store.
  *
@@ -14,8 +15,8 @@
  *                         (0 = by width, 2, 3) and the phone layout ("list" = compact list + bottom sheet, else cards)
  *   AB.app.signedIn()     true while the app (not the login screen) is shown; "ab:session" fires on the
  *                         document when the login screen takes over (live sockets close themselves)
- *   embed mode            ?embed=1 hides the header (the host page provides its own); ?theme=light|dark
- *                         and ?lang=en|pt|es follow the host dashboard
+ *   embed mode            ?embed=1 hides the header (the host page provides its own) and the settings the host
+ *                         provides; the look follows the host page (AB.appstyle), ?lang=en|pt|es its language
  */
 (function (g) {
   "use strict";
@@ -43,56 +44,8 @@
     tabKey: function (e) { tabKey(e); },
     togglePhSpec: function () { st.phSpec = !st.phSpec; AB.lsSet("ab-ph-spec", st.phSpec ? "1" : "0"); },
     saveAdv: function () { AB.lsSet("ab-adv", st.adv ? "1" : "0"); },
-    toggleTheme: function () { toggleTheme(); },
     logout: function () { logout(); }
   };
-
-  function applyTheme(v) {
-    if (v === "light" || v === "dark") d.documentElement.setAttribute("data-theme", v);
-  }
-  function toggleTheme() {
-    var r = d.documentElement, cur = r.getAttribute("data-theme");
-    var dark = cur ? cur === "dark" : g.matchMedia("(prefers-color-scheme: dark)").matches;
-    var next = dark ? "light" : "dark";
-    r.setAttribute("data-theme", next);
-    AB.lsSet("ab-theme", next);
-  }
-
-  // followHost: inside a host application (?embed=1, same origin) the panel wears the dashboard's theme, now and whenever the user
-  // switches it. The host has more themes than light and dark: the one in use is classified by the luminance of its page
-  // background. Nothing is remembered here; standalone keeps its own choice. The spectrum and the waterfall are dark in both.
-  function followHost() {
-    var p;
-    try { p = g.parent; if (!p || p === g) return; void p.document.body; } catch (e) { return; }
-    // lum: relative luminance (0..1) of a CSS colour written as #rgb, #rrggbb or rgb()/rgba(); null when it is not one of those
-    function lum(css) {
-      css = String(css || "").trim();
-      var r, gr, b, m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(css);
-      if (m) {
-        var h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
-        r = parseInt(h.slice(0, 2), 16); gr = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
-      } else {
-        m = /^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/.exec(css);
-        if (!m || (m[4] !== undefined && +m[4] === 0)) return null;
-        r = +m[1]; gr = +m[2]; b = +m[3];
-      }
-      return (0.2126 * r + 0.7152 * gr + 0.0722 * b) / 255;
-    }
-    function sync() {
-      try {
-        // the theme's --bg token is already the new colour when the attribute changes (the painted background may still be fading)
-        var cs = p.getComputedStyle(p.document.body), l = lum(cs.getPropertyValue("--bg"));
-        if (l === null) l = lum(cs.backgroundColor);
-        if (l !== null) d.documentElement.setAttribute("data-theme", l < 0.5 ? "dark" : "light");
-      } catch (e) { /* the parent went away */ }
-    }
-    sync();
-    try {
-      var mo = new g.MutationObserver(sync), o = { attributes: true, attributeFilter: ["data-theme", "class", "style"] };
-      mo.observe(p.document.documentElement, o);
-      mo.observe(p.document.body, o);
-    } catch (e) { /* no observer: the theme is read once */ }
-  }
 
   /* ---------- tabs ---------- */
   function show(name) {
@@ -259,12 +212,26 @@
     });
   }
 
+  // lookForm wires Settings > Appearance (stand-alone only): the look selects of the plot kit and the language, which
+  // reloads the page without ?lang= so the choice holds.
+  function lookForm() {
+    var sec = d.getElementById("lookSec"), lang = d.getElementById("lookLang");
+    if (sec && AB.appstyle) AB.appstyle.bind(sec);
+    if (!lang) return;
+    lang.value = AB.i18n.lang();
+    lang.addEventListener("change", function () {
+      AB.lsSet("ab-lang", lang.value);
+      g.location.assign(g.location.pathname + g.location.hash);
+    });
+  }
+
   function boot() {
     g.setInterval(watchdog, 5000);
     d.addEventListener("visibilitychange", watchdog);
     d.addEventListener("ab:unauthorized", function () { if (inApp) checkAuth(); });
     AB.i18n.init().then(null, function () { /* English texts stay in the HTML */ }).then(function () {
       st.i18n++; // every $t() binding runs again with the loaded texts
+      lookForm();
       return checkAuth();
     });
   }
@@ -280,14 +247,14 @@
     login: login
   };
 
-  // the early, non-reactive part: theme, Advanced and embed mode are applied before the first paint
-  // inside a host application (?embed=1&theme=dark) the dashboard's theme wins and is not remembered
-  applyTheme((/[?&]theme=(light|dark)(&|$)/.exec(g.location.search) || [])[1] || AB.lsGet("ab-theme"));
+  // the early, non-reactive part: the look (theme, layout, density), Advanced and embed mode are applied before the
+  // first paint. Inside a host application (?embed=1) the plot kit's appstyle follows the host's look, live, and
+  // nothing is remembered; alone, the choices of Settings > Appearance (ab-theme, ab-layout, ab-density) apply.
+  AB.appstyle.start("ab");
   st.adv = AB.lsGet("ab-adv") === "1";
   st.phSpec = AB.lsGet("ab-ph-spec") !== "0"; // the compact spectrum above the phone Scanner
   st.embed = /(^|[?&])embed=1(&|$)/.test(g.location.search);
   st.tab = firstTab();
-  if (st.embed) followHost();
 
   d.addEventListener("alpine:init", function () {
     g.Alpine.store("app", st);

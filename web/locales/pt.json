@@ -4,8 +4,6 @@
   "share.notice": "Dongle compartilhado: {names} também usa(m) um dongle deste receptor. Funciona, mas não é recomendado: um dongle próprio é melhor.",
   "share.timeshared": "Dongle em revezamento: {names} reveza(m) com este receptor e ouve(m) só {pct}% do tempo. A voz tem prioridade; um dongle próprio é melhor.",
   "share.timeshared_bands": "Esse tempo é dividido entre {n} faixas de frequência: cada uma é ouvida só cerca de {each}% do tempo.",
-  "theme.toggle": "Tema",
-  "theme.toggle_aria": "Alternar tema claro/escuro",
   "page.title": "Escuta aérea",
   "adv.toggle": "Modo avançado",
   "status.connecting": "Conectando…",
@@ -774,5 +772,17 @@
   "scan.sheet_listening": "Ouvindo",
   "scan.sheet_volume": "Volume no navegador",
   "scan.sheet_last": "Última atividade",
-  "scan.sheet_state": "Estado"
+  "scan.sheet_state": "Estado",
+  "set.hosted_note": "Dentro da aplicação anfitriã, estas configurações vêm dela e não aparecem aqui: tema, layout, densidade, idioma e acesso. Altere-as nas configurações da própria anfitriã.",
+  "set.standalone_tag": "standalone",
+  "set.look_title": "Aparência e idioma",
+  "set.look_desc": "Tema, layout, densidade, idioma; só neste navegador",
+  "set.look_theme": "Tema",
+  "set.look_theme_hint": "O espectro e a cascata ficam escuros em todos os temas.",
+  "set.look_layout": "Layout",
+  "set.look_layout_hint": "Menu lateral põe as páginas num menu à esquerda em tela larga; os outros mudam como as Configurações são organizadas.",
+  "set.look_density": "Densidade",
+  "set.look_density_hint": "Compacta cabe mais numa tela pequena.",
+  "set.look_lang": "Idioma",
+  "set.look_lang_hint": "A página recarrega no idioma escolhido."
 }

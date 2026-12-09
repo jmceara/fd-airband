@@ -4,8 +4,6 @@
   "share.notice": "Dongle compartido: {names} también usa(n) un dongle de este receptor. Funciona, pero no se recomienda: un dongle propio es mejor.",
   "share.timeshared": "Dongle en turnos: {names} se turna(n) con este receptor y oye(n) solo el {pct}% del tiempo. La voz tiene prioridad; un dongle propio es mejor.",
   "share.timeshared_bands": "Ese tiempo se divide entre {n} bandas de frecuencia: cada una se escucha solo cerca del {each}% del tiempo.",
-  "theme.toggle": "Tema",
-  "theme.toggle_aria": "Alternar tema claro/oscuro",
   "page.title": "Escucha aérea",
   "adv.toggle": "Modo avanzado",
   "status.connecting": "Conectando…",
@@ -774,5 +772,17 @@
   "scan.sheet_listening": "Escuchando",
   "scan.sheet_volume": "Volumen en el navegador",
   "scan.sheet_last": "Última actividad",
-  "scan.sheet_state": "Estado"
+  "scan.sheet_state": "Estado",
+  "set.hosted_note": "Dentro de la aplicación anfitriona, estos ajustes vienen de ella y no se muestran aquí: tema, diseño, densidad, idioma y acceso. Cámbielos en los ajustes de la propia anfitriona.",
+  "set.standalone_tag": "independiente",
+  "set.look_title": "Apariencia e idioma",
+  "set.look_desc": "Tema, diseño, densidad, idioma; solo en este navegador",
+  "set.look_theme": "Tema",
+  "set.look_theme_hint": "El espectro y la cascada quedan oscuros en todos los temas.",
+  "set.look_layout": "Diseño",
+  "set.look_layout_hint": "Menú lateral pone las páginas en un menú a la izquierda en pantalla ancha; los demás cambian cómo se organizan los Ajustes.",
+  "set.look_density": "Densidad",
+  "set.look_density_hint": "Compacta cabe más en una pantalla pequeña.",
+  "set.look_lang": "Idioma",
+  "set.look_lang_hint": "La página se recarga en el idioma elegido."
 }

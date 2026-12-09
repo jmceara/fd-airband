@@ -20,7 +20,8 @@ function mkWin(extra) {
     AB: { lsGet: () => null, lsSet() {}, t: (k, p) => p ? k + JSON.stringify(p) : k, dir: "http://x/", i18n: { init: () => Promise.resolve(), lang: () => "en", apply() {} },
       api: { wsUrl: p => "ws://x/" + p, get: () => new Promise(() => {}), post: () => Promise.resolve({}) } },
     document: { readyState: "complete", hidden: false, addEventListener() {}, dispatchEvent() {}, getElementById: () => null,
-      documentElement: { setAttribute(k, v) { attrs[k] = v; }, getAttribute: k => (k in attrs ? attrs[k] : null) } },
+      documentElement: { setAttribute(k, v) { attrs[k] = v; }, removeAttribute(k) { delete attrs[k]; }, getAttribute: k => (k in attrs ? attrs[k] : null),
+        style: { setProperty() {}, removeProperty() {} } } },
     location: { search: "", origin: "http://x", pathname: "/" },
     sessionStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: false }),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
@@ -172,20 +173,21 @@ func TestMixerSaysWhyThereIsNoSound(t *testing.T) {
 }
 
 // The status poll is the heartbeat of the page (levels, plan, dongles). A view that throws, or a poll that never answers, must
-// not stop it; and inside a host application the panel follows the dashboard theme, live.
+// not stop it; and inside a host application the panel follows the dashboard's look (theme and layout), live.
 const appScript = b9Stub + `
 (async () => {
   const bodyVars = { "--bg": "#ffffff" };
   const observers = [];
   const parentWin = {
-    document: { body: {}, documentElement: {} },
+    document: { body: {}, documentElement: { getAttribute: k => (k === "data-layout" ? "sidebar" : null) } },
     getComputedStyle: () => ({ getPropertyValue: n => bodyVars[n] || "", backgroundColor: "rgb(0, 0, 0)" })
   };
   let statusCalls = 0;
   const win = mkWin({ location: { search: "?embed=1", origin: "http://x", pathname: "/" }, parent: parentWin,
     MutationObserver: class { constructor(cb) { observers.push(cb); } observe() {} } });
   win.AB.api.get = (p) => { if (p === "auth") return Promise.resolve({ enabled: false }); statusCalls++; return Promise.resolve({ engine: { devices: [], channels: [] } }); };
-  run(win, "app.js");
+  run(win, "appstyle.js", "app.js");
+  out.layout = win.attrs["data-layout"];
   win.AB.app.onStatus(() => { throw new Error("a view broke"); });
   await tick(); await tick(); await tick();
   out.theme1 = win.attrs["data-theme"];
@@ -207,6 +209,7 @@ func TestAppPollSurvivesAThrowingViewAndFollowsTheHostTheme(t *testing.T) {
 		"theme1":            "light",
 		"theme2":            "dark",
 		"theme3":            "light",
+		"layout":            "sidebar",
 		"statusCalls":       1,
 		"nextPollScheduled": true,
 	})
@@ -255,7 +258,7 @@ func TestB9Markup(t *testing.T) {
 	}
 	// a poll that cannot end: the next one is scheduled whatever the answer was
 	app := files["js/app.js"]
-	for _, want := range []string{".then(done, done)", "function watchdog", "followHost"} {
+	for _, want := range []string{".then(done, done)", "function watchdog", `AB.appstyle.start("ab")`} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
