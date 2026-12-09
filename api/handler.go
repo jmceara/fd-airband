@@ -147,6 +147,7 @@ func (h *Handler) routes() {
 	r("GET status", h.getStatus)
 	r("GET config", h.getConfig)
 	r("PUT config", h.putConfig)
+	r("POST config/revert", h.postConfigRevert)
 	r("GET devices", h.getDevices)
 	r("POST devices/rescan", h.rescanDevices)
 	r("POST devices/serial", h.setDeviceSerial)

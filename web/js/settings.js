@@ -1,8 +1,15 @@
-/* Airband UI: the Settings tab: Recordings, Audio in the browser, Alerts, Voice transcription and Mixers.
+/* Airband UI: the Settings tab, one panel per area (the plot kit's settings shell: navigation, search and the sticky
+ * Cancel / Apply / Save bar): Listen page, Recordings, Audio in the browser, Waterfall, Alerts, Noise floor, Voice
+ * transcription, Mixers, Copy to another machine, Data and danger zone.
  *
- * Like the Devices tab the design has no Save button: a control is written as soon as it changes, with AB.config.update (read the
- * document, change that one thing, write it back). The tab reads GET config on entry and after every write, never on a timer.
+ * A changed setting is not written at once: each change adds a step to a draft (a function that edits the document), and
+ * the bar says "Changed, not applied yet". Apply runs the draft on the current document and puts it in force without
+ * writing the file (AB.config.update(fn, {persist: false})); Save does the same and writes it; Cancel drops the draft and,
+ * after an Apply, goes back to the saved document (AB.config.revert()). Actions rather than settings act at once: the
+ * mixers, the waterfall options, the file export/import, the counter resets and the two switches kept in this browser
+ * (background audio, priority ducking). The tab reads GET config on entry and after every write, never on a timer.
  *
+ *   Listen page  listen_page.{columns (0 = by width, 2, 3), phone ("cards" default, "list")}
  *   Recordings   the file outputs: one file per transmission, retention (days), maximum size (GB)  [Outputs tab: where each channel goes]
  *   Audio        audio.stream_codec (adpcm = economical, 32 kbit/s; pcm16 = high, local network) and, in this browser only, the
  *                priority ducking of the live mixer (ab-duck)
@@ -90,12 +97,27 @@
     (cfg.outputs || []).forEach(function (o) { o.sources = (o.sources || []).filter(function (s) { return s !== "mix:" + id; }); });
   }
 
-  AB.settings = { mixerViews: mixerViews, newMixer: newMixer, dropMixer: dropMixer, options: options, gbLabel: gbLabel, signed: signed, DAYS: DAYS, GBS: GBS, MODELS: MODELS, LANGS: LANGS, trState: trState };
+  // runDraft applies the steps of a draft to a document, in the order they were made (the last change of a setting wins).
+  function runDraft(cfg, steps) { steps.forEach(function (fn) { fn(cfg); }); return cfg; }
+  // listenPage / applyListen: the Listen page panel's state and its write-back (only what differs from the default is kept)
+  function listenPage(cfg) {
+    var lp = cfg.listen_page || {};
+    return { cols: String(lp.columns === 2 || lp.columns === 3 ? lp.columns : 0), phone: lp.phone === "list" ? "list" : "cards" };
+  }
+  function applyListen(cfg, v) {
+    var lp = {}, n = Number(v.cols);
+    if (n === 2 || n === 3) lp.columns = n;
+    if (v.phone === "list") lp.phone = "list";
+    if (Object.keys(lp).length) cfg.listen_page = lp; else delete cfg.listen_page;
+  }
+
+  AB.settings = { mixerViews: mixerViews, newMixer: newMixer, dropMixer: dropMixer, options: options, gbLabel: gbLabel, signed: signed, DAYS: DAYS, GBS: GBS, MODELS: MODELS, LANGS: LANGS, trState: trState,
+    runDraft: runDraft, listenPage: listenPage, applyListen: applyListen };
 
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abSettings", function () {
       return {
-        cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null,
+        cfg: null, loaded: false, err: "", msg: "", pending: 0, chain: null, draft: [], applied: false, shell: null, lp: { cols: "0", phone: "cards" },
         rec: { has: false, perTx: true, days: 7, gb: 2 }, days: DAYS, gbs: GBS,
         codec: "adpcm", duck: true, bg: false, emg: false, wfBands: false, wfLevel: false,
         watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, vadMin: 0.24, vadShort: 1.5, rf: true, rise: 6, minutes: 10 },
@@ -115,15 +137,31 @@
           this.bg = AB.mixer.background();
           this.wfBands = AB.waterfall.bands();
           this.wfLevel = AB.waterfall.levelControl();
+          this.$nextTick(function () {
+            if (!AB.setshell || !self.$refs.shell) return;
+            self.shell = AB.setshell.mount(self.$refs.shell, { key: "ab-set-sec",
+              apply: function () { return self.commit(false); }, save: function () { return self.commit(true); }, cancel: function () { return self.cancel(); } });
+            self.bar();
+          });
+          this.$watch("$store.app.i18n", function () { if (self.shell) { self.shell.refresh(); self.bar(); } });
         },
+        get dirty() { return this.draft.length > 0; },
+        bar: function () { if (this.shell) this.shell.set(this.dirty, this.applied); },
         syncChans: function () {
           var next = AB.channels.cards().map(function (c) { return { id: c.id, name: c.name }; });
           if (JSON.stringify(next) !== JSON.stringify(this.chans)) { this.chans = next; if (this.cfg) this.drawMixers(); }
         },
+        // load redraws the form from the server, unless it holds changes not applied yet (they stay on screen)
         load: function () {
           var self = this;
           self.syncChans();
-          return AB.config.get().then(function (cfg) { self.show(cfg); self.loaded = true; }, function () { /* offline: the pill says so */ });
+          if (self.shell) self.shell.refresh();
+          return AB.config.get().then(function (cfg) {
+            self.applied = AB.config.unsaved();
+            if (self.dirty) { self.cfg = cfg; self.drawMixers(); } else self.show(cfg);
+            self.loaded = true;
+            self.bar();
+          }, function () { /* offline: the pill says so */ });
         },
         names: function () { var n = {}; this.chans.forEach(function (c) { n[c.id] = c.name; }); return n; },
         // show copies the document into the form state (a card that was edited and not yet written keeps its edit: every control writes at once)
@@ -142,20 +180,56 @@
           if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
           if (!t.vocab && this.vocabDefault.length) t.vocab = this.vocabDefault.join("\n"); // the field shows the built-in list until the operator writes his own
           this.tr = t;
+          this.lp = listenPage(cfg);
           this.drawMixers();
         },
         drawMixers: function () { this.mixers = mixerViews(this.cfg, this.names()); },
         daysLabel: function (n) { void this.$store.app.i18n; return daysLabel(n); },
         gbLabel: gbLabel,
-        // write applies fn to the document and shows the result. Writes run one after the other (a second change made while the
-        // first is on its way waits for it), and the form is redrawn from the server only when the last one has finished.
-        write: function (fn, ok) {
+        // write adds a step to the draft: nothing reaches the receiver before Apply or Save
+        write: function (fn) {
+          this.err = ""; this.msg = "";
+          this.draft.push(fn);
+          this.bar();
+        },
+        // commit runs the draft on the current document: persist = Save (written), else Apply (in force until a restart)
+        commit: function (persist) {
+          var self = this, steps = self.draft.slice();
+          self.err = ""; self.msg = "";
+          return AB.config.update(function (cfg) { runDraft(cfg, steps); }, { persist: persist }).then(function (cfg) {
+            self.draft.splice(0, steps.length);
+            self.applied = AB.config.unsaved();
+            if (!self.dirty) self.show(cfg);
+            self.msg = AB.t(persist ? "set.saved" : "set.applied");
+            self.bar();
+            return AB.channels.reload();
+          }, function (e) {
+            self.err = AB.t("set.err", { msg: AB.config.message(e) });
+            self.bar();
+          });
+        },
+        // cancel drops the draft and goes back to the saved document (also after an Apply)
+        cancel: function () {
+          var self = this, was = self.applied;
+          self.draft = []; self.err = ""; self.msg = "";
+          return (was ? AB.config.revert() : AB.config.get()).then(function (cfg) {
+            self.applied = AB.config.unsaved();
+            self.show(cfg);
+            self.msg = was ? AB.t("set.reverted") : "";
+            self.bar();
+            return AB.channels.reload();
+          }, function (e) { self.err = AB.t("set.err", { msg: AB.config.message(e) }); self.bar(); });
+        },
+        // writeNow applies fn to the document at once and shows the result (the actions: mixers). Writes run one after the
+        // other (a second change made while the first is on its way waits for it), and the form is redrawn from the server
+        // only when the last one has finished.
+        writeNow: function (fn, ok) {
           var self = this, run;
           self.err = ""; self.msg = "";
           self.pending++;
           run = function () {
             return AB.config.update(fn).then(function (cfg) {
-              if (self.pending === 1) self.show(cfg);
+              if (self.pending === 1 && !self.dirty) self.show(cfg);
               self.cfg = cfg;
               self.msg = AB.t(ok || "set.saved");
             }, function (e) {
@@ -169,6 +243,11 @@
           self.chain = (self.chain || Promise.resolve()).then(run);
           return self.chain;
         },
+        saveListen: function () {
+          var v = { cols: this.lp.cols, phone: this.lp.phone };
+          this.write(function (cfg) { applyListen(cfg, v); });
+        },
+        resetCounters: function (fam) { if (AB.counters && AB.counters.ask) AB.counters.ask(fam); },
         saveRec: function () {
           var v = { perTx: this.rec.perTx, days: this.rec.days, gb: this.rec.gb };
           this.write(function (cfg) { AB.config.applyRecordings(cfg, v); });
@@ -218,7 +297,7 @@
         // mixers
         saveVolume: function (m, inp) {
           var id = m.id, ch = inp.ch, db = AB.config.gainOfSlider(inp.vol);
-          this.write(function (cfg) {
+          this.writeNow(function (cfg) {
             var x = (cfg.mixers || []).filter(function (k) { return k.id === id; })[0];
             if (!x) return false;
             x.inputs.forEach(function (i) { if (i.ch === ch) i.gain_db = db; });
@@ -230,7 +309,7 @@
           var self = this;
           if (!self.nm.picks.length) { self.nm.err = AB.t("set.mix_pick"); return; }
           var names = self.names(), nm = { name: self.nm.name, picks: self.nm.picks.slice() };
-          this.write(function (cfg) { cfg.mixers.push(newMixer(nm.name, nm.picks, names, cfg.mixers.map(function (m) { return m.id; }))); }).then(function () {
+          this.writeNow(function (cfg) { cfg.mixers.push(newMixer(nm.name, nm.picks, names, cfg.mixers.map(function (m) { return m.id; }))); }).then(function () {
             if (!self.err) self.nm = { open: false, name: "", picks: [], err: "" };
           });
         },
@@ -238,7 +317,7 @@
           var self = this;
           if (self.delId !== m.id) { self.delId = m.id; return; }
           self.delId = "";
-          this.write(function (cfg) { dropMixer(cfg, m.id); });
+          this.writeNow(function (cfg) { dropMixer(cfg, m.id); });
         },
         get trUrlShown() { return this.tr.mode === "remote" || this.tr.mode === "auto"; },
         langName: function (l) {

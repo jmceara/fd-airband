@@ -195,6 +195,12 @@ func (c *Config) Validate() error {
 		}
 	}
 	validateDisplay(v, c.Display)
+	if n := c.ListenPage.Columns; n != 0 && n != 2 && n != 3 {
+		v.add("listen_page.columns", "must be 0 (automatic), 2 or 3")
+	}
+	if p := c.ListenPage.Phone; p != "" && p != PhoneCards && p != PhoneList {
+		v.add("listen_page.phone", "must be %q or %q", PhoneCards, PhoneList)
+	}
 
 	if c.Scan.DwellMs < 20 || c.Scan.DwellMs > 10000 {
 		v.add("scan.dwell_ms", "must be within 20..10000")

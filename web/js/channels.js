@@ -378,7 +378,7 @@
     });
   }
 
-  // edit opens the channel's form on the Channels tab (the pencil on every card, row and tile).
+  // edit opens the channel's form on the Channels tab (the pencil on every card and row).
   function editChannel(id) {
     if (!S.byId[id]) return;
     AB.channelDraft = { hz: null, dev: null, channel: id };

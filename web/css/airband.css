@@ -105,7 +105,14 @@ body.advanced .adv-hide{display:none}
 .cal-bar input[type=text]{min-width:0;padding:3px 6px;background:#0b1222;color:#c8d4ee;border:1px solid #2a3756;border-radius:4px;font:inherit}
 
 /* channel cards */
-.grid-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;margin-top:12px}
+/* Listen: the channel cards below the waterfall, 3 / 2 / 1 columns by the width of their box (Settings > Listen page can
+   fix 2 or 3; a phone always has one) */
+.listen-cards{container:listen / inline-size}
+.grid-ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@container listen (max-width:980px){.grid-ch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grid-ch.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid-ch.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container listen (max-width:520px){.grid-ch,.grid-ch.cols-2,.grid-ch.cols-3{grid-template-columns:minmax(0,1fr)}}
 .ch{padding:12px;display:flex;flex-direction:column;gap:8px;border-radius:var(--radius-lg);background:var(--surface);border:1px solid var(--border);transition:border-color .15s,box-shadow .15s}
 .ch.open{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
 .ch-top{display:flex;align-items:center;gap:8px}
@@ -119,7 +126,6 @@ body.advanced .adv-hide{display:none}
 .ch-act{display:inline-flex;gap:4px;margin-left:auto;flex:none}
 .ch-act .btn.icon{padding:4px 6px;line-height:0}
 td .ch-act{margin-left:0}
-.phone .big .tile .ch-act{align-self:center}
 .ch-top .star{color:var(--warn);font-size:14px}
 .ch-freq{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:.3px}
 .ch-freq small{font-size:11px;color:var(--text3);font-family:var(--font);font-weight:500;margin-left:6px}
@@ -183,10 +189,6 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .step .n{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#04161a;display:grid;place-items:center;font-weight:700;margin-bottom:8px}
 .phone{width:min(360px,100%);margin:0 auto;border:10px solid #111;border-radius:34px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow)}
 .phone .ph-h{padding:12px 14px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;font-weight:700}
-.phone .big{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
-.phone .big button{padding:16px 8px;border-radius:14px;border:1px solid var(--border);background:var(--surface);text-align:left;cursor:pointer}
-.phone .big button .f{font-family:var(--mono);font-size:17px;font-weight:600;display:block}
-.phone .big button.open{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
 .phone .now{margin:0 12px 12px;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
 .phone .ctrl{display:flex;justify-content:space-around;padding:6px 12px 16px}
 .phone .ctrl button{width:56px;height:56px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);font-size:20px;cursor:pointer}
@@ -217,12 +219,6 @@ body.embed main{padding-block:12px 16px}
 .scanner{display:none}
 .two.single{grid-template-columns:minmax(0,1fr)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:10px 16px;border-radius:var(--radius-lg);background:var(--surface);border:1px solid var(--success);box-shadow:0 6px 20px rgba(0,0,0,.25)}
-.phone .big .tile{display:flex;flex-direction:column;gap:4px;min-width:0}
-.phone .big .tile .tune{flex:1}
-.phone .big .tile .solo{padding:5px 8px;border-radius:10px;font-size:12.5px;text-align:center;background:var(--surface2)}
-.phone .big .tile .solo[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.phone .big button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.phone .big button.open[aria-pressed="true"]{border-color:var(--success);box-shadow:0 0 0 1px var(--success) inset}
 .toggle input:disabled + .tr{opacity:.6;cursor:not-allowed}
 .toggle:has(input:disabled){cursor:not-allowed}
 /* an option with a short visible hint under it (Settings, channel editor): the hint lines up with the text after the switch */
@@ -257,19 +253,19 @@ body.embed main{padding-block:12px 16px}
   #p-listen{display:flex;flex-direction:column;gap:12px}
   .scanner{display:flex}
   .scanner.phone{width:100%;border:0;border-radius:var(--radius-lg);box-shadow:none;flex-direction:column;gap:12px;background:transparent}
-  #p-listen .plan,#p-listen .listen-cards{display:none}
+  /* layout A (cards, the default) keeps the cards under the Scanner; layout B (ph-list) shows the compact list instead */
+  #p-listen .plan,#p-listen.ph-list .listen-cards{display:none}
+  #p-listen:not(.ph-list) .scanner .clist,#p-listen:not(.ph-list) .scanner .clist-hint{display:none!important}
   #p-listen > .spec-wrap{order:-1;margin:0}
   #p-listen.no-spec > .spec-wrap{display:none}
   .spec-bar{padding:6px 8px;min-height:0}
   .spec-bar .adv,.spec-bar .adv-hide,.spec-bar .sp{display:none!important}
-  .panels{--spec-h:96px;--wf-h:104px}
+  /* a phone keeps the plots compact whatever height the corner handle saved for wide screens */
+  .panels{--spec-h:96px!important;--wf-h:150px!important}
   .phone .ph-h{flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
   .phone .ph-spec{margin-left:auto}
   .phone .ph-title{display:none}
   .phone .now{margin:0;padding:12px}
-  .phone .big{gap:10px;padding:0}
-  .phone .big button{padding:10px}
-  .phone .big button .f{font-size:16px}
   .phone .ctrl{justify-content:center;gap:24px;padding:0 0 8px}
   .phone .ctrl button{width:44px;height:44px;font-size:17px}
   .phone .ph-note{margin:0}
@@ -315,3 +311,30 @@ dialog.modal .foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14
 .tile.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface2));box-shadow:0 0 0 1px var(--accent) inset}
 .rec-box{border:1px solid color-mix(in srgb,var(--success) 50%,var(--border));background:color-mix(in srgb,var(--success) 10%,transparent);border-radius:var(--radius);padding:9px 12px;margin-bottom:10px;font-size:13px}
 dialog.modal .card-b{font-size:13px}
+/* the phone's compact list (layout B) and its bottom sheet */
+.clist{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);overflow:hidden}
+.crow{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 0;border-bottom:1px solid var(--border)}
+.crow:last-child{border-bottom:0}
+.crow.talk{background:color-mix(in srgb,var(--success) 8%,transparent)}
+.crow.emg{box-shadow:inset 3px 0 0 var(--danger)}
+.crow.on .nm{color:var(--accent)}
+.crow-main{flex:1;min-width:0;display:grid;grid-template-columns:12px minmax(0,1fr) 48px;gap:4px 10px;align-items:center;padding:9px 0 9px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.crow.talk .led{background:var(--success);box-shadow:0 0 8px var(--success)}
+.crow-txt{display:flex;flex-direction:column;min-width:0}
+.crow .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow .nm .star{color:var(--warn)}
+.crow .fq{font-family:var(--mono);font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow .last{font-family:var(--font, inherit);font-size:11px;color:var(--text3)}
+.crow .meter{margin:0}
+.sheet-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--surface);border-top:1px solid var(--border);border-radius:18px 18px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.45);max-height:80vh;overflow:auto}
+.sheet .grab{width:42px;height:5px;border-radius:3px;background:var(--border);margin:2px auto 4px}
+.sheet .big-f{font-family:var(--mono);font-size:28px;font-weight:700}
+.sheet .big-f small{font-size:12px;color:var(--text3);font-family:inherit;font-weight:500}
+.sheet .led.on{background:var(--success);box-shadow:0 0 8px var(--success)}
+.sheet .star{color:var(--warn)}
+.sheet-ctl .btn{flex:1}
+.sheet input[type=range]{width:100%}
+.sheet .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}
+.sheet .kv dt{color:var(--text2)}
+.sheet .kv dd{margin:0}

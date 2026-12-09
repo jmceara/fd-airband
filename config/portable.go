@@ -55,6 +55,7 @@ type PortableSettings struct {
 	Scan          *Scan          `json:"scan,omitempty"`
 	Watch         *WatchSettings `json:"watch,omitempty"`
 	Display       *Display       `json:"display,omitempty"`
+	ListenPage    *ListenPage    `json:"listen_page,omitempty"`
 	Transcription *Transcription `json:"transcription,omitempty"`
 	Station       *Station       `json:"station,omitempty"`
 }
@@ -122,7 +123,7 @@ func ExportPortable(c *Config, sections []string, now time.Time) (*Portable, []I
 		case SectionDevices:
 			p.Devices = slices.Clone(c.Devices)
 		case SectionSettings:
-			st := &PortableSettings{Audio: &c.Audio, Scan: &c.Scan, Watch: &c.Watch, Display: &c.Display, Station: c.Station}
+			st := &PortableSettings{Audio: &c.Audio, Scan: &c.Scan, Watch: &c.Watch, Display: &c.Display, ListenPage: &c.ListenPage, Station: c.Station}
 			tr := c.Transcription
 			tr.Binary = "" // a program path belongs to one machine
 			st.Transcription = &tr
@@ -384,6 +385,7 @@ func (c *Config) mergeSettings(s *PortableSettings, remap map[string]string, rep
 	part("scan", c.Scan, s.Scan, func() { c.Scan = *s.Scan })
 	part("watch", c.Watch, s.Watch, func() { c.Watch = *s.Watch })
 	part("display", c.Display, s.Display, func() { c.Display = *s.Display })
+	part("listen_page", c.ListenPage, s.ListenPage, func() { c.ListenPage = *s.ListenPage })
 	if s.Station != nil {
 		part("station", c.Station, s.Station, func() { st := *s.Station; c.Station = &st })
 	}
@@ -414,6 +416,8 @@ func isNilPtr(v any) bool {
 	case *WatchSettings:
 		return x == nil
 	case *Display:
+		return x == nil
+	case *ListenPage:
 		return x == nil
 	case *Station:
 		return x == nil

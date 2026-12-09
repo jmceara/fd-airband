@@ -6,6 +6,8 @@
  *   AB.counters.path(range, series)  the API address of a period (pure)
  *   AB.counters.canReset(typed)      true only for the typed word RESET
  *   AB.counters.reset(fam, typed)    POST counters/reset, refused in the page unless typed is RESET
+ *   AB.counters.ask(fam)             opens the reset dialog of a family ("all" = every one); also used by Settings >
+ *                                    Data and danger zone (the dialog lives outside the tabs for that)
  *   AB.counters.buckets(range)       the steps of the chart of a period: [{t (ms), label}] (pure)
  *   AB.counters.bars(series, range)  the bars of the chart: [{label, n, title}] (pure)
  *   AB.counters.body(c, names)       the totals, the channel rows and the noise boxes of an answer (pure)
@@ -238,6 +240,7 @@
 
   // the reset dialog: the button stays off until RESET is typed
   function ask(fam) {
+    wireDialog();
     var all = fam === "all", name = all ? "" : t(FAM_KEYS[fam]);
     dlgFam = fam;
     $("cntDlgTitle").textContent = all ? t("cnt.dlg_title_all") : t("cnt.dlg_title", { f: name });
@@ -249,7 +252,10 @@
     $("cntDlgType").focus();
   }
 
-  function wire() {
+  var dialogWired = false;
+  function wireDialog() {
+    if (dialogWired || !$("cntDlg")) return;
+    dialogWired = true;
     $("cntDlgType").addEventListener("input", function () { $("cntDlgYes").disabled = !canReset(this.value); });
     $("cntDlgNo").addEventListener("click", function () { $("cntDlg").close(); });
     $("cntDlgYes").addEventListener("click", function () {
@@ -258,15 +264,20 @@
       AB.counters.reset(dlgFam, $("cntDlgType").value).then(function () {
         $("cntDlg").close();
         toast(t("cnt.done"));
-        period.redraw();
-        load();
+        if (period) { period.redraw(); load(); }
       }, function () { b.disabled = false; toast(t("cnt.failed")); });
     });
+  }
+
+  function wire() {
+    wireDialog();
     $("cntCard").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-reset]");
       if (b) ask(b.getAttribute("data-reset"));
     });
   }
+
+  AB.counters.ask = ask;
 
   d.addEventListener("DOMContentLoaded", function () {
     if (!AB.app || !AB.app.onTab) return;

@@ -6,7 +6,11 @@
  * somewhere else a second ago is not lost, only the field being edited is touched. A failed save answers with the server's
  * per-field messages.
  *
- *   AB.config.update(fn)    GET config -> fn(cfg) (mutates; return false to skip the write) -> PUT config; resolves with the saved cfg
+ *   AB.config.update(fn, o) GET config -> fn(cfg) (mutates; return false to skip the write) -> PUT config; resolves with the saved cfg.
+ *                           o.persist === false applies the document without writing the file (PUT config?persist=0: the
+ *                           settings page's Apply; a restart, AB.config.revert() or the next saving update ends it)
+ *   AB.config.revert()      POST config/revert: back to the saved document (Cancel after Apply); resolves with it
+ *   AB.config.unsaved()     true while the document in force was applied and not saved (the last answer's "unsaved")
  *   AB.config.get()         GET config; resolves with the document
  *   AB.config.message(err)  one line with the server's field messages (or the error text)
  *   AB.config.*             pure helpers (tested in web_test.go): recordings, emergency, watches, transcription, mixers, claim, remote URL
@@ -18,15 +22,23 @@
   var EMERGENCY_HZ = 121500000;
   var REMOTE = { "rtl_tcp": "rtltcp", "spyserver": "spyserver", "soapy": "soapy", "sdrpp": "sdrpp" };
 
-  function get() {
-    return AB.api.get("config").then(function (r) { return r.config; });
+  var unsavedNow = false;
+  // took: every answer of the config routes says whether the document in force is saved, and carries the Listen layout
+  function took(r) {
+    unsavedNow = !!r.unsaved;
+    if (AB.app && AB.app.listenPage) AB.app.listenPage(r.config && r.config.listen_page);
+    return r.config;
   }
-  function update(fn) {
+  function get() {
+    return AB.api.get("config").then(took);
+  }
+  function update(fn, o) {
     return get().then(function (c) {
       if (fn(c) === false) return c;
-      return AB.api.put("config", c).then(function (r) { return r.config; });
+      return AB.api.put(o && o.persist === false ? "config?persist=0" : "config", c).then(took);
     });
   }
+  function revert() { return AB.api.post("config/revert").then(took); }
   function message(e) {
     if (e && e.fields && e.fields.length) return e.fields.map(function (x) { return x.path + ": " + x.msg; }).join("; ");
     return (e && e.message) || "";
@@ -233,7 +245,7 @@
   function gainOfSlider(v) { return Math.round((Math.max(0, Math.min(100, +v || 0)) - 100) * 0.3 * 10) / 10; }
 
   AB.config = {
-    get: get, update: update, message: message,
+    get: get, update: update, revert: revert, unsaved: function () { return unsavedNow; }, message: message,
     remoteDevice: remoteDevice, claimDevice: claimDevice, sameUnit: sameUnit,
     fileOutputs: fileOutputs, recordings: recordings, applyRecordings: applyRecordings, setRecorded: setRecorded,
     emergencyOn: emergencyOn, setEmergency: setEmergency, EMERGENCY_HZ: EMERGENCY_HZ,

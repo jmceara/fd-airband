@@ -55,7 +55,7 @@ a mudança.
 **Ouvir, gravar, compartilhar**
 
 - **Escuta no navegador** com espectro e waterfall ao vivo, volume por canal, solo exclusivo, prioridade
-  com atenuação dos demais, layout para celular e som que continua com a tela do celular apagada ou o navegador em segundo plano
+  com atenuação dos demais, layout para celular (cartões ou lista compacta com folha de baixo), Configurações com Aplicar / Salvar / Cancelar e som que continua com a tela do celular apagada ou o navegador em segundo plano
   (o receptor mistura os canais e o celular toca como uma rádio).
 - **Várias saídas** com escolha de canais e mixers: gravação (WAV, Opus, MP3), Icecast com etiquetas de
   canal e contagem de ouvintes, placa de som, UDP e comando externo.

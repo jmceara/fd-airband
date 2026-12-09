@@ -83,7 +83,11 @@ choose another channel to hear it too.
 
 - **On a phone:** play (▶) starts every enabled channel (at most 16) and pause stops them all; tap one channel to hear
   only it. The sound keeps playing with the screen off, a few seconds behind the air (Settings, "Keep playing with the
-  screen off").
+  screen off"). Settings > Listen page > "Layout on a phone" picks **Cards** (default: the same cards as on a wide
+  screen, one per row) or **Compact list** (one line per channel; tapping it opens a sheet from the bottom with Listen,
+  Solo, the volume, the last activity, Edit and Delete).
+- **Channel columns:** below the waterfall the channel cards take 3 columns on a wide screen, 2 on a medium one and 1 on
+  a phone, by the width of the page itself. Settings > Listen page > "Channel columns on wide screens" can fix 2 or 3.
 - **Listen:** spectrum, waterfall and channel cards. Tap the speaker to hear a channel in the browser;
   *Solo* keeps only that one. A priority channel (★) lowers the others while it talks. Click the spectrum
   for details; right-click to add a channel there. One band is shown at a time, as tall as the screen
@@ -126,7 +130,14 @@ choose another channel to hear it too.
   slow drift measured on the strong transmissions, at most 2 PPM a day).
 - **Outputs:** create recordings, Icecast streams, sound card, UDP or command outputs, and tick which
   channels each one receives.
-- **Settings:** retention, browser audio quality, waterfall options, emergency channel, mixers and voice transcription
+- **Settings:** one panel per area, picked on the left (a row of buttons on a narrow screen), with a search box that
+  finds a setting by its name or its help text. A bar at the bottom says whether there are changes: *No pending
+  changes*, *Changed, not applied yet* or *Applied, not saved*. **Apply** uses the changes now without saving them (a
+  restart goes back to the saved settings), **Save** applies and keeps them, **Cancel** undoes everything since the last
+  save. Mixers, the waterfall options, the copy to another machine and the counter resets act at once, as before.
+  *Data and danger zone* resets the Activity counters (totals, per channel, noise floor, or all of them; each asks you to
+  type RESET).
+  The areas: retention, browser audio quality, waterfall options, emergency channel, mixers and voice transcription
   (where it runs, language, channels, alert words; a line shows whether it is ready, transcribing or paused because
   reception needs the processor). Transcripts appear under the channel name in **Activity**, where you can search the
   text and show only the transmissions that have text. When a transcript contains an alert word (MAYDAY and PAN PAN

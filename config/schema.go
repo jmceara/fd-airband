@@ -36,6 +36,8 @@ type Config struct {
 	Transcription Transcription `json:"transcription"`
 	Watch         WatchSettings `json:"watch"`
 	Display       Display       `json:"display,omitzero"`
+	// ListenPage holds how the web interface lays out the Listen page (absent = automatic columns, cards on a phone).
+	ListenPage ListenPage `json:"listen_page,omitzero"`
 	// Station is where the antenna is: the centre of the nearby-airport suggestions (GET suggest). Absent = the
 	// host's station position, when the host gives one (the standalone receiver asks for it in the assistant).
 	Station *Station `json:"station,omitempty"`
@@ -477,6 +479,23 @@ type Display = plotkit.Display
 const (
 	LevelsAuto   = plotkit.LevelsAuto
 	LevelsManual = plotkit.LevelsManual
+)
+
+// ListenPage holds how the Listen page of the web interface lays the channels out, kept in the configuration so
+// that every browser shows the same page. Nothing in the receiver reads it.
+type ListenPage struct {
+	// Columns of channel cards under the waterfall on a wide screen: 0 = 3, 2 or 1 by the width; 2 or 3 = always
+	// that many (one on a phone).
+	Columns int `json:"columns,omitempty"`
+	// Phone is the layout on a phone: "" or "cards" = the channel cards; "list" = a compact list whose rows open a
+	// bottom sheet with the controls.
+	Phone string `json:"phone,omitempty"`
+}
+
+// Phone layouts of ListenPage.
+const (
+	PhoneCards = "cards"
+	PhoneList  = "list"
 )
 
 // Web configures the standalone web server (ignored when embedded in the host).

@@ -42,6 +42,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `watch` | object | see below | The automatic watches: emergency alerts, aircraft nearby, IQ snippets. |
 | `display` | object | absent = automatic | How the web interface draws the spectrum and the waterfall (see below). |
 | `station` | object | absent | Where the antenna is, `{"lat","lon","radius_km"?}` in decimal degrees (`lat` `-90..90`, `lon` `-180..180`, `radius_km` `0..300`, 0 or absent = 50 km): the centre of the nearby-airport suggestions. Absent = the host application's station position, when it gives one. Written by "Use this position" in the suggestions panel. |
+| `listen_page` | object | absent = automatic | Layout of the Listen page, read only by the web interface: `columns` (`0` = 3, 2 or 1 by the page width; `2` or `3` fixes the number on wide screens) and `phone` (`"cards"`, the default, or `"list"`: a compact list with a bottom sheet). Written by Settings > Listen page. |
 | `web` | object | see below | Standalone web server and login (ignored when embedded). |
 
 ## `audio`

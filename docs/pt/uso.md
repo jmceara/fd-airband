@@ -84,7 +84,12 @@ escolha outro canal para ouvi-lo também.
 
 - **No celular:** o ▶ liga todos os canais habilitados (no máximo 16) e o pause desliga todos; toque em um canal para
   ouvir só ele. O som continua com a tela apagada, alguns segundos atrás do ar (Configurações, "Continuar tocando com a
-  tela apagada").
+  tela apagada"). Configurações > Página Ouvir > "Layout no celular" escolhe **Cartões** (padrão: os mesmos cartões da
+  tela larga, um por linha) ou **Lista compacta** (uma linha por canal; ao tocar, abre uma folha de baixo com Ouvir,
+  Solo, o volume, a última atividade, Editar e Excluir).
+- **Colunas de canais:** abaixo da cascata os cartões dos canais ocupam 3 colunas numa tela larga, 2 numa média e 1 no
+  celular, pela largura da própria página. Configurações > Página Ouvir > "Colunas de canais em telas largas" pode fixar
+  2 ou 3.
 - **Ouvir:** espectro, waterfall e cartões dos canais. Toque no alto-falante para ouvir um canal no
   navegador; *Solo* deixa só ele. Um canal prioritário (★) abaixa os outros enquanto fala. Clique no
   espectro para ver detalhes; clique com o botão direito para criar um canal ali. Uma banda aparece por
@@ -127,7 +132,14 @@ escolha outro canal para ouvi-lo também.
   máximo 2 PPM por dia).
 - **Saídas:** crie gravações, transmissões Icecast, placa de som, UDP ou comando, e marque os canais que
   cada uma recebe.
-- **Ajustes:** retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência, mixers e
+- **Ajustes:** um painel por área, escolhido à esquerda (uma fileira de botões em tela estreita), com uma busca que
+  acha a configuração pelo nome ou pelo texto de ajuda. Uma barra embaixo diz se há alterações: *Nenhuma alteração
+  pendente*, *Alterado, ainda não aplicado* ou *Aplicado, não salvo*. **Aplicar** usa as alterações agora sem guardá-las
+  (ao reiniciar volta às configurações salvas), **Salvar** aplica e guarda, **Cancelar** desfaz tudo desde o último
+  salvar. Mixers, opções do waterfall, a cópia para outra máquina e o zerar dos contadores agem na hora, como antes.
+  *Dados e zona de perigo* zera os contadores da Atividade (totais, por canal, piso de ruído ou todos; cada um pede que
+  você digite RESET).
+  As áreas: retenção, qualidade do áudio no navegador, opções do waterfall, canal de emergência, mixers e
   transcrição de voz (onde roda, idioma, canais, palavras de alerta; uma linha diz se está pronta, transcrevendo ou em
   pausa porque a recepção precisa do processador). O texto aparece embaixo do nome do canal na **Atividade**, onde
   dá para buscar no texto e mostrar só as transmissões que têm texto. Quando uma transcrição contém uma palavra de

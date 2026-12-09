@@ -1,7 +1,8 @@
-/* Airband UI: the phone layout, the design's "Celular" screen: below about 560 px the Listen tab shows a "Scanner" instead of
- * the spectrum and the cards: who is talking now, one big button per channel (a tap listens to it in the browser), and the
- * previous / pause / next buttons. Each channel tile has its own Solo button. The same page, no other URL: CSS (@media max-width 560px) swaps the two, this component only
- * keeps the view state.
+/* Airband UI: the phone layout: below about 560 px the Listen tab shows a "Scanner" above the channels: who is talking now
+ * and the previous / pause / next buttons. Under it come the channels in the layout chosen in Settings > Listen page:
+ * the cards (layout A, the default: the same cards as a wide screen, one column) or a compact list (layout B) whose rows
+ * open a bottom sheet with the controls (listen, solo, volume, details, edit, delete). The same page, no other URL: CSS
+ * (@media max-width 560px and the section's ph-list class) swaps them, this component only keeps the view state.
  *
  *   AB.scanner.step(ids, current, dir)   the channel the previous / next button moves to (wraps around)
  *   AB.scanner.now(cards)                the card shown as "Talking now" (the first channel with its squelch open, else null)
@@ -36,7 +37,7 @@
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abScanner", function () {
       return {
-        items: [], tick: 0,
+        items: [], tick: 0, sheet: "",
         init: function () {
           var self = this;
           AB.channels.onChange(function () { self.sync(); });
@@ -45,12 +46,15 @@
         },
         sync: function () {
           var next = AB.channels.cards();
-          next.forEach(function (c) { c.listening = AB.mixer.listening(c.id); c.solo = AB.mixer.solo(c.id); });
+          next.forEach(function (c) { c.listening = AB.mixer.listening(c.id); c.solo = AB.mixer.solo(c.id); c.vol = AB.mixer.volume ? AB.mixer.volume(c.id) : 100; });
           var same = next.length === this.items.length;
           for (var i = 0; same && i < next.length; i++) {
             var a = next[i], b = this.items[i];
             if (a.id !== b.id) same = false;
-            else { b.open = a.open; b.listening = a.listening; b.solo = a.solo; b.meter = a.meter; b.freq = a.freq; b.name = a.name; }
+            else {
+              b.open = a.open; b.listening = a.listening; b.solo = a.solo; b.meter = a.meter; b.freq = a.freq; b.name = a.name;
+              b.last = a.last; b.status = a.status; b.prio = a.prio; b.emg = a.emg; b.vol = a.vol; b.sqText = a.sqText; b.noise = a.noise; b.unit = a.unit;
+            }
           }
           if (!same) this.items = next;
           this.tick++;
@@ -69,6 +73,11 @@
         get nowMeter() { return this.talking ? this.talking.meter : 4; },
         get anyListening() { void this.tick; return this.items.some(function (c) { return c.listening; }); },
         tap: function (c) { AB.mixer.toggle(c.id); },
+        // the bottom sheet of the compact list (layout B): one channel's controls
+        get sheetCh() { void this.tick; var id = this.sheet; return this.items.filter(function (c) { return c.id === id; })[0] || null; },
+        openSheet: function (c) { this.sheet = c.id; },
+        closeSheet: function () { this.sheet = ""; },
+        setVol: function (c, v) { AB.mixer.setVolume(c.id, v); },
         toggleSolo: function (c) { AB.mixer.setSolo(c.id, !AB.mixer.solo(c.id)); },
         // previous / next: the listening moves to the neighbouring channel (one at a time, like a scanner's keys)
         move: function (dir) {
@@ -77,7 +86,7 @@
           AB.mixer.stopAll();
           AB.mixer.setListening(to, true);
         },
-        // pause stops all the browser audio; play starts every channel (one channel alone: tap its tile)
+        // pause stops all the browser audio; play starts every channel (one channel alone: tap its row or card)
         pause: function () {
           if (this.anyListening) AB.mixer.stopAll();
           else AB.mixer.setMany(AB.scanner.startIds(this.items));

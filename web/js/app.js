@@ -10,6 +10,8 @@
  *   AB.app.show(name)     switches tab
  *   AB.app.advanced()     true while Advanced mode is on
  *   AB.app.tab()          name of the tab shown (live sockets run only on "listen")
+ *   AB.app.listenPage(lp) the Listen page layout of the configuration (listen_page): channel columns on a wide screen
+ *                         (0 = by width, 2, 3) and the phone layout ("list" = compact list + bottom sheet, else cards)
  *   AB.app.signedIn()     true while the app (not the login screen) is shown; "ab:session" fires on the
  *                         document when the login screen takes over (live sockets close themselves)
  *   embed mode            ?embed=1 hides the header (the host page provides its own); ?theme=light|dark
@@ -36,6 +38,7 @@
   var st = {
     tab: "listen", adv: false, embed: false, view: "boot", loginMode: "login",
     statusCls: "", statusText: "", shareNote: "", shareRed: false, cpuShown: false, cpuText: "", logoutShown: false, i18n: 0, wizard: false, phSpec: true,
+    listenCols: 0, phoneList: false,
     show: function (name) { show(name); },
     tabKey: function (e) { tabKey(e); },
     togglePhSpec: function () { st.phSpec = !st.phSpec; AB.lsSet("ab-ph-spec", st.phSpec ? "1" : "0"); },
@@ -230,7 +233,13 @@
       setPill("", AB.t("status.connecting"));
       show(firstTab());
       poll();
+      if (AB.config) AB.config.get().then(null, function () { /* offline: the default layout stays */ });
     }
+  }
+  function listenPage(lp) {
+    lp = lp || {};
+    st.listenCols = lp.columns === 2 || lp.columns === 3 ? lp.columns : 0;
+    st.phoneList = lp.phone === "list";
   }
 
   // checkAuth asks GET auth and shows the login screen or the app. When the server cannot be reached the app
@@ -267,6 +276,7 @@
     advanced: function () { return !!st.adv; },
     tab: function () { return st.tab; },
     signedIn: function () { return inApp; },
+    listenPage: listenPage,
     login: login
   };
 
