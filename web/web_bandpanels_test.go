@@ -71,6 +71,15 @@ step();
 out.fixed = [SP.panels().length, SP.panels()[0].root.classList.contains("single"), SP.panels()[0].key, els.panels.children.length];
 out.fixedSize = [els.panels.style.props["--spec-h"], els.panels.style.props["--wf-h"]];
 out.fixedTabs = els.bandTabs.hidden;
+// the operator's own waterfall height (the corner grip) wins over the default, within its limits; 0 = the default again
+let heightSaved = 0;
+SP.onWaterfallHeight((px) => { heightSaved = px; });
+SP.setWaterfallHeight(400);
+const h1 = els.panels.style.props["--wf-h"];
+SP.setWaterfallHeight(5000);
+const h2 = els.panels.style.props["--wf-h"];
+SP.setWaterfallHeight(0);
+out.resized = [h1, h2, els.panels.style.props["--wf-h"], heightSaved, SP.waterfallHeight()];
 
 // 2. the dongle scans: one panel per band, lowest first, each with the frames of its own band only
 statusHook({ engine: { devices: [{ id: "d1", state: "running", mode: "scan" }], channels: [] } });
@@ -128,14 +137,15 @@ func TestBandPanelsRouteFramesAndHandleClicks(t *testing.T) {
 	got := runNode(t, bandPanelsScript)
 	expect(t, got, map[string]any{
 		"fixed":       []any{1, true, "118000/2048", 1},
-		"fixedSize":   []any{"294px", "546px"},
+		"fixedSize":   []any{"294px", "280px"},
+		"resized":     []any{"400px", "1400px", "280px", 0, 0},
 		"fixedTabs":   true,
 		"socket":      "ws/spectrum?device=d1&width=448&fps=15",
 		"panels":      []any{3, []any{"118000/2048", "124000/2048", "131000/2048"}, []any{false, false, false}},
 		"routed":      []any{[]any{118000000, 30}, []any{124000000, 55}, []any{131000000, 77}},
 		"routedAgain": []any{30, 55, 90},
 		"shown":       []any{"118000/2048", []any{false, true, true}, []any{"118000/2048"}},
-		"size":        []any{4, "294px", "546px"},
+		"size":        []any{4, "294px", "280px"},
 		"leftClick":   []any{[]any{}, true, true, "block", true},
 		"rightClick":  []any{true, false, 2, true, []any{}},
 		"calibrate":   []any{true, true, true, []any{}},

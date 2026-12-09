@@ -228,6 +228,7 @@ Settings > Waterfall ("Manual levels") and by the sliders beside the spectrum an
 | `spectrum_range_db` | int | `90` | `20..140` | Height of the spectrum, dB. |
 | `waterfall_min_db` | int | `-95` | `-160..0` | Level painted darkest, dBFS. |
 | `waterfall_max_db` | int | `-45` | `-160..0`, at least 10 above `waterfall_min_db` | Level painted brightest, dBFS. |
+| `waterfall_height_px` | int | absent | `80..1400` | Height of the waterfall, set by dragging its bottom-right corner; absent = the page default (280 px). |
 
 ## `web`
 
