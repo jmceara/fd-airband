@@ -61,6 +61,13 @@ dongles escondidos mantêm as configurações salvas). Para apagar as configura�
 desconectado, use **Remover configuração** (duas vezes para confirmar); se você o conectar de novo, ele
 aparece como um dongle novo.
 
+Nada é digitado nesta aba. O cartão **Encontrados neste computador**, no topo, conta os dispositivos e tem
+**Atualizar**, que procura de novo um dongle que acabou de ser conectado. Um dongle que está com outro
+programa (ou com o outro receptor da aplicação hospedeira) nunca é tomado: o botão **Usar no Airband…**
+abre um diálogo que recomenda um dongle livre pelo nome, com um botão **Usar este**. Um receptor remoto é
+adicionado escolhendo primeiro o tipo (rtl_tcp, SpyServer, SoapyRemote, servidor SDR++); só então o
+endereço é pedido, só host e porta, e o esquema é escrito para você.
+
 
 ### Adicionar canais e Solo
 
@@ -107,8 +114,8 @@ escolha outro canal para ouvi-lo também.
   quem pode ter falado, nunca uma confirmação. A posição do canal (latitude, longitude, raio) fica nas
   configurações avançadas dele; sem ela, vale a posição da estação.
 - **Dispositivos:** ganho, correção de frequência, correção de IQ e, quando houver suporte, a alimentação
-  da antena (bias-tee). **Leia o aviso de responsabilidade antes de ligá-la.** Receptores `rtl_tcp` são
-  adicionados aqui. "Calibrar numa portadora conhecida" mede o erro de frequência do dongle: clique com o
+  da antena (bias-tee). **Leia o aviso de responsabilidade antes de ligá-la.** Receptores remotos são
+  adicionados aqui (primeiro o tipo, depois o endereço). "Calibrar numa portadora conhecida" mede o erro de frequência do dongle: clique com o
   botão direito (no espectro) na portadora de uma estação cuja frequência você conhece, como um ATIS ou
   um VOLMET, escolha "Calibrar nesta portadora", confira a frequência e aperte Medir enquanto ela está no
   ar; "Usar" grava a correção. No modo avançado dois recursos automáticos podem ser desligados, ambos

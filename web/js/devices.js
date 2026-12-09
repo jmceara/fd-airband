@@ -241,14 +241,45 @@
     return "";
   }
 
-  AB.devices = { setEnabled: setEnabled, nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf };
+  // recommend: the free dongle to offer instead of one that is held (a VHF/UHF one first: an HF-only receiver comes last).
+  // Free = found, not held by anyone, not an ambiguous serial, not failing, and not in the configuration. null: none.
+  function recommend(body) {
+    var cfg = body.configured || [];
+    var f = (body.detected || []).filter(function (u) {
+      return !u.external && u.state !== "busy" && u.state !== "lost" && !u.duplicate && !u.err &&
+        !cfg.some(function (x) { return AB.config.sameUnit(x, u); });
+    });
+    return f.filter(function (u) { return u.driver !== "airspyhf"; })[0] || f[0] || null;
+  }
+
+  // REMOTE_TYPES: the receivers reached by an address. The type is chosen first; only then is the address asked for,
+  // and the scheme is written by the page (the operator never types "rtl_tcp://").
+  var REMOTE_TYPES = [
+    { k: "rtltcp", scheme: "rtl_tcp://", ph: "192.0.2.20:1234", name: "rtl_tcp", hint: "dev.rt_rtltcp" },
+    { k: "spyserver", scheme: "spyserver://", ph: "spy.example:5555", name: "SpyServer", hint: "dev.rt_spyserver" },
+    { k: "soapy", scheme: "soapy://remote=", ph: "192.0.2.30", name: "SoapyRemote", hint: "dev.rt_soapy" },
+    { k: "sdrpp", scheme: "sdrpp://", ph: "192.0.2.40:5259", name: "SDR++ server", hint: "dev.rt_sdrpp" }
+  ];
+  function remoteType(k) { return REMOTE_TYPES.filter(function (t) { return t.k === k; })[0] || null; }
+  // remoteUrl: the address the configuration takes for a type and what was typed (a pasted scheme is dropped). "" = none.
+  function remoteUrl(k, addr) {
+    var t = remoteType(k), a = String(addr || "").trim().replace(/^[a-z_+]+:\/\//i, "").replace(/^remote=/i, "");
+    return t && a ? t.scheme + a : "";
+  }
+
+  AB.devices = { setEnabled: setEnabled, nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf,
+    recommend: recommend, REMOTE_TYPES: REMOTE_TYPES, remoteType: remoteType, remoteUrl: remoteUrl };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
 
   /* ---------- Alpine component ---------- */
   d.addEventListener("alpine:init", function () {
     g.Alpine.data("abDevices", function () {
       return {
         scope: scopeGet(),
-        cards: [], cfg: null, loaded: false, timer: 0, rescanning: false, url: "", urlMsg: "", urlErr: "", adding: false,
+        cards: [], cfg: null, loaded: false, timer: 0, rescanning: false, lastScan: "", rtype: "", url: "", urlMsg: "", urlErr: "", adding: false,
         init: function () {
           var self = this;
           AB.app.onTab(function (name) {
@@ -386,24 +417,40 @@
             c.err = AB.t("dev.sn_failed", { msg: (e && e.message) || "" });
           });
         },
+        // rescan asks the device manager to list again; the button says so until the next read shows the result
         rescan: function () {
           var self = this;
           self.rescanning = true;
           AB.api.post("devices/rescan").then(null, function () { /* no device manager: the list stays */ }).then(function () {
-            self.rescanning = false;
-            g.setTimeout(function () { self.load(false); }, 1200);
+            g.setTimeout(function () { self.rescanning = false; self.lastScan = new Date().toLocaleTimeString(); self.load(false); }, 1200);
           });
         },
         get empty() { return this.loaded && !this.cards.length; },
-        // add a remote receiver by URL
+        get foundCount() { return this.cards.filter(function (c) { return c.kind !== "cfg" || !c.remote; }).length; },
+        get rt() { return AB.devices.remoteType(this.rtype); },
+        pickType: function (k) { this.rtype = this.rtype === k ? "" : k; this.url = ""; this.urlMsg = ""; this.urlErr = ""; },
+        // askHeld: a dongle another program holds is never taken; the dialog names a free one to use instead
+        askHeld: function (c) {
+          var self = this, rec = AB.devices.recommend(self.body || {}), owner = c.det.owner || AB.t("dev.other_program");
+          var name = rec ? rec.name || rec.tuner || rec.id : "";
+          var html = "<p>" + esc(AB.t("dev.held_ask", { owner: owner })) + "</p>" + (rec ?
+            '<div class="rec-box"><b>' + esc(AB.t("dev.rec_title", { name: name, serial: rec.serial || "—" })) + '</b><br><span class="small muted">' + esc(AB.t("dev.rec_text")) + "</span></div>" :
+            '<p class="small muted">' + esc(AB.t("dev.rec_none")) + "</p>");
+          AB.ask({ title: AB.t("dev.held_title", { name: c.title }), body: { html: html }, yes: rec ? AB.t("dev.rec_use", { name: name }) : "" }).then(function (a) {
+            if (a !== "yes" || !rec) return;
+            var card = self.cards.filter(function (x) { return x.det && x.det.key === rec.key; })[0];
+            if (card) self.claim(card);
+          });
+        },
+        // add a remote receiver: the type first, then its address (the scheme is written here)
         addRemote: function () {
           var self = this;
           self.urlMsg = ""; self.urlErr = "";
-          var dev = AB.config.remoteDevice(self.url, self.cfg ? self.cfg.devices.map(function (x) { return x.id; }) : []);
+          var dev = AB.config.remoteDevice(AB.devices.remoteUrl(self.rtype, self.url), self.cfg ? self.cfg.devices.map(function (x) { return x.id; }) : []);
           if (!dev) { self.urlErr = AB.t("dev.remote_bad"); return; }
           self.adding = true;
           AB.config.update(function (cfg) { cfg.devices.push(dev); }).then(function (cfg) {
-            self.cfg = cfg; self.adding = false; self.url = ""; self.urlMsg = AB.t("dev.remote_added", { name: dev.id });
+            self.cfg = cfg; self.adding = false; self.url = ""; self.rtype = ""; self.urlMsg = AB.t("dev.remote_added", { name: dev.id });
             self.load(true);
           }, function (e) { self.adding = false; self.urlErr = AB.t("dev.err_save", { msg: AB.config.message(e) }); });
         }

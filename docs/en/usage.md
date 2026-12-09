@@ -60,6 +60,13 @@ dongles* and *Only dongles plugged in now* (the choice is kept in the browser; h
 saved settings). To delete the saved settings of an unplugged dongle, press **Remove configuration**
 (twice to confirm); if you plug it in again it is offered as a new dongle.
 
+Nothing is typed on this tab. The **Found on this computer** card at the top counts the devices and has
+**Refresh**, which looks again for a dongle just plugged in. A dongle held by another program (or by the
+other receiver of the host application) is never taken: its **Use for Airband…** button opens a dialog that
+recommends a free dongle by name, with a **Use it instead** button. A remote receiver is added by choosing
+its type first (rtl_tcp, SpyServer, SoapyRemote, SDR++ server); only then is the address asked for, host and
+port only, and the scheme is written for you.
+
 
 ### Adding channels and Solo
 
@@ -106,7 +113,8 @@ choose another channel to hear it too.
   spoken, never a confirmation. The channel's position (latitude, longitude, radius) is set in its advanced
   settings; without one, the station's position is used.
 - **Devices:** gain, frequency correction, IQ correction and, where supported, the antenna feed
-  (bias-tee). **Read the disclaimer before enabling it.** `rtl_tcp` receivers are added here.
+  (bias-tee). **Read the disclaimer before enabling it.** Remote receivers are added here (type first,
+  then the address).
   "Calibrate on a known carrier" measures the dongle's frequency error: right-click (on the spectrum) the
   carrier of a station whose frequency you know, such as an ATIS or a VOLMET, choose "Calibrate on this
   carrier", check the frequency and press Measure while it is on the air; "Use" writes the correction.
