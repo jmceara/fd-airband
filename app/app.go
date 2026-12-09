@@ -438,3 +438,15 @@ func (r *Receiver) engineDrops() (uint64, float64) {
 	}
 	return drops, load
 }
+
+// ConfiguredDongles lists the local dongles (driver and serial) the configuration uses, so a host can keep another
+// receiver from offering them.
+func (r *Receiver) ConfiguredDongles() []device.ExternalClaim {
+	var out []device.ExternalClaim
+	for _, d := range r.Config().Devices {
+		if d.Enabled && d.Serial != "" {
+			out = append(out, device.ExternalClaim{Driver: d.Driver, Serial: d.Serial, Index: -1})
+		}
+	}
+	return out
+}
