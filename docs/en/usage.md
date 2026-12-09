@@ -73,6 +73,8 @@ port only, and the scheme is written for you.
 The channel form stays hidden until you ask for it: **+ Add channel**, **Edit** on a channel, or a
 right-click on the spectrum. It closes when the channel is saved and a short confirmation is shown.
 
+Every channel (card, phone tile, table row) has a pencil (edit) and a bin (delete). The bin always asks first, naming the channel; nothing is deleted until you answer Delete.
+
 **Solo** (on each channel card, and under each channel on a phone) leaves only that channel playing in
 the browser: every other listening choice is switched off. Press it again to release the solo, or
 choose another channel to hear it too.

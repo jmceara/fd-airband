@@ -116,7 +116,11 @@ body.advanced .adv-hide{display:none}
 .ch.emg-on .led{background:var(--danger);box-shadow:0 0 8px var(--danger)}
 .ch.emg-on .badge-emg{background:var(--danger);color:#fff}
 .ch-name{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch-top .star{margin-left:auto;color:var(--warn);font-size:14px}
+.ch-act{display:inline-flex;gap:4px;margin-left:auto;flex:none}
+.ch-act .btn.icon{padding:4px 6px;line-height:0}
+td .ch-act{margin-left:0}
+.phone .big .tile .ch-act{align-self:center}
+.ch-top .star{color:var(--warn);font-size:14px}
 .ch-freq{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:.3px}
 .ch-freq small{font-size:11px;color:var(--text3);font-family:var(--font);font-weight:500;margin-left:6px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}

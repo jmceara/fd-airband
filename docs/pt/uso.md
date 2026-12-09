@@ -74,6 +74,8 @@ endereço é pedido, só host e porta, e o esquema é escrito para você.
 O formulário de canal fica oculto até ser pedido: **+ Adicionar canal**, **Editar** em um canal ou o
 botão direito no espectro. Ele fecha quando o canal é salvo e aparece uma confirmação curta.
 
+Todo canal (cartão, bloco no celular, linha da tabela) tem um lápis (editar) e uma lixeira (excluir). A lixeira sempre pergunta antes, citando o canal; nada é excluído até você responder Excluir.
+
 **Solo** (em cada cartão de canal e, no celular, abaixo de cada canal) deixa tocando no navegador só
 aquele canal: todas as outras escolhas de escuta são desligadas. Toque de novo para soltar o solo, ou
 escolha outro canal para ouvi-lo também.

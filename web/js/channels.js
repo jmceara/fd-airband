@@ -378,6 +378,29 @@
     });
   }
 
+  // edit opens the channel's form on the Channels tab (the pencil on every card, row and tile).
+  function editChannel(id) {
+    if (!S.byId[id]) return;
+    AB.channelDraft = { hz: null, dev: null, channel: id };
+    AB.app.show("channels");
+    draftHooks.forEach(function (fn) { fn(); });
+  }
+
+  // askRemove is the bin on every channel: the dialog names the channel, and only its "Delete" answer calls the API.
+  // Resolves true when the channel was deleted, false in every other case (cancelled, no dialog, failed).
+  function askRemove(id) {
+    var c = S.byId[id];
+    if (!c) return Promise.resolve(false);
+    var name = c.label || c.id;
+    return AB.ask({ title: AB.t("ask.del_title", { name: name }), body: AB.t("ask.del_text", { name: name, mhz: AB.freq.mhz(c.freq_hz, 3) }), yes: AB.t("ask.delete"), danger: true }).then(function (a) {
+      if (a !== "yes") return false;
+      return remove(id).then(function () { toast(AB.t("edit.deleted")); return true; }, function (e) {
+        toast(AB.t("edit.err_save", { msg: (e && e.message) || "" }));
+        return false;
+      });
+    });
+  }
+
   // draft opens the channel form with hz filled in (a discovery suggestion's Add), on the Channels tab.
   var draftHooks = [];
   function draft(hz) {
@@ -397,7 +420,7 @@
   AB.channels = {
     draft: draft, onDraft: function (fn) { draftHooks.push(fn); }, discoveryRows: discoveryRows,
     cards: cards, planItems: planItems, get: function (id) { return S.byId[id] || null; }, onChange: function (fn) { S.hooks.push(fn); },
-    reload: reload, save: save, remove: remove, recording: function (id) { return !!S.rec[id]; },
+    reload: reload, save: save, remove: remove, edit: editChannel, askRemove: askRemove, recording: function (id) { return !!S.rec[id]; },
     buildChannel: buildChannel, draftOf: draftOf, slugId: slugId, sortChannels: sortChannels, dupNames: dupNames, relTime: relTime, EXAMPLES: EXAMPLES, BW_CHOICES: BW_CHOICES,
     liveOf: function (id) { return S.live[id] || {}; }, list: function () { return S.raw; },
     // loaded: GET channels has answered at least once (before that an empty list does not mean "no channels")
@@ -658,12 +681,9 @@
           }, function (e) { self.busy = false; self.fail(e); });
         },
         remove: function () {
-          var self = this;
-          if (!self.confirmDel) { self.confirmDel = true; return; }
-          var id = self.editing;
-          self.busy = true;
-          AB.channels.remove(id).then(function () { self.busy = false; self.close(); self.msg = AB.t("edit.deleted"); },
-            function (e) { self.busy = false; self.confirmDel = false; self.fail(e); });
+          var self = this, id = self.editing;
+          if (!id || self.busy) return;
+          AB.channels.askRemove(id).then(function (done) { if (done) { self.close(); self.msg = AB.t("edit.deleted"); } });
         },
         // "Import rtl_airband.conf": a dry run first, then the user's confirmation, then the real import
         pickConf: function () { this.$refs.conf.click(); },
