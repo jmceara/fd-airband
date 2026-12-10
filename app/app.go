@@ -242,7 +242,15 @@ func New(o Options) (*Receiver, error) {
 	}
 	mux := http.NewServeMux()
 	mux.Handle(api.Prefix, r.h)
-	mux.Handle("/", web.Handler())
+	mux.Handle("/", web.Protect(web.Handler(), func(req *http.Request) web.Access {
+		switch r.h.Access(req) {
+		case api.AccessSetup:
+			return web.AccessSetup
+		case api.AccessLogin:
+			return web.AccessLogin
+		}
+		return web.AccessOpen
+	}))
 	r.mux = mux
 
 	events, unsub := r.eng.Subscribe(256)

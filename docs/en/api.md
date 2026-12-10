@@ -30,6 +30,7 @@ Every route is under `/api/v1/airband/`; the web interface is served at `/`.
   serialised path: copy, mutate, `ApplyDefaults`, `Validate`, atomic save of `airband.json`, publish,
   apply to the running engine, router, mixers and live hub. If the **apply** step fails after the file
   was saved the request still succeeds (the file is the source of truth) and the failure is logged.
+- **Nothing of the interface is sent without a session** (standalone, login on): a visitor without one gets only a small sign-in page (or the choose-a-password page on first use) at `/`; every other file of the UI answers `401` with no body. The decision is the server's, so there is nothing for a program to read either.
 - **Secrets are write-only.** The Icecast password and the admin password hash never leave the server;
   `GET config` lists which are set in `secrets_set`, and an empty secret in a `PUT` keeps the stored one.
 - Ids (`devices[].id`, `channels[].id`, `mixers[].id`, `outputs[].id`) match `^[a-z0-9][a-z0-9_-]{0,31}$`

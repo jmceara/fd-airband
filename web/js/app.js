@@ -3,7 +3,7 @@
  *
  * Structure and behaviour:
  * tabs with aria-selected, "Advanced mode" as body.advanced remembered per browser. The local UI state
- * (tab, Advanced, login form, status pill) lives in the Alpine store "app" (Alpine for local state only); the
+ * (tab, Advanced, status pill) lives in the Alpine store "app" (Alpine for local state only); the
  * data (GET auth, GET status) is fetched here with plain code and pushed into that store.
  *
  *   AB.app.onTab(fn)      fn(name) runs whenever a tab is shown (also once for the first tab)
@@ -144,41 +144,18 @@
   }
 
   /* ---------- login (standalone) ---------- */
-  function showLogin(m) {
+  // showLogin: the session ended (a logout, an expiry). The page is never the place that asks for the password: the
+  // server answers a visitor without a session with its own sign-in page, so a reload is all it takes.
+  function showLogin() {
     stopPolling();
     d.dispatchEvent(new g.CustomEvent("ab:session"));
-    st.loginMode = m;
-    st.view = "login";
-    st.logoutShown = false;
-    d.dispatchEvent(new g.CustomEvent("ab:login-shown"));
+    g.location.reload();
   }
   function logout() {
     AB.api.post("auth/logout").then(null, function () { /* the cookie is gone either way */ }).then(function () {
       return checkAuth();
     });
   }
-  function byteLen(s) { return new g.TextEncoder().encode(s).length; }
-
-  // login submits the form of the "abLogin" component; it resolves with an error text ("" = signed in).
-  function login(pw, pw2) {
-    var setup = st.loginMode === "setup";
-    if (setup) {
-      var n = byteLen(pw);
-      if (n < 8 || n > 72) return Promise.resolve(AB.t("auth.err_weak"));
-      if (pw !== pw2) return Promise.resolve(AB.t("auth.err_mismatch"));
-    } else if (!pw) {
-      return Promise.resolve(AB.t("auth.err_bad_password"));
-    }
-    return AB.api.post(setup ? "auth/setup" : "auth/login", { password: pw }).then(function () {
-      return checkAuth().then(function () { return ""; });
-    }, function (e) {
-      var key = { bad_password: "auth.err_bad_password", too_many_attempts: "auth.err_throttled",
-        weak_password: "auth.err_weak", already_set: "auth.err_already_set" }[e.code];
-      if (e.code === "already_set") checkAuth();
-      return key ? AB.t(key) : AB.t("auth.err_generic", { msg: e.message });
-    });
-  }
-
   /* ---------- boot ---------- */
   function enterApp() {
     st.view = "app";
@@ -204,7 +181,7 @@
     authRetry = 0;
     return AB.api.get("auth").then(function (a) {
       authState = a;
-      if (a.enabled && (a.setup_required || !a.logged_in)) showLogin(a.setup_required ? "setup" : "login");
+      if (a.enabled && (a.setup_required || !a.logged_in)) showLogin();
       else enterApp();
     }, function () {
       authState = null;
@@ -249,7 +226,6 @@
     tab: function () { return st.tab; },
     signedIn: function () { return inApp; },
     listenPage: listenPage,
-    login: login
   };
 
   // the early, non-reactive part: the look (theme, layout, density), Advanced and embed mode are applied before the
@@ -267,32 +243,6 @@
     // $t("key", {n: 3}): AB.t that re-evaluates when the language has loaded
     g.Alpine.magic("t", function () {
       return function (key, params) { void st.i18n; return AB.t(key, params); };
-    });
-    g.Alpine.data("abLogin", function () {
-      return {
-        pw: "", pw2: "", show: false, err: "", busy: false,
-        get title() { void st.i18n; return AB.t(st.loginMode === "setup" ? "auth.setup_title" : "auth.login_title"); },
-        get hint() { void st.i18n; return AB.t(st.loginMode === "setup" ? "auth.setup_hint" : "auth.login_hint"); },
-        get button() { void st.i18n; return AB.t(st.loginMode === "setup" ? "auth.setup_button" : "auth.login_button"); },
-        get eyeLabel() { void st.i18n; return AB.t(this.show ? "auth.hide_password" : "auth.show_password"); },
-        init: function () {
-          var self = this;
-          d.addEventListener("ab:login-shown", function () {
-            self.pw = ""; self.pw2 = ""; self.err = "";
-            self.$nextTick(function () { self.$refs.pw.focus(); });
-          });
-        },
-        submit: function () {
-          var self = this;
-          if (self.busy) return;
-          self.busy = true;
-          login(self.pw, self.pw2).then(function (msg) {
-            self.err = msg;
-            if (!msg) { self.pw = ""; self.pw2 = ""; }
-            self.busy = false;
-          });
-        }
-      };
     });
   });
 

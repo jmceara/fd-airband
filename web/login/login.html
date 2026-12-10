@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FD Airband</title>
+<link rel="stylesheet" href="_login.css">
+<script src="_login.js" defer></script>
+</head>
+<body data-mode="login">
+<main>
+  <form id="f" autocomplete="on" novalidate>
+    <h1>FD Airband</h1>
+    <h2 id="title"></h2>
+    <p id="text" hidden></p>
+    <label for="pw" id="pwLabel"></label>
+    <input type="password" id="pw" maxlength="72" required autofocus>
+    <label for="pw2" id="pw2Label" hidden></label>
+    <input type="password" id="pw2" maxlength="72" autocomplete="new-password" hidden>
+    <p id="err" role="alert" hidden></p>
+    <button type="submit" id="go"></button>
+  </form>
+</main>
+<noscript><p style="text-align:center">JavaScript is required.</p></noscript>
+</body>
+</html>

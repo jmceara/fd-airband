@@ -9,7 +9,7 @@ Todas as rotas ficam sob `/api/v1/airband/`. No programa independente há login 
 
 JSON com `Content-Type: application/json` e leitura estrita (corpo até 1 MiB). Erros:
 `{"error":"código","message":"texto","fields":[...]}`. Validação que falha responde `422` com o caminho
-JSON de cada problema. Segredos só podem ser escritos.
+JSON de cada problema. Segredos só podem ser escritos. Nada da interface é enviado sem sessão (standalone, login ligado): quem não tem sessão recebe só uma página pequena de login (ou a de escolher a senha, no primeiro uso); todo outro arquivo da UI responde `401` sem corpo.
 
 ## Rotas
 

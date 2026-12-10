@@ -50,30 +50,6 @@
 <div class="sharebar" :class="{ red: $store.app.shareRed }" role="status" hidden :hidden="!$store.app.shareNote" x-text="$store.app.shareNote"></div>
 
 <div class="shell">
-  <!-- ===================== LOGIN (standalone) ===================== -->
-  <section class="login" id="login" hidden :hidden="$store.app.view !== 'login'" x-data="abLogin">
-    <form class="card login-card" id="loginForm" novalidate @submit.prevent="submit()">
-      <div class="card-h"><h3 id="loginTitle" x-text="title"></h3></div>
-      <div class="card-b stack">
-        <p class="muted small" id="loginHint" style="margin:0" x-text="hint"></p>
-        <div class="field">
-          <label for="pw" data-i18n="auth.password">Password</label>
-          <div class="pw-field">
-            <input :type="show ? 'text' : 'password'" id="pw" x-ref="pw" x-model="pw" :autocomplete="$store.app.loginMode === 'setup' ? 'new-password' : 'current-password'" required>
-            <button type="button" class="pw-toggle" id="pwToggle" :aria-label="eyeLabel" @click="show = !show" x-text="show ? '🙈' : '👁'">👁</button>
-          </div>
-        </div>
-        <div class="field" id="pw2Field" x-show="$store.app.loginMode === 'setup'" style="display:none">
-          <label for="pw2" data-i18n="auth.password_repeat">Repeat the password</label>
-          <input :type="show ? 'text' : 'password'" id="pw2" x-model="pw2" autocomplete="new-password">
-          <span class="hint" data-i18n="auth.password_rule">8 to 72 characters.</span>
-        </div>
-        <div class="parse err" id="loginErr" role="alert" hidden :hidden="!err" x-text="err"></div>
-        <div class="row"><button class="btn primary" type="submit" id="loginBtn" :disabled="busy" x-text="button"></button></div>
-      </div>
-    </form>
-  </section>
-
   <main id="app" hidden :hidden="$store.app.view !== 'app'">
     <div class="page-head">
       <h1 data-i18n="page.title">Airband listening</h1>

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -104,4 +105,31 @@ func TestAuth_DisabledModes(t *testing.T) {
 	c.Web.Auth.Enabled = false
 	off := newRig(t, rigOpts{standalone: true, initial: c})
 	off.expect("GET", "status", nil, 200)
+}
+
+// TestAccessDecidesBeforeTheInterfaceIsSent: no password yet = the setup page; a password without a session = the
+// sign-in page; a valid session (or no login enforced) = the interface.
+func TestAccessDecidesBeforeTheInterfaceIsSent(t *testing.T) {
+	r := newRig(t, rigOpts{standalone: true})
+	get := func(c *http.Cookie) Access {
+		req := httptest.NewRequest("GET", "/", nil)
+		if c != nil {
+			req.AddCookie(c)
+		}
+		return r.h.Access(req)
+	}
+	if got := get(nil); got != AccessSetup {
+		t.Fatalf("first use = %d, want setup", got)
+	}
+	sess := sessionOf(t, r.expect("POST", "auth/setup", passwordBody{Password: "correct horse"}, 200))
+	if got := get(sess); got != AccessOpen {
+		t.Fatalf("with a session = %d, want open", got)
+	}
+	if got := get(nil); got != AccessLogin {
+		t.Fatalf("without a session = %d, want login", got)
+	}
+	open := newRig(t, rigOpts{})
+	if got := open.h.Access(httptest.NewRequest("GET", "/", nil)); got != AccessOpen {
+		t.Fatalf("host-authenticated = %d, want open", got)
+	}
 }
