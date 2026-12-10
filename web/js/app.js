@@ -26,6 +26,7 @@
   var POLL_MS = 2000;
 
   var tabHooks = [];
+  var tabShown = false; // a tab has been shown already: a hook added later (a component starting after it) is told at once
   var statusHooks = [];
   var authState = null;
   var pollTimer = 0;
@@ -51,6 +52,7 @@
   function show(name) {
     if (TABS.indexOf(name) < 0) name = "listen";
     st.tab = name;
+    tabShown = true;
     try { g.sessionStorage.setItem("ab-tab", name); } catch (e) { /* storage may be blocked */ }
     tabHooks.forEach(function (fn) { fn(name); });
   }
@@ -237,7 +239,10 @@
   }
 
   AB.app = {
-    onTab: function (fn) { tabHooks.push(fn); },
+    onTab: function (fn) {
+      tabHooks.push(fn);
+      if (tabShown) fn(st.tab);
+    },
     onStatus: function (fn) { statusHooks.push(fn); },
     show: show,
     advanced: function () { return !!st.adv; },
