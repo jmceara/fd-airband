@@ -204,6 +204,23 @@ chmod +x fd-airband-linux-arm64
 ./fd-airband-linux-arm64
 ```
 
+## Diagnóstico: comandos para achar problemas
+
+Nenhum destes inicia o receptor nem altera algo, salvo onde está dito.
+
+| Comando | O que faz |
+|---|---|
+| `fd-airband doctor` (ou `-check`) | Explica por que nenhum dongle aparece e **só lê**: programa de 64 bits, biblioteca presente, arquitetura certa e carrega, driver USB (Windows: **WinUSB** na interface 0, instalado com o [Zadig](https://zadig.akeo.ie/); Linux: sem o driver de TV DVB-T segurando o dongle, regra de acesso) e o que cada driver lista, com os passos para corrigir cada problema. Código de saída 1 quando algo impede um dongle desejado. |
+| `fd-airband doctor -v` | Mostra também todos os lugares procurados para a biblioteca e o ambiente. |
+| `fd-airband doctor -json` | O mesmo relatório em JSON, para um relato de problema (traz números de série: confira antes de colar em público). |
+| `fd-airband doctor -lib <arquivo ou pasta>` | Confere uma biblioteca que não está nos lugares usuais. |
+| `fd-airband setup -check` | Mostra o que falta; `-dry-run` mostra cada passo e não altera nada; `-with rtlsdr,airspy,soapy,opus,ffmpeg` confere também esses itens. |
+| `fd-airband -no-setup-check` | Inicia sem a verificação das bibliotecas e dos drivers. |
+| `fd-airband -h` | Todos os comandos e opções. |
+
+A ferramenta [`sdrprobe`](https://github.com/jmceara/fd-sdr) faz o mesmo a partir da biblioteca de drivers: `sdrprobe -list`
+lista os receptores e `sdrprobe -doctor` explica por que nenhum aparece.
+
 ## Deixar outro receptor usar um dongle
 
 Uma aplicação hospedeira pode entregar `Receiver.Provider()` a um segundo receptor (por exemplo um decodificador de
