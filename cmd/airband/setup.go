@@ -45,6 +45,10 @@ func runSetup(ctx context.Context, args []string, stdout, stderr io.Writer, h ho
 	check := fs.Bool("check", false, "report only; change nothing")
 	dryRun := fs.Bool("dry-run", false, "show every step and change nothing")
 	with := fs.String("with", "", "also check these, comma separated: rtlsdr, airspy, soapy, opus, ffmpeg")
+	fs.Usage = func() {
+		fmt.Fprint(stderr, "Usage: airband setup [options]\n\nChecks this computer and offers to install what is missing (libraries, USB driver).\nExit code 1 when something required is missing.\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err

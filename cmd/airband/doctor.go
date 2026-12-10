@@ -23,6 +23,10 @@ func runDoctor(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	lib := fs.String("lib", "", "native library file or folder to use instead of the usual places")
 	verbose := fs.Bool("v", false, "every place searched for a library, and the environment")
 	asJSON := fs.Bool("json", false, "print the report as JSON")
+	fs.Usage = func() {
+		fmt.Fprint(stderr, "Usage: airband doctor [options]\n\nExplains why no dongle is found. It reads only: nothing is installed or changed (setup does that).\nExit code 1 when something stops a wanted dongle from working.\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err

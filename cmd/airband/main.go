@@ -114,6 +114,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 	noSetupCheck := fs.Bool("no-setup-check", false, "do not check the computer's libraries and drivers when starting")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	cpuProfile := fs.String("cpuprofile", "", "write a CPU profile of the run to this file (go tool pprof), completed at shutdown")
+	fs.Usage = func() { usage(stderr, fs) }
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -121,7 +122,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) 
 		return usageError{err}
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "unexpected argument %q\n", fs.Arg(0))
+		fmt.Fprintf(stderr, "unexpected argument %q (see airband -h)\n", fs.Arg(0))
 		return usageError{errors.New("unexpected argument")}
 	}
 	if *showVersion {
