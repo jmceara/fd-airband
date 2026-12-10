@@ -25,7 +25,14 @@ commands below, use the name of the file you downloaded (on Windows, start it wi
 fd-airband setup -check     report only; exit code 1 if something required is missing
 fd-airband setup            report and offer to fix each item
 fd-airband setup -dry-run   show every step and change nothing
+fd-airband doctor           no dongle found? explains why (reads only; add -v for detail, -json for a file)
 ```
+
+`doctor` checks, in order, that the program is 64-bit, that the library is there, is the right architecture and loads, that
+the dongle has the right USB driver (Windows: **WinUSB** on interface 0, installed with [Zadig](https://zadig.akeo.ie/);
+Linux: no DVB-T television driver holding it, and an access rule) and what each driver then lists. Each problem comes
+with the steps to fix it. It never installs or changes anything. The report shows dongle serial numbers: check them
+before pasting it in public.
 
 Options: `-config <airband.json>` and `-with rtlsdr,airspy,soapy,opus,ffmpeg`.
 

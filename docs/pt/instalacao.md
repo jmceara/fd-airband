@@ -23,9 +23,15 @@ abaixo, use o nome do arquivo que você baixou (no Windows, comece com `.\`).
 
 ```
 fd-airband setup -check     só relata; código de saída 1 se faltar algo obrigatório
+fd-airband doctor           nenhum dongle? explica por quê (só lê; -v dá o detalhe, -json gera arquivo)
 fd-airband setup            relata e oferece resolver cada item
 fd-airband setup -dry-run   mostra cada passo e não muda nada
 ```
+
+`doctor` confere, na ordem, se o programa é de 64 bits, se a biblioteca está lá, é da arquitetura certa e carrega, se o dongle tem o
+driver USB certo (Windows: **WinUSB** na interface 0, instalado com o [Zadig](https://zadig.akeo.ie/); Linux: sem o driver de TV
+DVB-T segurando e com regra de acesso) e o que cada driver lista. Cada problema traz os passos para corrigir. Nunca instala nem
+altera nada. O relatório mostra números de série: confira antes de colar em público.
 
 Opções: `-config <airband.json>` e `-with rtlsdr,airspy,soapy,opus,ffmpeg`.
 

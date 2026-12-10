@@ -5,6 +5,7 @@
 //	airband -config /etc/fd/airband/airband.json -data /var/lib/fd/airband
 //	airband setup                 check this computer and offer to install what is missing
 //	airband setup -check          report only
+//	airband doctor [-v] [-json]   why no dongle is found: library, USB driver, access rules (reads only); -check is the same
 //
 // The receiver is assembled by github.com/jmceara/fd-airband/app; this file only adds
 // what a process needs: flags, the listener, panic boundaries and a graceful
@@ -99,6 +100,9 @@ type usageError struct{ error }
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, h hooks) error {
 	if len(args) > 0 && args[0] == "setup" {
 		return runSetup(ctx, args[1:], stdout, stderr, h)
+	}
+	if len(args) > 0 && (args[0] == "doctor" || args[0] == "-check" || args[0] == "--check") {
+		return runDoctor(ctx, args[1:], stdout, stderr)
 	}
 	fs := flag.NewFlagSet("airband", flag.ContinueOnError)
 	fs.SetOutput(stderr)
