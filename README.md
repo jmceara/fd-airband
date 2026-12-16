@@ -32,7 +32,7 @@ make moving over easier.
 
 - Many **AM, synchronous AM and NFM** channels at once, with 25 kHz and 8.33 kHz spacing.
 - **Several receivers at the same time**, planned together: RTL-SDR, Airspy, SoapySDR, IQ files and receivers on
-  other machines (`rtl_tcp`, SpyServer, SoapyRemote), added by pasting their address; a **Test the connection** button
+  other machines (`rtl_tcp`, SpyServer, SoapyRemote, SDR++ server), added by pasting their address; a **Test the connection** button
   shows the model, the span and whether your network carries the stream, and a remote receiver narrower than your
   dongles only gets the windows that fit it. Each dongle is used only when you choose it, and can be switched on and off without a restart; importing
   settings never switches one on.
@@ -79,7 +79,6 @@ make moving over easier.
 - A single binary, no cgo; HTTP and WebSocket API; it can be [embedded in another Go application](docs/en/embedding.md).
 - Imports existing `rtl_airband.conf` files.
 
-**Not yet available:** SDR++ Server remote receivers.
 
 ## What is different
 

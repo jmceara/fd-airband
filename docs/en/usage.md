@@ -70,8 +70,8 @@ receiver's model, its tuning range, the stream it would send, the span it shows 
 (2.048 MS/s in 8-bit samples needs about 33 Mbit/s); a receiver already in use here is not tested again (an
 rtl_tcp server takes one client). A remote receiver's card shows its address (passwords hidden), its maximum span
 and, once it streams, the network: **Slow network** means less than 90 % of the stream arrives or blocks are lost
-on the way. A remote receiver narrower than your dongles only gets the windows that fit it. SDR++ Server is listed
-but not supported yet.
+on the way. A remote receiver narrower than your dongles only gets the windows that fit it. An SDR++ server streams
+the rate and gain chosen on that computer, and takes one client at a time.
 
 
 ### Adding channels and Solo

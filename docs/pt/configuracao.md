@@ -67,7 +67,7 @@
 | Campo | Significado |
 |---|---|
 | `id` | nome usado na interface |
-| `driver` | `rtlsdr`, `airspy`, `soapy`, `rtltcp`, `spyserver`, `sdrpp`, `iqfile` (`sdrpp`, o SDR++ Server, é aceito mas ainda não funciona: o dispositivo avisa e fica fechado) |
+| `driver` | `rtlsdr`, `airspy`, `soapy`, `rtltcp`, `spyserver`, `sdrpp`, `iqfile` (`sdrpp` é um servidor SDR++, `sdrpp --server`: a taxa e o ganho são escolhidos no servidor, então `sample_rate` e um `gain` fixo não se aplicam) |
 | `serial` | escolhe a unidade entre várias iguais |
 | `url` | obrigatório em receptores remotos e em `iqfile` (caminho do arquivo); o endereço precisa ser válido e o esquema bater com o `driver`: `rtl_tcp://host[:1234]`, `spyserver://host[:5555]`, `sdrpp://host[:5259]` ou, em `soapy`, um servidor SoapyRemote `soapy://remote=host[:55132][,remote:driver=…]` (uma unidade SoapySDR local guarda aqui o id `soapy:driver=…`). O esquema pode ficar de fora (`host:porta`). Um `usuário:senha@` ou argumento `password=` é aceito e nunca aparece em log ou erro. Um SpyServer transmite o estágio de decimação mais leve que cobre `sample_rate` (2,048 MS/s com `0`) |
 | `enabled` | dispositivo desligado não é aberto |

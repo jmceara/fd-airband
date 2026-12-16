@@ -72,7 +72,7 @@ rede aguenta (2,048 MS/s em amostras de 8 bits precisam de uns 33 Mbit/s); um re
 de novo (o servidor rtl_tcp aceita um cliente só). O cartão de um receptor remoto mostra o endereço (senhas
 escondidas), a faixa máxima e, quando recebe, a rede: **Rede lenta** quer dizer que chega menos de 90 % do fluxo ou
 que blocos se perdem no caminho. Um receptor remoto mais estreito que os seus dongles só recebe as janelas que cabem
-nele. O SDR++ Server aparece na lista mas ainda não funciona.
+nele. Um servidor SDR++ transmite a taxa e o ganho escolhidos naquele computador e aceita um cliente por vez.
 
 
 ### Adicionar canais e Solo
