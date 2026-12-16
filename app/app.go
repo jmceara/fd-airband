@@ -31,6 +31,7 @@ import (
 	"github.com/jmceara/fd-airband/watch"
 	"github.com/jmceara/fd-airband/web"
 	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/driver/remote/registry"
 	"github.com/jmceara/fd-sdr/share"
 )
 
@@ -53,6 +54,8 @@ type Options struct {
 	Sources []device.Source
 	// Opener replaces the device-manager opener (tests, IQ-file mode).
 	Opener engine.Opener
+	// Remote opens and tests remote receivers by address (nil: registry.Default()).
+	Remote *registry.Registry
 	// Logf receives operational messages (nil = discarded).
 	Logf func(format string, args ...any)
 	// Profile tunes the receiver for the board (zero = desktop defaults; the
@@ -204,9 +207,13 @@ func New(o Options) (*Receiver, error) {
 	}
 	r.mgr = device.New(device.Options{Sources: sources, Probe: probe})
 	r.mgr.SetExternal(o.External)
+	reg := o.Remote
+	if reg == nil {
+		reg = registry.Default()
+	}
 	opener := o.Opener
 	if opener == nil {
-		opener = newOpener(r.mgr)
+		opener = newOpener(r.mgr, reg)
 	}
 
 	r.eng, err = engine.New(engine.Options{Share: r.hub, Opener: opener, Audio: output.Tee{r.router, r.live, r.mixers, r.forced},
@@ -234,7 +241,7 @@ func New(o Options) (*Receiver, error) {
 	}
 
 	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store, Counters: r.cnt,
-		Devices: r.mgr, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
+		Devices: r.mgr, Remote: reg, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
 		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw,
 		Station: stationOf(o.Aircraft)})
 	if err != nil {

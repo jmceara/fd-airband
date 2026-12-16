@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/jmceara/fd-sdr/driver/remote"
 )
 
 // FieldError is one validation failure at a JSON path such as "outputs[1].sources[0]".
@@ -92,8 +94,13 @@ func (c *Config) Validate() error {
 		if !deviceDrivers[d.Driver] {
 			v.add(p+".driver", "unknown driver %q", d.Driver)
 		}
-		if remoteDrivers[d.Driver] && d.URL == "" {
+		switch {
+		case remoteDrivers[d.Driver] && d.URL == "":
 			v.add(p+".url", "required for driver %q", d.Driver)
+		case d.Driver != "iqfile" && (remoteDrivers[d.Driver] || remote.IsRemote(d.URL)):
+			if _, err := remote.ParseFor(d.Driver, d.URL); err != nil {
+				v.add(p+".url", "%s", remote.Mask(err.Error()))
+			}
 		}
 		if d.SampleRate < 0 {
 			v.add(p+".sample_rate", "must not be negative")

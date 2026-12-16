@@ -65,7 +65,13 @@ Nothing is typed on this tab. The **Found on this computer** card at the top cou
 other receiver of the host application) is never taken: its **Use for Airband…** button opens a dialog that
 recommends a free dongle by name, with a **Use it instead** button. A remote receiver is added by choosing
 its type first (rtl_tcp, SpyServer, SoapyRemote, SDR++ server); only then is the address asked for, host and
-port only, and the scheme is written for you.
+port only, and the scheme is written for you. **Test the connection** connects for a few seconds and shows the
+receiver's model, its tuning range, the stream it would send, the span it shows and whether your network carries it
+(2.048 MS/s in 8-bit samples needs about 33 Mbit/s); a receiver already in use here is not tested again (an
+rtl_tcp server takes one client). A remote receiver's card shows its address (passwords hidden), its maximum span
+and, once it streams, the network: **Slow network** means less than 90 % of the stream arrives or blocks are lost
+on the way. A remote receiver narrower than your dongles only gets the windows that fit it. SDR++ Server is listed
+but not supported yet.
 
 
 ### Adding channels and Solo

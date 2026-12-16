@@ -133,6 +133,8 @@
     if (dc && dc.enabled === false) return { cls: "", text: AB.t("dev.st_off") };
     var st = m && m.state;
     if (st === "running") {
+      // a remote receiver whose network does not carry its stream (blocks lost on the way, less than 90 % arriving)
+      if (m.link && m.link.slow) return { cls: "warn", text: AB.t("dev.st_slow") };
       if (m.mode === "scan") return { cls: "warn", text: AB.t("dev.st_scan") };
       return { cls: "ok", text: AB.t("dev.st_live") };
     }
@@ -177,7 +179,7 @@
       else if (file) title = AB.t("dev.title_file", { name: String(dc.url || dc.id).split(/[\\/]/).pop() });
       else title = AB.t("dev.title", { n: ++n, name: (det && (det.name || det.tuner)) || dc.id });
       var kv = [];
-      if (remote) kv.push({ k: AB.t("dev.kv_addr"), v: dc.url, mono: true });
+      if (remote) kv.push({ k: AB.t("dev.kv_addr"), v: maskUrl(dc.url), mono: true });
       else if (dc.serial || (det && det.serial)) kv.push({ k: AB.t("dev.kv_serial"), v: dc.serial || det.serial, mono: true });
       var isScan = !!(m && m.mode === "scan" && m.state === "running");
       if (m && m.state === "running" && !isScan && m.centre_hz) kv.push({ k: AB.t("dev.kv_centre"), v: mhz(m.centre_hz, 3) + " MHz", mono: true });
@@ -187,6 +189,8 @@
         if (pw.cycle) kv.push({ k: AB.t("dev.kv_cycle"), v: num(pw.cycle / 1000, 1) + " s", mono: true });
       }
       if (m) kv.push({ k: AB.t("dev.kv_lost"), v: String((m.dropped || 0) + (m.gaps || 0)), mono: true });
+      if (caps && caps.remote && caps.max_span_hz) kv.push({ k: AB.t("dev.kv_span"), v: spanText(caps.max_span_hz), mono: true });
+      if (m && m.link && m.link.ready) kv.push({ k: AB.t("dev.kv_link"), v: AB.t("dev.link_val", { got: num(m.link.got_mbps, 1), need: num(m.link.need_mbps, 1) }), mono: true });
       if (m && m.iq) kv.push({ k: AB.t("dev.kv_dc"), v: num(m.iq.dc_dbfs, 0) + " dBFS", mono: true });
       if (m && m.gain && m.gain.mode === "smart") kv.push({ k: AB.t("dev.kv_gain_now"), v: AB.t("dev.gain_now", { db: short(m.gain.db), n: m.gain.steps || 0 }), mono: true });
       if (m && m.ppm && (m.ppm.offset || m.ppm.observations)) {
@@ -267,7 +271,34 @@
     return t && a ? t.scheme + a : "";
   }
 
-  AB.devices = { setEnabled: setEnabled, nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf,
+  // maskUrl hides the credentials an address may carry ("user:password@", password=… arguments) before it is shown
+  function maskUrl(u) {
+    return String(u || "").replace(/(:\/\/(?:remote=)?(?:tcp:\/\/)?[^:@\/\s,]*):[^@\/\s,]*@/g, "$1:***@")
+      .replace(/\b((?:[a-z0-9_]+:)?[a-z0-9_]*(?:pass|key|token|secret|auth)[a-z0-9_]*)=[^,\s]*/gi, "$1=***");
+  }
+  // spanText: 750000 -> "750 kHz", 2400000 -> "2,4 MHz"
+  function spanText(hz) { return hz >= 1e6 ? short(hz / 1e6) + " MHz" : Math.round(hz / 1000) + " kHz"; }
+
+  // testView turns the answer of POST devices/remote/test into the rows and the verdict the add card shows.
+  function testView(a) {
+    var rows = [], v = { rows: rows, cls: "", text: "" };
+    rows.push({ k: AB.t("dev.kv_model"), v: a.tuner ? a.name + " · " + a.tuner : a.name });
+    if (a.read_only) rows.push({ k: AB.t("dev.kv_control"), v: AB.t("dev.read_only") });
+    if (a.freq_max_hz) rows.push({ k: AB.t("dev.kv_range"), v: mhz(a.freq_min_hz, 0) + "–" + mhz(a.freq_max_hz, 0) + " MHz", mono: true });
+    rows.push({ k: AB.t("dev.kv_stream"), v: rateLabel(a.rate) + " · " + a.format, mono: true });
+    if (a.span_hz) rows.push({ k: AB.t("dev.kv_span"), v: spanText(a.span_hz), mono: true });
+    if (a.measured) {
+      rows.push({ k: AB.t("dev.kv_link"), v: AB.t("dev.link_val", { got: num(a.measured_mbps, 1), need: num(a.need_mbps, 1) }), mono: true });
+      v.cls = a.sustains ? "ok" : "warn";
+      v.text = AB.t(a.sustains ? "dev.test_ok" : "dev.test_slow");
+    } else {
+      rows.push({ k: AB.t("dev.kv_link"), v: AB.t("dev.link_need", { need: num(a.need_mbps, 1) }), mono: true });
+      v.text = AB.t("dev.test_connected");
+    }
+    return v;
+  }
+
+  AB.devices = { setEnabled: setEnabled, maskUrl: maskUrl, spanText: spanText, testView: testView, nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf,
     recommend: recommend, REMOTE_TYPES: REMOTE_TYPES, remoteType: remoteType, remoteUrl: remoteUrl };
 
   function esc(s) {
@@ -280,6 +311,7 @@
       return {
         scope: scopeGet(),
         cards: [], cfg: null, loaded: false, timer: 0, rescanning: false, lastScan: "", rtype: "", url: "", urlMsg: "", urlErr: "", adding: false,
+        testing: false, tres: null,
         init: function () {
           var self = this;
           AB.app.onTab(function (name) {
@@ -428,7 +460,19 @@
         get empty() { return this.loaded && !this.cards.length; },
         get foundCount() { return this.cards.filter(function (c) { return c.kind !== "cfg" || !c.remote; }).length; },
         get rt() { return AB.devices.remoteType(this.rtype); },
-        pickType: function (k) { this.rtype = this.rtype === k ? "" : k; this.url = ""; this.urlMsg = ""; this.urlErr = ""; },
+        pickType: function (k) { this.rtype = this.rtype === k ? "" : k; this.url = ""; this.urlMsg = ""; this.urlErr = ""; this.tres = null; },
+        // testRemote connects to the address typed, shows the model, the ranges and whether the network carries the stream
+        testRemote: function () {
+          var self = this, u = AB.devices.remoteUrl(self.rtype, self.url);
+          self.urlMsg = ""; self.urlErr = ""; self.tres = null;
+          if (!u) { self.urlErr = AB.t("dev.remote_bad"); return; }
+          self.testing = true;
+          AB.api.post("devices/remote/test", { url: u }).then(function (a) {
+            self.testing = false; self.tres = AB.devices.testView(a);
+          }, function (e) {
+            self.testing = false; self.urlErr = AB.t("dev.test_failed", { msg: (e && e.message) || "" });
+          });
+        },
         // askHeld: a dongle another program holds is never taken; the dialog names a free one to use instead
         askHeld: function (c) {
           var self = this, rec = AB.devices.recommend(self.body || {}), owner = c.det.owner || AB.t("dev.other_program");
@@ -450,7 +494,7 @@
           if (!dev) { self.urlErr = AB.t("dev.remote_bad"); return; }
           self.adding = true;
           AB.config.update(function (cfg) { cfg.devices.push(dev); }).then(function (cfg) {
-            self.cfg = cfg; self.adding = false; self.url = ""; self.rtype = ""; self.urlMsg = AB.t("dev.remote_added", { name: dev.id });
+            self.cfg = cfg; self.adding = false; self.url = ""; self.rtype = ""; self.tres = null; self.urlMsg = AB.t("dev.remote_added", { name: dev.id });
             self.load(true);
           }, function (e) { self.adding = false; self.urlErr = AB.t("dev.err_save", { msg: AB.config.message(e) }); });
         }

@@ -1,7 +1,9 @@
 package planner
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -63,8 +65,11 @@ type DevicePlan struct {
 	Windows    []int  `json:"windows"`
 	CycleMs    int    `json:"cycle_ms,omitempty"` // scan: time to visit every window once, no activity
 	// Diversity: a spare dongle receiving a window that already has one, for its diversity channels only.
-	Diversity bool   `json:"diversity,omitempty"`
-	Reason    string `json:"reason"`
+	Diversity bool `json:"diversity,omitempty"`
+	// SpanHz is set for a remote receiver whose span is narrower than the windows: it receives only the
+	// windows that fit it.
+	SpanHz int    `json:"span_hz,omitempty"`
+	Reason string `json:"reason"`
 }
 
 // ChannelPlan is how one channel is received.
@@ -92,23 +97,32 @@ type Plan struct {
 // Build plans chs (enabled channels) on devs (dongles present). It is pure
 // and deterministic: the engine calls it again on a config change, a dongle
 // lost or back, or a sample-rate change. Windows are sized for the smallest
-// sample rate among devs so any window fits any dongle.
+// sample rate among the local dongles so any window fits any of them; a
+// remote receiver (MaxSpanHz set) narrower than that takes only the windows
+// that fit its span. With remote receivers only, the narrowest one sizes them.
 func Build(chs []Channel, devs []Device, o Options) Plan {
 	o.defaults()
 	ds := make([]Device, len(devs))
-	rate := 0
+	span := func(d Device) int {
+		if d.MaxSpanHz > 0 && d.MaxSpanHz < d.SampleRate {
+			return d.MaxSpanHz
+		}
+		return d.SampleRate
+	}
+	local, all := 0, 0
 	for i, d := range devs {
 		if d.SampleRate == 0 {
 			d.SampleRate = o.DefaultSampleRate
 		}
 		ds[i] = d
-		if rate == 0 || d.SampleRate < rate {
-			rate = d.SampleRate
+		if sp := span(d); all == 0 || sp < all {
+			all = sp
+		}
+		if d.MaxSpanHz == 0 && (local == 0 || d.SampleRate < local) {
+			local = d.SampleRate
 		}
 	}
-	if rate == 0 {
-		rate = o.DefaultSampleRate
-	}
+	rate := cmp.Or(local, all, o.DefaultSampleRate)
 	g := geometry{half: usableHalfSpan(rate, o.SpanFraction), guard: o.DCGuardHz, width: o.ChannelHz}
 	p := Plan{Mode: ModeNone, Windows: windows(chs, g), Devices: []DevicePlan{},
 		Channels: make([]ChannelPlan, len(chs))}
@@ -116,8 +130,30 @@ func Build(chs []Channel, devs []Device, o Options) Plan {
 		p.Windows = []Window{}
 	}
 	rateOf := map[string]int{}
+	halfOf := map[string]int64{}
+	limited := map[string]int{}
 	for _, d := range ds {
 		rateOf[d.ID] = d.SampleRate
+		halfOf[d.ID] = usableHalfSpan(span(d), o.SpanFraction)
+		if halfOf[d.ID] < g.half {
+			limited[d.ID] = span(d)
+		}
+	}
+	freqOf := map[string]int64{}
+	for _, c := range chs {
+		freqOf[c.ID] = c.FreqHz
+	}
+	fit := func(wi int, dev string) bool {
+		if _, ok := limited[dev]; !ok {
+			return true
+		}
+		w := p.Windows[wi]
+		fs := make([]int64, 0, len(w.Channels))
+		for _, id := range w.Channels {
+			fs = append(fs, freqOf[id])
+		}
+		slices.Sort(fs)
+		return geometry{half: halfOf[dev], guard: g.guard, width: g.width}.fits(w.CentreHz, fs)
 	}
 	byID := map[string]*ChannelPlan{}
 	for i, c := range chs {
@@ -125,9 +161,12 @@ func Build(chs []Channel, devs []Device, o Options) Plan {
 		byID[c.ID] = &p.Channels[i]
 	}
 	fixed, scanning := 0, 0
-	for _, a := range assign(p.Windows, ds) {
+	for _, a := range assign(p.Windows, ds, fit) {
 		dp := DevicePlan{Device: a.device, SampleRate: rateOf[a.device], Windows: a.windows, Mode: ModeIdle,
-			Reason: "no window left for this dongle"}
+			Reason: "no window left for this dongle", SpanHz: limited[a.device]}
+		if dp.SpanHz > 0 && len(p.Windows) > 0 {
+			dp.Reason = fmt.Sprintf("no window left that fits its %d kHz span", dp.SpanHz/1000)
+		}
 		if dp.Windows == nil {
 			dp.Windows = []int{}
 		}
@@ -155,7 +194,7 @@ func Build(chs []Channel, devs []Device, o Options) Plan {
 		}
 		p.Devices = append(p.Devices, dp)
 	}
-	div := spreadDiversity(&p, chs)
+	div := spreadDiversity(&p, chs, fit)
 	switch {
 	case fixed > 0 && scanning > 0:
 		p.Mode = ModeMixed

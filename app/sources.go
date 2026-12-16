@@ -1,8 +1,8 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/jmceara/fd-airband/config"
@@ -11,8 +11,9 @@ import (
 	"github.com/jmceara/fd-sdr/driver"
 	"github.com/jmceara/fd-sdr/driver/airspy"
 	"github.com/jmceara/fd-sdr/driver/iqfile"
+	"github.com/jmceara/fd-sdr/driver/remote"
+	"github.com/jmceara/fd-sdr/driver/remote/registry"
 	"github.com/jmceara/fd-sdr/driver/rtlsdr"
-	"github.com/jmceara/fd-sdr/driver/rtltcp"
 	"github.com/jmceara/fd-sdr/driver/soapy"
 )
 
@@ -61,17 +62,21 @@ func nativeSources() []device.Source {
 
 // newOpener opens what a configured device names: a dongle through the device
 // manager (one owner, never a unit an external program holds), a remote
-// rtl_tcp server or an IQ recording directly by its URL.
-func newOpener(m *device.Manager) engine.Opener {
+// receiver by its address (rtl_tcp, SpyServer, SoapyRemote; reg) or an IQ
+// recording by its path. A remote receiver reconnects by itself, so it is not
+// leased from the manager: it has no USB identity and no other local owner.
+func newOpener(m *device.Manager, reg *registry.Registry) engine.Opener {
 	managed := engine.ManagerOpener{Manager: m}
 	return engine.OpenerFunc(func(ctx context.Context, d config.Device) (driver.Device, error) {
-		switch d.Driver {
-		case "rtltcp":
-			return rtltcp.Open(ctx, rtltcp.Options{Addr: d.URL, Rate: d.SampleRate})
-		case "iqfile":
+		if engine.IsRemote(d) {
+			u, err := remote.ParseFor(d.Driver, d.URL)
+			if err != nil {
+				return nil, err
+			}
+			return reg.OpenURL(ctx, u, registry.OpenOptions{Rate: cmp.Or(d.SampleRate, remote.DefaultRate)})
+		}
+		if d.Driver == "iqfile" {
 			return iqfile.Open(iqfile.Options{Path: d.URL, Realtime: true, Loop: true})
-		case "spyserver", "sdrpp":
-			return nil, fmt.Errorf("%w: the %s driver arrives with remote receivers", driver.ErrUnavailable, d.Driver)
 		}
 		return managed.Open(ctx, d)
 	})

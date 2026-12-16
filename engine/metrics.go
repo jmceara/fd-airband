@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jmceara/fd-airband/planner"
+	"github.com/jmceara/fd-sdr/driver/remote"
 )
 
 // StageLoad is the share of real time each stage costs: busy time ÷ stream
@@ -52,6 +53,9 @@ type DeviceMetrics struct {
 	// RF is the noise-floor watch of the window tuned now (absent with watch.rf_health off or before its first
 	// complete bucket).
 	RF *RFState `json:"rf,omitempty"`
+	// Link is the network judgement of a remote receiver (absent for local dongles): what arrives against
+	// what the stream needs, the blocks lost on the way, and Slow when the network does not carry it.
+	Link *remote.LinkState `json:"link,omitempty"`
 }
 
 // IQMetrics is the IQ corrector's state. It keeps measuring while switched off, so the offset it would
@@ -75,6 +79,10 @@ type DeviceCaps struct {
 	GainsDB     []float64 `json:"gains_db,omitempty"`
 	PPM         bool      `json:"ppm"`
 	SampleRates []int     `json:"sample_rates,omitempty"`
+	// Remote marks a receiver on another machine; MaxSpanHz is then the band its stream shows (the planner
+	// gives it only the windows that fit).
+	Remote    bool `json:"remote,omitempty"`
+	MaxSpanHz int  `json:"max_span_hz,omitempty"`
 }
 
 // ChannelMetrics is one channel's state.
@@ -159,6 +167,10 @@ func (e *Engine) Metrics() Metrics {
 			if m.rf != nil {
 				q := *m.rf
 				d.RF = &q
+			}
+			if p.link != nil {
+				q := p.link.state()
+				d.Link = &q
 			}
 			chs := make(map[string]ChannelMetrics, len(m.channels))
 			for k, c := range m.channels {

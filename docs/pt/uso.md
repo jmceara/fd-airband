@@ -66,7 +66,13 @@ Nada é digitado nesta aba. O cartão **Encontrados neste computador**, no topo,
 programa (ou com o outro receptor da aplicação hospedeira) nunca é tomado: o botão **Usar no Airband…**
 abre um diálogo que recomenda um dongle livre pelo nome, com um botão **Usar este**. Um receptor remoto é
 adicionado escolhendo primeiro o tipo (rtl_tcp, SpyServer, SoapyRemote, servidor SDR++); só então o
-endereço é pedido, só host e porta, e o esquema é escrito para você.
+endereço é pedido, só host e porta, e o esquema é escrito para você. **Testar conexão** conecta por alguns
+segundos e mostra o modelo do receptor, a faixa de sintonia, o fluxo que ele mandaria, a faixa que mostra e se a sua
+rede aguenta (2,048 MS/s em amostras de 8 bits precisam de uns 33 Mbit/s); um receptor já em uso aqui não é testado
+de novo (o servidor rtl_tcp aceita um cliente só). O cartão de um receptor remoto mostra o endereço (senhas
+escondidas), a faixa máxima e, quando recebe, a rede: **Rede lenta** quer dizer que chega menos de 90 % do fluxo ou
+que blocos se perdem no caminho. Um receptor remoto mais estreito que os seus dongles só recebe as janelas que cabem
+nele. O SDR++ Server aparece na lista mas ainda não funciona.
 
 
 ### Adicionar canais e Solo

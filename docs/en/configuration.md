@@ -57,9 +57,9 @@ paths through `app.Options` ([embedding](embedding.md)).
 | Field | Type | Default | Validation | Description |
 |---|---|---|---|---|
 | `id` | string | - | id pattern, unique | Name used in the UI and in `ws/spectrum?device=`. |
-| `driver` | string | - | `rtlsdr`, `airspy`, `soapy`, `rtltcp`, `spyserver`, `sdrpp`, `iqfile` | Source driver (see the drivers page of fd-sdr). `spyserver` and `sdrpp` are not available yet. |
+| `driver` | string | - | `rtlsdr`, `airspy`, `soapy`, `rtltcp`, `spyserver`, `sdrpp`, `iqfile` | Source driver (see the drivers page of fd-sdr). `sdrpp` (SDR++ Server) is accepted but not available yet: the device reports it and stays closed. |
 | `serial` | string | `""` | - | Selects one unit among several of the same driver. |
-| `url` | string | `""` | **required** for `rtltcp`, `spyserver`, `sdrpp`, `iqfile` | Remote receiver (`rtl_tcp://host:1234`) or the IQ file path (`iqfile`). |
+| `url` | string | `""` | **required** for `rtltcp`, `spyserver`, `sdrpp`, `iqfile`; a remote address must parse and its scheme must match `driver` | Remote receiver: `rtl_tcp://host[:1234]`, `spyserver://host[:5555]`, `sdrpp://host[:5259]`, or for `soapy` a SoapyRemote server `soapy://remote=host[:55132][,remote:driver=…]` (a local SoapySDR unit keeps its `soapy:driver=…` id here instead). The scheme may be left out (`host:port`). A `user:password@` or a `password=` argument is accepted and never shown in logs or errors. The IQ file path for `iqfile`. A SpyServer streams the lightest decimation stage that covers `sample_rate` (2.048 MS/s when `0`). |
 | `enabled` | bool | `false` | - | A disabled device is configured but never opened. |
 | `sample_rate` | int | `0` | `>= 0` | Hz; `0` lets the planner choose. |
 | `gain` | string | `"auto"` | `auto` or a number of dB as text (`"38.6"`) | Tuner gain. |

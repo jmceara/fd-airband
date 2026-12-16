@@ -539,7 +539,7 @@ func (e *Engine) reconcileLocked() {
 	var devs []planner.Device
 	for _, d := range cfg.Devices {
 		if s := e.slots[d.ID]; s != nil && s.p != nil {
-			devs = append(devs, planner.Device{ID: d.ID, SampleRate: s.p.rate})
+			devs = append(devs, planner.Device{ID: d.ID, SampleRate: s.p.rate, MaxSpanHz: s.p.spanHz})
 		}
 	}
 	chs := map[string]config.Channel{}

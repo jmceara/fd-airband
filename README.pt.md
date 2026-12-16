@@ -31,8 +31,10 @@ a mudança.
 **Recepção**
 
 - Vários canais **AM, AM síncrono e NFM** ao mesmo tempo, com espaçamento de 25 kHz e 8,33 kHz.
-- **Vários receptores ao mesmo tempo**, planejados em conjunto: RTL-SDR, Airspy, SoapySDR, `rtl_tcp` e
-  arquivos IQ. Cada dongle só é usado quando você o escolhe, e liga e desliga sem reiniciar; importar configurações nunca
+- **Vários receptores ao mesmo tempo**, planejados em conjunto: RTL-SDR, Airspy, SoapySDR, arquivos IQ e receptores
+  em outras máquinas (`rtl_tcp`, SpyServer, SoapyRemote), adicionados colando o endereço; o botão **Testar conexão**
+  mostra o modelo, a faixa e se a sua rede aguenta o fluxo, e um receptor remoto mais estreito que os seus dongles só
+  recebe as janelas que cabem nele. Cada dongle só é usado quando você o escolhe, e liga e desliga sem reiniciar; importar configurações nunca
   liga um dongle.
 - **Varredura automática** quando os canais não cabem na faixa que o receptor enxerga de uma vez.
 - **Diversidade**: um receptor sobrando acompanha o mesmo canal em outra antena e você ouve o melhor.
@@ -77,7 +79,7 @@ a mudança.
 - Um único binário, sem cgo; API HTTP e WebSocket; pode ser [embutido em outra aplicação Go](docs/pt/integracao.md).
 - Importa configurações `rtl_airband.conf` existentes.
 
-Ainda **não** há: os receptores remotos SpyServer e SDR++ Server.
+Ainda **não** há: o receptor remoto SDR++ Server.
 
 ## O que é diferente
 

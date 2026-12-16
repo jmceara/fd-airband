@@ -18,6 +18,7 @@ import (
 	"github.com/jmceara/fd-sdr/calib"
 	"github.com/jmceara/fd-sdr/channelizer"
 	"github.com/jmceara/fd-sdr/driver"
+	"github.com/jmceara/fd-sdr/driver/remote"
 	"github.com/jmceara/fd-sdr/dsp"
 )
 
@@ -122,8 +123,12 @@ type pipeline struct {
 	// fixedCentre is the centre of a source that cannot retune (IQ file):
 	// windows are received around it as far as they fit.
 	fixedCentre int64
-	bank        *channelizer.Bank
-	chRate      float64
+	// spanHz is the band a remote receiver's stream shows (0: a local dongle, whose span is its rate);
+	// link judges its network (nil for local dongles).
+	spanHz int
+	link   *linkWatch
+	bank   *channelizer.Bank
+	chRate float64
 	// iq removes the DC offset and the I/Q imbalance before the channelizer and the spectrum;
 	// nil for drivers that correct in hardware/driver (Airspy).
 	iq *dsp.IQCorrector
@@ -205,12 +210,23 @@ func (e *Engine) openPipeline(d config.Device) (*pipeline, error) {
 		rate = planner.DefaultSampleRate
 	}
 	caps := dev.Capabilities()
+	isRemote := IsRemote(d)
 	if err := dev.SetSampleRate(rate); err != nil {
-		if len(caps.SampleRates) != 1 {
+		// A remote receiver with fixed stages (SpyServer decimation) streams the lightest stage that still
+		// covers the rate asked for.
+		alt := 0
+		if isRemote {
+			alt = remoteRate(caps.SampleRates, rate)
+		}
+		switch {
+		case alt > 0 && alt != rate && dev.SetSampleRate(alt) == nil:
+			rate = alt
+		case len(caps.SampleRates) == 1:
+			rate = caps.SampleRates[0] // a fixed-rate source (IQ file, single-rate device)
+		default:
 			dev.Close()
 			return nil, fmt.Errorf("sample rate %d: %w", rate, err)
 		}
-		rate = caps.SampleRates[0] // a fixed-rate source (IQ file, single-rate device)
 	}
 	p := &pipeline{e: e, id: d.ID, dev: dev, rate: rate, window: -1,
 		ring: make(chan ringItem, e.o.QueueBlocks), assignC: make(chan *assignment, 1), calC: make(chan *calRequest, 1),
@@ -220,6 +236,15 @@ func (e *Engine) openPipeline(d config.Device) (*pipeline, error) {
 	}
 	p.m.caps = deviceCaps(dev, caps)
 	p.m.capsSet = true
+	if isRemote {
+		// The planner sizes what a remote receiver takes by the band its stream shows.
+		p.spanHz = remote.SpanHz(rate, caps)
+		p.m.caps.Remote, p.m.caps.MaxSpanHz = true, p.spanHz
+		id := d.ID
+		p.link = newLinkWatch(func(st remote.LinkState) {
+			e.logf("airband: device %s: the network carries %.1f of %.1f Mbit/s (%d blocks lost): slow link", id, st.GotMbps, st.NeedMbps, st.Lost)
+		})
+	}
 	if d.Driver != "airspy" {
 		if p.iq, err = dsp.NewIQCorrector(float64(rate), iqDCTau, iqImbalanceTau); err != nil {
 			dev.Close()
@@ -336,7 +361,11 @@ func (p *pipeline) readBackBiasTee() {
 
 // Push is the driver.Sink: it never blocks (unless Options.Lossless).
 func (p *pipeline) Push(b *driver.Block) {
-	it := ringItem{b: b, at: time.Now().UnixNano()}
+	now := time.Now()
+	it := ringItem{b: b, at: now.UnixNano()}
+	if p.link != nil {
+		p.link.observe(b, now, p.rate)
+	}
 	if p.e.o.Lossless {
 		select {
 		case p.ring <- it:

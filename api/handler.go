@@ -47,6 +47,8 @@ type Options struct {
 	Counters *counters.Counter
 	// Devices lists detected dongles and runs rescans (nil: configured ones only).
 	Devices *device.Manager
+	// Remote tests a remote receiver's address (POST devices/remote/test; nil answers 503).
+	Remote RemoteProber
 	// Serials writes a dongle's serial into its EEPROM (POST devices/serial;
 	// nil answers 503). The backup goes to <BaseDir>/eeprom-backup.
 	Serials SerialWriter
@@ -151,6 +153,7 @@ func (h *Handler) routes() {
 	r("GET devices", h.getDevices)
 	r("POST devices/rescan", h.rescanDevices)
 	r("POST devices/serial", h.setDeviceSerial)
+	r("POST devices/remote/test", h.postRemoteTest)
 	r("GET channels", h.getChannels)
 	r("POST channels", h.postChannel)
 	r("PUT channels/{id}", h.putChannel)

@@ -13,8 +13,9 @@ import (
 // Candidates go priority first, then by the number of diversity channels,
 // then in frequency order; spares are dealt round-robin over them, so three
 // spares on one candidate make four branches. Every diversity channel served
-// lists its branches (primary dongle first).
-func spreadDiversity(p *Plan, chs []Channel) int {
+// lists its branches (primary dongle first). A spare only takes a window that
+// fits it (fit); one that fits none of the candidates stays idle.
+func spreadDiversity(p *Plan, chs []Channel, fit fitFunc) int {
 	div := map[string]bool{}
 	for _, c := range chs {
 		if c.Diversity {
@@ -67,10 +68,21 @@ func spreadDiversity(p *Plan, chs []Channel) int {
 		byID[p.Channels[i].ID] = &p.Channels[i]
 	}
 	served := 0
-	for k, di := range spare {
-		wi := cand[k%len(cand)]
-		w := p.Windows[wi]
+	k := 0
+	for _, di := range spare {
 		dp := &p.Devices[di]
+		wi := -1
+		for j := range cand {
+			if c := cand[(k+j)%len(cand)]; fit == nil || fit(c, dp.Device) {
+				wi = c
+				k += j + 1
+				break
+			}
+		}
+		if wi < 0 {
+			continue
+		}
+		w := p.Windows[wi]
 		dp.Mode, dp.Windows, dp.Diversity = ModeFixed, []int{wi}, true
 		n := count(wi)
 		dp.Reason = fmt.Sprintf("diversity: second antenna for %d channel(s) on %.3f MHz", n, float64(w.CentreHz)/1e6)
