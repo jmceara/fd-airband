@@ -94,3 +94,29 @@ func TestProtect_OpenServesTheInterface(t *testing.T) {
 		t.Fatalf("GET / = %d, want the interface", rec.Code)
 	}
 }
+
+// TestFavicon_ServedWithAndWithoutSession: the tab icon is part of the interface and of the sign-in page, so
+// the visitor without a session gets it too.
+func TestFavicon_ServedWithAndWithoutSession(t *testing.T) {
+	for _, f := range []string{"icon.ico", "icon-32.png", "icon-180.png"} {
+		rec := httptest.NewRecorder()
+		gated(AccessOpen).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/"+f, nil))
+		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Errorf("open: GET /%s = %d, %d bytes", f, rec.Code, rec.Body.Len())
+		}
+		rec = httptest.NewRecorder()
+		gated(AccessLogin).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/_"+f, nil))
+		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Errorf("login: GET /_%s = %d, %d bytes", f, rec.Code, rec.Body.Len())
+		}
+	}
+	for _, page := range []string{"index.html", "login/login.html"} {
+		b, err := fs.ReadFile(own, page)
+		if err != nil {
+			b, err = fs.ReadFile(loginFS, page)
+		}
+		if err != nil || !strings.Contains(string(b), `rel="icon"`) || !strings.Contains(string(b), "apple-touch-icon") {
+			t.Errorf("%s has no favicon link: %v", page, err)
+		}
+	}
+}

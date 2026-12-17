@@ -48,6 +48,9 @@ Trabalhe e faça commit na `dev`. A `main` guarda os releases: a `dev` entra nel
 - O pacote precisa continuar funcionando quando embutido em outra aplicação: não presuma o caminho raiz
   nem o login próprio (veja `docs/pt/integracao.md`).
 
+## Ícone e versão no Windows
+Os executáveis Windows de `cmd/airband` levam um ícone e um recurso VERSIONINFO. Cada comando tem `winres/icon.ico` e `winres/versioninfo.json` (nome, descrição, empresa) e um `resource_windows_amd64.syso` gerado e commitado, que o linker do Go embute; ninguém precisa de ferramenta para compilar. `go run ./internal/dev build` regera o `.syso` com o número atual de `version/` quando o `goversioninfo` está instalado (`go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest`); commite o resultado junto com o número do build. Para trocar o ícone, substitua `winres/icon.ico` (16 a 256 px) e recompile. O favicon da interface (`web/icon.ico`, `icon-32.png`, `icon-180.png`, e os mesmos três em `web/login/`) troca-se do mesmo modo.
+
 ## Testes
 
 - Toda funcionalidade vem com testes; toda correção vem com um teste de regressão.

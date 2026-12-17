@@ -65,9 +65,9 @@ func TestAssetsEmbedded(t *testing.T) {
 			t.Errorf("index.html references %q, which is not embedded", m[1])
 		}
 	}
-	// UTF-8 without BOM, LF only (see CONTRIBUTING.md, "Files"). Binary fonts are exempt.
+	// UTF-8 without BOM, LF only (see CONTRIBUTING.md, "Files"). Binary fonts and icons are exempt.
 	for p, s := range files {
-		if path.Ext(p) == ".woff2" {
+		if e := path.Ext(p); e == ".woff2" || e == ".ico" || e == ".png" {
 			continue
 		}
 		if strings.HasPrefix(s, "ï»¿") {

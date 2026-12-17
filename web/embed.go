@@ -28,7 +28,7 @@ import (
 	"github.com/jmceara/fd-sdr/plotkit"
 )
 
-//go:embed index.html css fonts js locales third_party
+//go:embed icon.ico icon-32.png icon-180.png index.html css fonts js locales third_party
 var own embed.FS
 
 // assets is the UI as served: this package's files composed with the plot kit of the SDR library (the
@@ -54,6 +54,8 @@ var contentTypes = map[string]string{
 	".css":   "text/css; charset=utf-8",
 	".json":  "application/json; charset=utf-8",
 	".woff2": "font/woff2",
+	".ico":   "image/x-icon",
+	".png":   "image/png",
 	".txt":   "text/plain; charset=utf-8",
 }
 

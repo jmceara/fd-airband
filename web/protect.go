@@ -27,8 +27,11 @@ var loginFS embed.FS
 
 // loginAssets are the paths served to a visitor without a session, with their content type.
 var loginAssets = map[string]string{
-	"/_login.js":  "text/javascript; charset=utf-8",
-	"/_login.css": "text/css; charset=utf-8",
+	"/_login.js":     "text/javascript; charset=utf-8",
+	"/_login.css":    "text/css; charset=utf-8",
+	"/_icon.ico":     "image/x-icon",
+	"/_icon-32.png":  "image/png",
+	"/_icon-180.png": "image/png",
 }
 
 // loginCSP: the page has no inline script and talks only to its own origin.
