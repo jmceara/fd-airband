@@ -174,6 +174,9 @@ type Scan struct {
 	DwellMs         int `json:"dwell_ms"`
 	MaxHoldS        int `json:"max_hold_s"`
 	PriorityRevisit int `json:"priority_revisit_ms"`
+	// ProbeMs is the shortest visit of a window: once the channels are measuring, a window with no carrier is left after
+	// this long instead of the whole dwell (0 = off, every visit lasts the dwell).
+	ProbeMs int `json:"probe_ms"`
 }
 
 // Mixer sums several channels into one stereo source routable to outputs as

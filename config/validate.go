@@ -219,6 +219,10 @@ func (c *Config) Validate() error {
 		v.add("scan.priority_revisit_ms", "must be within 100..60000")
 	}
 
+	if c.Scan.ProbeMs < 0 || c.Scan.ProbeMs > 10000 || (c.Scan.ProbeMs > 0 && c.Scan.ProbeMs < 10) {
+		v.add("scan.probe_ms", "must be 0 (off) or within 10..10000")
+	}
+
 	mixIDs := map[string]bool{}
 	for i, m := range c.Mixers {
 		p := fmt.Sprintf("mixers[%d]", i)

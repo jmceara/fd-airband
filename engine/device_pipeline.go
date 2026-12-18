@@ -564,7 +564,7 @@ func (p *pipeline) process(it ringItem) {
 		}
 		b.Release()
 		p.m.discarded.Add(1)
-		p.scanStep(false)
+		p.scanStep(false, false, true)
 		p.blockDone()
 		return
 	}
@@ -646,7 +646,8 @@ func (p *pipeline) process(it ringItem) {
 	}
 	p.smartTick(at)
 	p.m.record(p, conv, chz, t3.Sub(t2), time.Duration(time.Now().UnixNano()-it.at))
-	p.scanStep(open)
+	measured, carrier := p.probeVerdict()
+	p.scanStep(open, measured, carrier)
 	p.blockDone()
 }
 

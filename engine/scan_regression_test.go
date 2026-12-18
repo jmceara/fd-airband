@@ -201,3 +201,33 @@ func TestQuantiles(t *testing.T) {
 		t.Error("empty input must give zeros")
 	}
 }
+
+func retunesIn(t *testing.T, dwellMs, probeMs int) uint64 {
+	t.Helper()
+	dev := newSynth("d0", testRate, 2048)
+	o := Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 2, Workers: 2}
+	e, k := newEngine(t, o)
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("a", 118_000_000), channel("b", 125_000_000), channel("c", 131_000_000)}
+	cfg.Scan.DwellMs, cfg.Scan.ProbeMs = dwellMs, probeMs
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "6 s of stream", func() bool { return k.at("d0") >= 6*time.Second })
+	for _, d := range e.Metrics().Devices {
+		if d.ID == "d0" {
+			return d.Retunes
+		}
+	}
+	return 0
+}
+
+// With the probe on, windows without a carrier are left long before the dwell: more windows per second of stream.
+func TestScan_ProbeShortensTheCycleOnEmptyWindows(t *testing.T) {
+	checkGoroutines(t)
+	off := retunesIn(t, 600, 0)
+	on := retunesIn(t, 600, 30)
+	if on < off*2 {
+		t.Errorf("retunes with probe %d, without %d: the probe did not shorten the cycle", on, off)
+	}
+}

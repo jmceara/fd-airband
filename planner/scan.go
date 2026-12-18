@@ -8,6 +8,9 @@ const (
 	DefaultMaxHold         = 30 * time.Second
 	DefaultPriorityRevisit = time.Second
 	MinDwell               = 50 * time.Millisecond
+	ProbeFloor             = 10 * time.Millisecond
+	// ProbeSNRdB is the SNR over the noise floor that counts as a carrier in the probe phase.
+	ProbeSNRdB = 6.0
 )
 
 // ScanConfig times the scan of one dongle.
@@ -15,9 +18,15 @@ type ScanConfig struct {
 	Dwell           time.Duration // per window, settle included
 	MaxHold         time.Duration // longest hold on a non-priority window
 	PriorityRevisit time.Duration // priority windows are visited at least this often
+	// Probe is the shortest visit: once the window is measured and shows no carrier it is left after Probe, not Dwell.
+	// 0 = off. A visit that shows a carrier (or an open squelch) lasts the whole Dwell and the hold as usual.
+	Probe time.Duration
 }
 
 func (c *ScanConfig) defaults() {
+	if c.Probe > 0 {
+		c.Probe = max(c.Probe, ProbeFloor)
+	}
 	if c.Dwell == 0 {
 		c.Dwell = DefaultDwell
 	}
@@ -80,14 +89,26 @@ func (s *Scanner) Holding() bool { return s.holding }
 // Step advances the schedule to now; open is the squelch state of the current
 // window. It returns the window to be tuned and whether it changed.
 func (s *Scanner) Step(now time.Duration, open bool) (window int, changed bool) {
+	return s.StepProbe(now, open, false, true)
+}
+
+// StepProbe is Step with the probe verdict: measured says the current window's channels have data past their settling
+// and carrier says one of them shows a carrier. With Probe set, a measured window without carrier is left once Probe has
+// elapsed since it was entered.
+func (s *Scanner) StepProbe(now time.Duration, open, measured, carrier bool) (window int, changed bool) {
 	if !s.started {
 		s.started, s.entered = true, now
 		if s.prio[s.cur] {
 			s.lastPrio = now
 		}
 	}
-	if len(s.windows) < 2 || now-s.entered < s.cfg.Dwell {
+	if len(s.windows) < 2 {
 		return s.Window(), false
+	}
+	if now-s.entered < s.cfg.Dwell {
+		if s.cfg.Probe <= 0 || !measured || carrier || open || now-s.entered < s.cfg.Probe {
+			return s.Window(), false
+		}
 	}
 	if open {
 		if !s.holding {

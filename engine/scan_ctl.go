@@ -118,11 +118,11 @@ func (p *pipeline) applyAssignment(a *assignment) {
 
 // scanStep advances the scan schedule with the stream time; open says whether
 // a channel of the current window has its squelch open (hang included).
-func (p *pipeline) scanStep(open bool) {
+func (p *pipeline) scanStep(open, measured, carrier bool) {
 	if p.scanner == nil {
 		return
 	}
-	if wi, changed := p.scanner.Step(p.streamTime(), open); changed {
+	if wi, changed := p.scanner.StepProbe(p.streamTime(), open, measured, carrier); changed {
 		if open { // the scanner leaves a window with a squelch still open only when its max hold ran out
 			p.cutWhy = "scan max hold"
 		}
@@ -375,4 +375,22 @@ func vadMinMs(c config.Channel) int {
 		return *c.VADMinVoiceMs
 	}
 	return 0
+}
+
+// probeVerdict says whether every active chain has measured data past the settling of the window and whether any of them
+// shows a carrier (squelch open or SNR over planner.ProbeSNRdB). Only the scanner's probe phase uses it.
+func (p *pipeline) probeVerdict() (measured, carrier bool) {
+	if p.scanner == nil || len(p.active) == 0 {
+		return false, true
+	}
+	for _, cs := range p.active {
+		if cs.warm > 0 || cs.skip > 0 || len(cs.iq) == 0 {
+			return false, true
+		}
+		sq := cs.chain.Squelch()
+		if sq.Open() || sq.SNRDB() >= planner.ProbeSNRdB {
+			carrier = true
+		}
+	}
+	return true, carrier
 }
