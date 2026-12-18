@@ -482,3 +482,6 @@ func (r *Receiver) observeATIS(e activity.Entry, t activity.Transcript) {
 		}
 	}
 }
+
+// ATIS returns the spoken ATIS of the channels marked `atis`, voted over their latest transcripts (empty when there is none).
+func (r *Receiver) ATIS() []atis.Bulletin { return r.atis.Snapshot(time.Now()) }
