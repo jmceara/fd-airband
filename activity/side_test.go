@@ -89,3 +89,25 @@ func TestLogger_MarksTheSideFromTheSignal(t *testing.T) {
 		t.Errorf("rows marked ground: %d", p.Total)
 	}
 }
+
+// The note of a repeat links the row to the original whichever arrives first.
+func TestLogger_RepeatLinksToTheOriginal(t *testing.T) {
+	s := openStore(t)
+	l := NewLogger(s, LoggerOptions{Now: func() time.Time { return base }})
+	ev := make(chan engine.Event, 8)
+	t2 := base.Add(time.Minute)
+	for _, st := range []time.Time{base, t2} {
+		ev <- engine.Event{Kind: engine.EventSquelch, Channel: "atis", Open: true, Time: st}
+		ev <- engine.Event{Kind: engine.EventSquelch, Channel: "atis", Time: st.Add(30 * time.Second), Duration: 30 * time.Second}
+	}
+	l.Repeated("atis", t2, base) // the note may come before the rows are written
+	close(ev)
+	l.Run(context.Background(), ev)
+	p, err := s.List(context.Background(), Query{Asc: true})
+	if err != nil || len(p.Items) != 2 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if p.Items[0].RepeatOf != 0 || p.Items[1].RepeatOf != p.Items[0].ID {
+		t.Errorf("repeat_of %d and %d, original id %d", p.Items[0].RepeatOf, p.Items[1].RepeatOf, p.Items[0].ID)
+	}
+}

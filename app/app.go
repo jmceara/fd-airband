@@ -198,6 +198,15 @@ func New(o Options) (*Receiver, error) {
 			r.cnt.Clip(rec.Source)
 		},
 		OnRemove: logger.FileRemoved,
+		SkipRepeats: func(source string) bool {
+			for _, ch := range r.Config().Channels {
+				if ch.ID == source {
+					return ch.SkipRepeats && !ch.WatchOn()
+				}
+			}
+			return false
+		},
+		OnRepeat: func(rep, orig output.Recording) { logger.Repeated(rep.Source, rep.Start, orig.Start) },
 		Logf:     o.Logf,
 	}
 	factories["file"] = output.FileFactory(recOpts)

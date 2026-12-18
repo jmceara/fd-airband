@@ -57,12 +57,14 @@ type txKey struct {
 }
 
 type pending struct {
-	e     Entry
-	file  string
-	stdDB float64 // spread of the level within the transmission (from the close event)
+	origMs int64 // start (ms) of the transmission this one repeats, 0 = not a repeat
+	e      Entry
+	file   string
+	stdDB  float64 // spread of the level within the transmission (from the close event)
 }
 
 type linked struct {
+	orig int64 // a repeat note waiting for its row: start_ms of the original
 	id   int64
 	dur  int64 // duration_ms of the row
 	file string
@@ -73,6 +75,8 @@ type fileNote struct {
 	ch, path string
 	start    time.Time
 	removed  bool
+	orig     time.Time // repeat: the start of the transmission this one repeats
+	repeat   bool
 }
 
 // NewLogger returns a logger writing to s; call Run.
@@ -94,6 +98,12 @@ func NewLogger(s *Store, o LoggerOptions) *Logger {
 // which started at start, is complete at path. Never blocks.
 func (l *Logger) FileWritten(ch string, start time.Time, path string) {
 	l.enqueue(fileNote{ch: ch, start: start, path: path})
+}
+
+// Repeated tells the logger the transmission of channel ch that started at start repeats the one that started at orig:
+// its recording was not kept. Never blocks.
+func (l *Logger) Repeated(ch string, start, orig time.Time) {
+	l.enqueue(fileNote{ch: ch, start: start, orig: orig, repeat: true})
 }
 
 // FileRemoved tells the logger path no longer exists. Never blocks.
@@ -215,6 +225,9 @@ func (l *Logger) insert(ctx context.Context, p *pending) {
 	k := txKey{p.e.Channel, p.e.Start.UnixNano()}
 	if o, ok := l.orphans[k]; ok && p.file == "" {
 		p.file = o.file
+		if o.orig != 0 {
+			p.origMs = o.orig
+		}
 		delete(l.orphans, k)
 	}
 	p.e.File = p.file
@@ -233,6 +246,13 @@ func (l *Logger) insert(ctx context.Context, p *pending) {
 		return
 	}
 	l.written.Add(1)
+	if p.origMs != 0 {
+		if err := l.s.SetRepeat(ctx, p.e.ID, p.e.Channel, p.origMs); err != nil {
+			l.failed.Add(1)
+			l.o.Logf("airband activity: repeat %s: %v", p.e.Channel, err)
+		}
+		return
+	}
 	if p.e.File == "" {
 		l.recent[k] = linked{id: p.e.ID, dur: p.e.DurationMs, at: l.o.Now()}
 	} else if l.o.Linked != nil {
@@ -241,6 +261,10 @@ func (l *Logger) insert(ctx context.Context, p *pending) {
 }
 
 func (l *Logger) file(ctx context.Context, n fileNote) {
+	if n.repeat {
+		l.repeat(ctx, n)
+		return
+	}
 	if n.removed {
 		if _, err := l.s.ClearFile(ctx, n.path); err != nil {
 			l.failed.Add(1)
@@ -301,4 +325,22 @@ func (l *Logger) flushOpen() {
 		l.insert(ctx, p)
 		delete(l.open, ch)
 	}
+}
+
+// repeat links a repeated transmission to its original, whichever of the row and the note arrives first.
+func (l *Logger) repeat(ctx context.Context, n fileNote) {
+	k := txKey{n.ch, n.start.UnixNano()}
+	if p := l.open[n.ch]; p != nil && p.e.Start.UnixNano() == k.start {
+		p.origMs = n.orig.UnixMilli()
+		return
+	}
+	if r, ok := l.recent[k]; ok {
+		delete(l.recent, k)
+		if err := l.s.SetRepeat(ctx, r.id, n.ch, n.orig.UnixMilli()); err != nil {
+			l.failed.Add(1)
+			l.o.Logf("airband activity: repeat %s: %v", n.ch, err)
+		}
+		return
+	}
+	l.orphans[k] = linked{orig: n.orig.UnixMilli(), at: l.o.Now()}
 }

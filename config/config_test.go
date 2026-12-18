@@ -429,3 +429,18 @@ func TestChannelATIS_MustBeAnICAOCode(t *testing.T) {
 		}
 	}
 }
+
+func TestChannelSkipRepeats_NotOnAnEmergencyWatchChannel(t *testing.T) {
+	c := sample()
+	c.Channels[0].SkipRepeats = true
+	w := true
+	c.Channels[0].Watch = &w
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "channels[0].skip_repeats") {
+		t.Errorf("accepted on a watch channel: %v", err)
+	}
+	off := false
+	c.Channels[0].Watch = &off
+	if err := c.Validate(); err != nil {
+		t.Errorf("refused on a normal channel: %v", err)
+	}
+}

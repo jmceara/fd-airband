@@ -128,6 +128,10 @@ type Channel struct {
 	// ATIS marks the channel as an airport's automatic terminal information broadcast and names the airport (ICAO,
 	// four letters): its transcripts are turned into data (letter, runway, wind, QNH, ...), see GET atis.
 	ATIS string `json:"atis,omitempty"`
+	// SkipRepeats drops the recording of an automatic bulletin (ATIS, VOLMET) that repeats an earlier one word for
+	// word, recognised by an audio fingerprint; the repeat is logged and points at the original. Off by default; never
+	// on an emergency watch channel.
+	SkipRepeats bool `json:"skip_repeats,omitempty"`
 }
 
 // EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:

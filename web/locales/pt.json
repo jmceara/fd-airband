@@ -787,5 +787,7 @@
   "act.side_ground": "Estação de solo",
   "act.side_aircraft": "Aeronave",
   "act.side_uncertain": "Incerto",
-  "act.side_hint": "Julgado pelo sinal: uma estação fixa chega sempre no mesmo nível, estável; uma aeronave não. Uma indicação, nunca uma confirmação."
+  "act.side_hint": "Julgado pelo sinal: uma estação fixa chega sempre no mesmo nível, estável; uma aeronave não. Uma indicação, nunca uma confirmação.",
+  "act.repeat": "Repetição",
+  "act.repeat_hint": "O mesmo boletim automático ouvido de novo: a gravação não foi guardada."
 }

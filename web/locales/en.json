@@ -787,5 +787,7 @@
   "act.side_ground": "Ground station",
   "act.side_aircraft": "Aircraft",
   "act.side_uncertain": "Uncertain",
-  "act.side_hint": "Judged from the signal: a fixed station arrives at the same steady level every time, an aircraft does not. An indication, never a confirmation."
+  "act.side_hint": "Judged from the signal: a fixed station arrives at the same steady level every time, an aircraft does not. An indication, never a confirmation.",
+  "act.repeat": "Repeat",
+  "act.repeat_hint": "The same automatic bulletin heard again: its recording was not kept."
 }

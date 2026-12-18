@@ -29,7 +29,10 @@ type Entry struct {
 	// Side is who spoke, by the signal: "ground" (a fixed station), "aircraft" or "uncertain"; empty before the mark
 	// existed. An indication, never a claim.
 	Side string `json:"side,omitempty"`
-	File string `json:"file,omitempty"`
+	// RepeatOf is the row of the first transmission this one repeats (an automatic bulletin heard again): its recording
+	// was not kept. 0 = not a repeat.
+	RepeatOf int64  `json:"repeat_of,omitempty"`
+	File     string `json:"file,omitempty"`
 	// Aircraft were near the channel's area when the transmission opened, lowest first, then nearest: an
 	// indication of who may have spoken, never a claim. Empty without an aircraft source.
 	Aircraft []Aircraft `json:"aircraft,omitempty"`
@@ -155,6 +158,11 @@ func migrate(db *sql.DB) error {
 	if err := rows.Close(); err != nil {
 		return err
 	}
+	if !have["repeat_of"] {
+		if _, err := db.Exec(`ALTER TABLE activity ADD COLUMN repeat_of INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
 	if !have["side"] {
 		if _, err := db.Exec(`ALTER TABLE activity ADD COLUMN side TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err
@@ -206,6 +214,13 @@ func (s *Store) Insert(ctx context.Context, e *Entry) error {
 
 const insertActivity = `INSERT INTO activity
 	(start_ms, duration_ms, channel, device, level_db, snr_db, cut, file, side) VALUES (?,?,?,?,?,?,?,?,?)`
+
+// SetRepeat marks row id as a repeat of the transmission of channel that started at origStartMs (a no-op when that row is unknown).
+func (s *Store) SetRepeat(ctx context.Context, id int64, channel string, origStartMs int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE activity SET repeat_of = COALESCE((SELECT id FROM activity WHERE channel = ? AND start_ms = ? AND id <> ?), 0) WHERE id = ?`,
+		channel, origStartMs, id, id)
+	return err
+}
 
 // SetFile links a recording to row id.
 func (s *Store) SetFile(ctx context.Context, id int64, file string) error {
@@ -352,7 +367,7 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 	return n, tx.Commit()
 }
 
-const columns = `id, start_ms, duration_ms, channel, device, level_db, snr_db, cut, file, side`
+const columns = `id, start_ms, duration_ms, channel, device, level_db, snr_db, cut, file, side, repeat_of`
 
 // List returns one page of q and the total rows matching its filters.
 func (s *Store) List(ctx context.Context, q Query) (Page, error) {
@@ -451,7 +466,7 @@ func scan(r scanner) (Entry, error) {
 	var e Entry
 	var startMs int64
 	var cut int
-	if err := r.Scan(&e.ID, &startMs, &e.DurationMs, &e.Channel, &e.Device, &e.LevelDB, &e.SNRDB, &cut, &e.File, &e.Side); err != nil {
+	if err := r.Scan(&e.ID, &startMs, &e.DurationMs, &e.Channel, &e.Device, &e.LevelDB, &e.SNRDB, &cut, &e.File, &e.Side, &e.RepeatOf); err != nil {
 		return Entry{}, err
 	}
 	e.Start = time.UnixMilli(startMs).UTC()

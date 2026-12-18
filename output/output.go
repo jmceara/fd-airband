@@ -63,6 +63,7 @@ type Detail struct {
 	Active      int        `json:"active,omitempty"`   // file: recordings open now
 	Skipped     uint64     `json:"skipped,omitempty"`  // file: transmissions not recorded (disk low, short)
 	Removed     uint64     `json:"removed,omitempty"`  // file: deleted by retention
+	Repeats     uint64     `json:"repeats,omitempty"`  // file: recordings dropped as repeats of an earlier bulletin
 	DiskLow     bool       `json:"disk_low,omitempty"` // file: the disk guard says stand down
 	Note        string     `json:"note,omitempty"`
 }

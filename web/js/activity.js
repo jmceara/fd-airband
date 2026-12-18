@@ -83,7 +83,7 @@
         level: Math.round(e.level_db) + " dBFS", snr: num1(e.snr_db) + " dB", file: !!e.file, playing: playing === e.id,
         bars: e.file ? waveform(e.id) : [], cut: !!e.cut, ac: aircraft(e.aircraft), acTitle: (e.aircraft || []).map(function (a) {
           return (a.callsign ? a.callsign + " " : "") + a.hex; }).join(", "),
-        hit: alerted(e.id), side: e.side || "",
+        hit: alerted(e.id), side: e.side || "", rep: e.repeat_of || 0,
         text: e.transcript && e.transcript.text ? e.transcript.text : "",
         textTitle: e.transcript ? AB.t("act.text_title", { conf: Math.round((e.transcript.confidence || 0) * 100), engine: e.transcript.engine || "" }) : ""
       };

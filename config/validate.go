@@ -151,6 +151,9 @@ func (c *Config) Validate() error {
 				v.add(p+".advanced.bandwidth_hz", "must be within 0..100000")
 			}
 		}
+		if ch.SkipRepeats && ch.WatchOn() {
+			v.add(p+".skip_repeats", "cannot be set on an emergency watch channel: its transmissions are always recorded")
+		}
 		if a := ch.ATIS; a != "" && !validICAO(a) {
 			v.add(p+".atis", "must be an ICAO airport code of four letters or digits, upper case")
 		}

@@ -79,6 +79,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `spacing` | string | `""` (= `25k`) | `""`, `25k`, `12.5k`, `8.33k`, `50k` | Channel spacing. |
 | `mode` | string | `"am"` | `am` or `nfm` | Demodulator. |
 | `atis` | string | absent | four upper-case letters/digits (ICAO) | Marks the channel as this airport's ATIS broadcast: its transcripts are parsed (information letter, time, runway, wind, visibility, QNH, temperature, dew point) and the latest five of one bulletin vote field by field. Read with `GET atis`. Needs the transcription on. |
+| `skip_repeats` | bool | `false` | not with an emergency watch channel | Drops the recording of an automatic bulletin (ATIS, VOLMET) that repeats an earlier one word for word, recognised by an audio fingerprint (voice bands per 125 ms frame; the latest 8 bulletins of the channel, 6 s or longer). The repeat stays in the Activity log with `repeat_of` pointing at the original and counts in the file output's `repeats`. A bulletin with a changed word (a new information letter) is kept. |
 | `priority` | bool | `false` | - | Visited first by the scan and heard over the others in a mixer (ducking). |
 | `enabled` | bool | `false` | - | A disabled channel is kept but not received. |
 | `squelch.mode` | string | `"auto"` | `auto`, `snr`, `level`, `off` | Squelch strategy. |

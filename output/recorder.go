@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jmceara/fd-airband/fingerprint"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,6 +51,11 @@ type RecorderOptions struct {
 	// IdleClose closes a per-transmission recording whose source sent nothing
 	// for this long (channel removed, engine stopped). Default 5 s.
 	IdleClose time.Duration
+	// SkipRepeats says whether source drops a recording that repeats an earlier one (an automatic bulletin heard again).
+	// Nil = never. The host must answer false for an emergency watch channel.
+	SkipRepeats func(source string) bool
+	// OnRepeat is called (on the output goroutine) for a recording dropped as a repeat of orig. Must not block.
+	OnRepeat func(repeat, orig Recording)
 	// Now is the wall clock (tests); default time.Now.
 	Now func() time.Time
 }
@@ -68,12 +74,13 @@ func FileFactory(o RecorderOptions) Factory {
 // continuous WAV per source split hourly, kept within max_age_days and max_gb.
 // Files live in <dir>/<YYYY-MM-DD>/<source>_<YYYYMMDDTHHMMSS.mmm>Z.wav (UTC).
 type Recorder struct {
-	id   string
-	cfg  config.FileOut
-	o    RecorderOptions
-	dir  string
-	recs map[string]*recording // by source (output goroutine only)
-	mono []float32             // downmix scratch (output goroutine only)
+	memory map[string]*fingerprint.Memory // the latest bulletins of each source (output goroutine only)
+	id     string
+	cfg    config.FileOut
+	o      RecorderOptions
+	dir    string
+	recs   map[string]*recording // by source (output goroutine only)
+	mono   []float32             // downmix scratch (output goroutine only)
 
 	sweepKick chan struct{}
 	ctx       context.Context // encoder processes (mp3) live within it
@@ -83,13 +90,14 @@ type Recorder struct {
 	afterMkdir  func() // tests: runs between making a day directory and creating the file
 	afterCreate func() // tests: runs as soon as a recording file exists
 
-	bytes, files, skipped, removed atomic.Uint64
-	active                         atomic.Int32
-	diskLow                        atomic.Bool
-	sinceSweep, lastTotal          atomic.Int64
+	bytes, files, skipped, removed, repeats atomic.Uint64
+	active                                  atomic.Int32
+	diskLow                                 atomic.Bool
+	sinceSweep, lastTotal                   atomic.Int64
 }
 
 type recording struct {
+	fp      *fingerprint.Builder
 	w       track
 	release func() // lets retention have the file again
 	path    string
@@ -122,7 +130,7 @@ func NewRecorder(id string, c config.FileOut, o RecorderOptions) *Recorder {
 	if o.Guard == nil {
 		o.Guard = newFreeGuard(dir, c.MinFree(), o.Now)
 	}
-	return &Recorder{id: id, cfg: c, o: o, dir: dir, recs: map[string]*recording{},
+	return &Recorder{id: id, cfg: c, o: o, dir: dir, recs: map[string]*recording{}, memory: map[string]*fingerprint.Memory{},
 		sweepKick: make(chan struct{}, 1)}
 }
 
@@ -297,6 +305,9 @@ func (r *Recorder) create(source string, at time.Time, rate int) (*recording, er
 		r.afterCreate()
 	}
 	rec := &recording{w: w, release: release, path: path, start: at, last: r.o.Now()}
+	if r.cfg.PerTransmission && r.o.SkipRepeats != nil && r.o.SkipRepeats(source) {
+		rec.fp = fingerprint.NewBuilder(rate)
+	}
 	r.recs[source] = rec
 	r.active.Add(1)
 	r.bytes.Add(uint64(w.FileBytes()))
@@ -325,6 +336,9 @@ func (r *Recorder) append(rec *recording, s []float32) error {
 	rec.last = r.o.Now()
 	if len(s) == 0 {
 		return nil
+	}
+	if rec.fp != nil {
+		rec.fp.Feed(s)
 	}
 	before := rec.w.FileBytes()
 	err := rec.w.WriteFloat(s)
@@ -358,10 +372,26 @@ func (r *Recorder) finish(source string, discard bool) error {
 	if err != nil {
 		return err
 	}
+	done := Recording{Source: source, Start: rec.start, Path: rec.path, Bytes: rec.w.FileBytes(),
+		Duration: time.Duration(rec.w.Samples()) * time.Second / time.Duration(rec.w.Rate())}
+	if rec.fp != nil {
+		mem := r.memory[source]
+		if mem == nil {
+			mem = fingerprint.NewMemory(8)
+			r.memory[source] = mem
+		}
+		if orig, repeat := mem.Check(rec.fp.Finish(), done); repeat {
+			os.Remove(rec.path)
+			r.repeats.Add(1)
+			if r.o.OnRepeat != nil {
+				r.o.OnRepeat(done, orig.(Recording))
+			}
+			return nil
+		}
+	}
 	r.files.Add(1)
 	if r.o.OnFile != nil {
-		r.o.OnFile(Recording{Source: source, Start: rec.start, Path: rec.path, Bytes: rec.w.FileBytes(),
-			Duration: time.Duration(rec.w.Samples()) * time.Second / time.Duration(rec.w.Rate())})
+		r.o.OnFile(done)
 	}
 	return nil
 }
@@ -369,7 +399,7 @@ func (r *Recorder) finish(source string, discard bool) error {
 // Status is the recorder's live detail.
 func (r *Recorder) Status() Detail {
 	return Detail{Bytes: r.bytes.Load(), Files: r.files.Load(), Active: int(r.active.Load()),
-		Skipped: r.skipped.Load(), Removed: r.removed.Load(), DiskLow: r.diskLow.Load()}
+		Repeats: r.repeats.Load(), Skipped: r.skipped.Load(), Removed: r.removed.Load(), DiskLow: r.diskLow.Load()}
 }
 
 func (r *Recorder) retentionLoop(ctx context.Context) {
