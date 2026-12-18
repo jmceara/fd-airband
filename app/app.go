@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jmceara/fd-airband/atis"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -104,6 +105,7 @@ type Receiver struct {
 	cnt    *counters.Counter
 	trans  *transcribe.Service
 	kw     *watch.Keywords
+	atis   *atis.Hub
 
 	watching  chan struct{} // closed when the airband.json watcher is up (tests)
 	cancel    context.CancelFunc
@@ -159,9 +161,14 @@ func New(o Options) (*Receiver, error) {
 	if corr := watch.NewCorrelator(o.Aircraft, r.Config); corr != nil {
 		lo.Aircraft = corr.Nearby
 	}
+	r.atis = atis.NewHub()
 	r.kw = watch.NewKeywords(r.Config, r.channelLabel, o.KeywordAlerts, o.Logf)
 	r.trans = transcribe.NewService(transcribe.ServiceOptions{Store: r.store, Config: r.Config, DataDir: o.DataDir,
-		OnTranscript: func(e activity.Entry, t activity.Transcript) { r.cnt.Transcribed(); r.kw.Observe(e, t) }, Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
+		OnTranscript: func(e activity.Entry, t activity.Transcript) {
+			r.cnt.Transcribed()
+			r.kw.Observe(e, t)
+			r.observeATIS(e, t)
+		}, Logf: o.Logf, Budget: &transcribe.Budget{Cores: runtime.NumCPU(), CPU: transcribe.SystemCPU(), Drops: r.engineDrops}})
 	lo.Linked = r.trans.Linked
 	logger := activity.NewLogger(r.store, lo)
 
@@ -242,7 +249,7 @@ func New(o Options) (*Receiver, error) {
 
 	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store, Counters: r.cnt,
 		Devices: r.mgr, Remote: reg, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
-		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw,
+		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw, ATIS: r.atis,
 		Station: stationOf(o.Aircraft)})
 	if err != nil {
 		return fail(err)
@@ -464,4 +471,14 @@ func (r *Receiver) ConfiguredDongles() []device.ExternalClaim {
 		}
 	}
 	return out
+}
+
+// observeATIS lets the transcript of a channel marked `atis` vote on that airport's bulletin.
+func (r *Receiver) observeATIS(e activity.Entry, t activity.Transcript) {
+	for _, ch := range r.Config().Channels {
+		if ch.ID == e.Channel && ch.ATIS != "" {
+			r.atis.Observe(ch.ID, ch.ATIS, t.Text, e.Start)
+			return
+		}
+	}
 }

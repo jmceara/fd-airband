@@ -125,6 +125,9 @@ type Channel struct {
 	VADMinVoiceMs *int `json:"vad_min_voice_ms,omitempty"`
 	// VADShortOpenMs overrides watch.vad_short_open_ms for this channel (0 = rule off). Absent = watch.vad_short_open_ms.
 	VADShortOpenMs *int `json:"vad_short_open_ms,omitempty"`
+	// ATIS marks the channel as an airport's automatic terminal information broadcast and names the airport (ICAO,
+	// four letters): its transcripts are turned into data (letter, runway, wind, QNH, ...), see GET atis.
+	ATIS string `json:"atis,omitempty"`
 }
 
 // EmergencyFreqsHz are the frequencies that are watch channels unless the channel says otherwise:

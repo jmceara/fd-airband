@@ -87,6 +87,7 @@ type rigOpts struct {
 	keywords   KeywordFeed                        // keyword alerts for ws/events (nil = none)
 	counters   *counters.Counter                  // the Activity counters (nil = none)
 	remote     RemoteProber                       // POST devices/remote/test (nil = 503)
+	atis       ATISFeed                           // GET atis (nil = empty)
 }
 
 func newRig(t *testing.T, o rigOpts) *rig {
@@ -132,7 +133,7 @@ func newRig(t *testing.T, o rigOpts) *rig {
 	}
 	r.h, err = New(Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
 		Devices: o.devices, Serials: o.serials, BaseDir: r.dir, Standalone: o.standalone, BcryptCost: bcrypt.MinCost,
-		Station: o.station, Transcriber: o.trans, Keywords: o.keywords, Counters: o.counters, Remote: o.remote})
+		Station: o.station, Transcriber: o.trans, Keywords: o.keywords, Counters: o.counters, Remote: o.remote, ATIS: o.atis})
 	if err != nil {
 		t.Fatal(err)
 	}

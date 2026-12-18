@@ -151,6 +151,9 @@ func (c *Config) Validate() error {
 				v.add(p+".advanced.bandwidth_hz", "must be within 0..100000")
 			}
 		}
+		if a := ch.ATIS; a != "" && !validICAO(a) {
+			v.add(p+".atis", "must be an ICAO airport code of four letters or digits, upper case")
+		}
 		if m := ch.VADMinVoiceMs; m != nil && (*m < 0 || *m > MaxVADMinVoiceMs) {
 			v.add(p+".vad_min_voice_ms", "must be within 0..%d", MaxVADMinVoiceMs)
 		}
@@ -385,4 +388,17 @@ func (c *Config) Public() *Config {
 // validateDisplay checks the display section (the web interface's levels).
 func validateDisplay(v *validator, d Display) {
 	d.Validate(func(field, message string) { v.add("display."+field, "%s", message) })
+}
+
+// validICAO reports whether s is four upper-case letters or digits (an ICAO location indicator).
+func validICAO(s string) bool {
+	if len(s) != 4 {
+		return false
+	}
+	for _, r := range s {
+		if (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
 }

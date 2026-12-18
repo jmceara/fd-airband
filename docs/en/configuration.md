@@ -78,6 +78,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `freq_hz` | int | - | `1..6000000000` | Frequency in Hz. |
 | `spacing` | string | `""` (= `25k`) | `""`, `25k`, `12.5k`, `8.33k`, `50k` | Channel spacing. |
 | `mode` | string | `"am"` | `am` or `nfm` | Demodulator. |
+| `atis` | string | absent | four upper-case letters/digits (ICAO) | Marks the channel as this airport's ATIS broadcast: its transcripts are parsed (information letter, time, runway, wind, visibility, QNH, temperature, dew point) and the latest five of one bulletin vote field by field. Read with `GET atis`. Needs the transcription on. |
 | `priority` | bool | `false` | - | Visited first by the scan and heard over the others in a mixer (ducking). |
 | `enabled` | bool | `false` | - | A disabled channel is kept but not received. |
 | `squelch.mode` | string | `"auto"` | `auto`, `snr`, `level`, `off` | Squelch strategy. |

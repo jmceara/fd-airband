@@ -415,3 +415,17 @@ func TestVADShortOpen_DefaultsOverrideAndRange(t *testing.T) {
 		t.Fatalf("out of range accepted: %v", err)
 	}
 }
+
+func TestChannelATIS_MustBeAnICAOCode(t *testing.T) {
+	c := sample()
+	c.Channels[0].ATIS = "SBGR"
+	if err := c.Validate(); err != nil {
+		t.Fatalf("valid code refused: %v", err)
+	}
+	for _, bad := range []string{"sbgr", "SBG", "SBGRX", "SB-R"} {
+		c.Channels[0].ATIS = bad
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "channels[0].atis") {
+			t.Errorf("%q accepted: %v", bad, err)
+		}
+	}
+}

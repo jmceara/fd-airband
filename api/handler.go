@@ -67,6 +67,8 @@ type Options struct {
 	// Keywords feeds the "kw" frames of ws/events: the transcripts that contain one of the operator's words
 	// (nil: no such frames).
 	Keywords KeywordFeed
+	// ATIS serves GET atis: the spoken ATIS of the configured channels as data (nil: an empty list).
+	ATIS ATISFeed
 	// Snippets serves the IQ snippets routes and their status (nil: 503).
 	Snippets *output.IQSnippets
 	// BaseDir resolves a relative file-output dir, exactly as
@@ -163,6 +165,7 @@ func (h *Handler) routes() {
 	r("PUT outputs/{id}", h.putOutput)
 	r("DELETE outputs/{id}", h.deleteOutput)
 	r("GET plan", h.getPlan)
+	r("GET atis", h.getATIS)
 	r("GET activity", h.getActivity)
 	r("GET activity/summary", h.getActivitySummary)
 	r("GET counters", h.getCounters)
