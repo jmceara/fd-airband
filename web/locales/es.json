@@ -781,5 +781,11 @@
   "set.look_density": "Densidad",
   "set.look_density_hint": "Compacta cabe más en una pantalla pequeña.",
   "set.look_lang": "Idioma",
-  "set.look_lang_hint": "La página se recarga en el idioma elegido."
+  "set.look_lang_hint": "La página se recarga en el idioma elegido.",
+  "act.side_filter": "Quién habló",
+  "act.side_all": "Todos",
+  "act.side_ground": "Estación de tierra",
+  "act.side_aircraft": "Aeronave",
+  "act.side_uncertain": "Incierto",
+  "act.side_hint": "Juzgado por la señal: una estación fija llega siempre al mismo nivel, estable; una aeronave no. Una indicación, nunca una confirmación."
 }

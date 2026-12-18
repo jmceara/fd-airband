@@ -91,6 +91,12 @@ func parseActivityQuery(r *http.Request) (activity.Query, string) {
 	if q.Aircraft = strings.TrimSpace(v.Get("aircraft")); len(q.Aircraft) > 16 {
 		return q, "aircraft must be at most 16 characters"
 	}
+	switch s := v.Get("side"); s {
+	case "", "ground", "aircraft", "uncertain":
+		q.Side = s
+	default:
+		return q, "side must be ground, aircraft or uncertain"
+	}
 	if q.Text = strings.TrimSpace(v.Get("q")); len(q.Text) > 100 {
 		return q, "q must be at most 100 characters"
 	}

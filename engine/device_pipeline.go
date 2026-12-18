@@ -64,6 +64,7 @@ type ender interface {
 // chanState is one channel's voice chain inside a pipeline. It is touched by
 // the pipeline goroutine, or by one worker while the pipeline waits for it.
 type chanState struct {
+	lv     levelStat // level of the open transmission (the side classifier reads its spread)
 	id     string
 	fp     string // config fingerprint: a changed channel gets a new chain
 	freqHz int64
@@ -742,6 +743,9 @@ func (p *pipeline) runChain(cs *chanState) {
 	for _, ev := range cs.ev {
 		p.squelchEvent(cs, ev)
 	}
+	if sq.Open() {
+		cs.lv.add(float64(sq.LevelDBFS()))
+	}
 	if p.drift != nil {
 		p.trackCarrier(cs, sq.Open(), sq.SNRDB())
 	}
@@ -763,12 +767,14 @@ func (p *pipeline) squelchEvent(cs *chanState, ev squelch.Event) {
 	switch ev.Kind {
 	case squelch.EventOpen:
 		out.Kind, out.Open = EventSquelch, true
+		cs.lv.reset()
 		cs.first = true
 		if cs.vad != nil {
 			cs.vad.Start()
 		}
 	case squelch.EventClose:
 		out.Kind, out.Duration, out.Short = EventSquelch, ev.Duration, ev.Short
+		out.LevelStdDB = cs.lv.std()
 		if cs.vad != nil && !cs.vad.Stop() && !ev.Short {
 			// No voice in it: not recorded, not logged (an emergency watch channel never has a detector).
 			out.Short, out.NoVoice = true, true

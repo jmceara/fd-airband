@@ -26,7 +26,10 @@ type Entry struct {
 	LevelDB    float64   `json:"level_db"`
 	SNRDB      float64   `json:"snr_db"`
 	Cut        bool      `json:"cut,omitempty"` // closed because the scan moved away
-	File       string    `json:"file,omitempty"`
+	// Side is who spoke, by the signal: "ground" (a fixed station), "aircraft" or "uncertain"; empty before the mark
+	// existed. An indication, never a claim.
+	Side string `json:"side,omitempty"`
+	File string `json:"file,omitempty"`
 	// Aircraft were near the channel's area when the transmission opened, lowest first, then nearest: an
 	// indication of who may have spoken, never a claim. Empty without an aircraft source.
 	Aircraft []Aircraft `json:"aircraft,omitempty"`
@@ -94,6 +97,8 @@ type Query struct {
 	Text string
 	// HasText keeps only the transmissions that have a transcript with some text.
 	HasText bool
+	// Side keeps the transmissions marked "ground", "aircraft" or "uncertain" (empty = all).
+	Side string
 }
 
 // Page is one page of List and the total matching rows.
@@ -125,7 +130,37 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("activity schema: %w", err)
 	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("activity schema: %w", err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate adds the columns that came after version 4 (ALTER TABLE is not idempotent: look first).
+func migrate(db *sql.DB) error {
+	have := map[string]bool{}
+	rows, err := db.Query(`SELECT name FROM pragma_table_info('activity')`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			rows.Close()
+			return err
+		}
+		have[n] = true
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if !have["side"] {
+		if _, err := db.Exec(`ALTER TABLE activity ADD COLUMN side TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Close closes the database.
@@ -135,7 +170,7 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) Insert(ctx context.Context, e *Entry) error {
 	if len(e.Aircraft) == 0 {
 		res, err := s.db.ExecContext(ctx, insertActivity, e.Start.UnixMilli(), e.DurationMs, e.Channel, e.Device,
-			e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File)
+			e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File, e.Side)
 		if err != nil {
 			return err
 		}
@@ -148,7 +183,7 @@ func (s *Store) Insert(ctx context.Context, e *Entry) error {
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	res, err := tx.ExecContext(ctx, insertActivity, e.Start.UnixMilli(), e.DurationMs, e.Channel, e.Device,
-		e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File)
+		e.LevelDB, e.SNRDB, boolInt(e.Cut), e.File, e.Side)
 	if err != nil {
 		return err
 	}
@@ -170,7 +205,7 @@ func (s *Store) Insert(ctx context.Context, e *Entry) error {
 }
 
 const insertActivity = `INSERT INTO activity
-	(start_ms, duration_ms, channel, device, level_db, snr_db, cut, file) VALUES (?,?,?,?,?,?,?,?)`
+	(start_ms, duration_ms, channel, device, level_db, snr_db, cut, file, side) VALUES (?,?,?,?,?,?,?,?,?)`
 
 // SetFile links a recording to row id.
 func (s *Store) SetFile(ctx context.Context, id int64, file string) error {
@@ -317,7 +352,7 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 	return n, tx.Commit()
 }
 
-const columns = `id, start_ms, duration_ms, channel, device, level_db, snr_db, cut, file`
+const columns = `id, start_ms, duration_ms, channel, device, level_db, snr_db, cut, file, side`
 
 // List returns one page of q and the total rows matching its filters.
 func (s *Store) List(ctx context.Context, q Query) (Page, error) {
@@ -356,6 +391,10 @@ func (s *Store) List(ctx context.Context, q Query) (Page, error) {
 	if a := strings.ToUpper(strings.TrimSpace(q.Aircraft)); a != "" {
 		where = append(where, `id IN (SELECT activity_id FROM activity_aircraft WHERE hex = ? OR callsign LIKE ? ESCAPE '\')`)
 		args = append(args, a, likePrefix(a))
+	}
+	if q.Side != "" {
+		where = append(where, "side = ?")
+		args = append(args, q.Side)
 	}
 	if q.HasText {
 		where = append(where, `id IN (SELECT activity_id FROM activity_text WHERE text <> '')`)
@@ -412,7 +451,7 @@ func scan(r scanner) (Entry, error) {
 	var e Entry
 	var startMs int64
 	var cut int
-	if err := r.Scan(&e.ID, &startMs, &e.DurationMs, &e.Channel, &e.Device, &e.LevelDB, &e.SNRDB, &cut, &e.File); err != nil {
+	if err := r.Scan(&e.ID, &startMs, &e.DurationMs, &e.Channel, &e.Device, &e.LevelDB, &e.SNRDB, &cut, &e.File, &e.Side); err != nil {
 		return Entry{}, err
 	}
 	e.Start = time.UnixMilli(startMs).UTC()

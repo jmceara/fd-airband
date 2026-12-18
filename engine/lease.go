@@ -58,12 +58,14 @@ type Event struct {
 	Cut      bool          // close: forced because the scan moved away
 	LevelDB  float64
 	SNRDB    float64
-	ValueDB  float64
-	State    string
-	Err      string
-	PPM      int
-	FreqHz   int64 // EventEmergency: the channel's frequency
-	Plan     *planner.Plan
+	// LevelStdDB (close): the spread of the channel level, in dB, over the blocks of the transmission.
+	LevelStdDB float64
+	ValueDB    float64
+	State      string
+	Err        string
+	PPM        int
+	FreqHz     int64 // EventEmergency: the channel's frequency
+	Plan       *planner.Plan
 }
 
 // Lease rates.

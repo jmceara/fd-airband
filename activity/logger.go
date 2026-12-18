@@ -22,6 +22,9 @@ type LoggerOptions struct {
 	// Linked, when set, is told every row that got its recording (ID, Channel, Start, DurationMs, File): the
 	// transcription queue. Runs on the logger goroutine: it must not block.
 	Linked func(Entry)
+	// Side, when set, marks each transmission "ground", "aircraft" or "uncertain" from its signal. Runs on the logger
+	// goroutine and answers from memory.
+	Side func(channel string, levelDB, stdDB float64, nearbyKm float64) string
 }
 
 // DefaultMaxAge is the activity retention when none is configured.
@@ -54,8 +57,9 @@ type txKey struct {
 }
 
 type pending struct {
-	e    Entry
-	file string
+	e     Entry
+	file  string
+	stdDB float64 // spread of the level within the transmission (from the close event)
 }
 
 type linked struct {
@@ -203,6 +207,7 @@ func (l *Logger) squelch(ctx context.Context, ev engine.Event) {
 	// The onset carries the transmission's level; the close sees the tail.
 	p.e.LevelDB = max(p.e.LevelDB, ev.LevelDB)
 	p.e.SNRDB = max(p.e.SNRDB, ev.SNRDB)
+	p.stdDB = ev.LevelStdDB
 	l.insert(ctx, p)
 }
 
@@ -213,6 +218,15 @@ func (l *Logger) insert(ctx context.Context, p *pending) {
 		delete(l.orphans, k)
 	}
 	p.e.File = p.file
+	if l.o.Side != nil && p.e.Side == "" {
+		near := 0.0
+		for _, a := range p.e.Aircraft {
+			if a.AltFt != nil && *a.AltFt > 0 && (near == 0 || a.DistKm < near) {
+				near = a.DistKm
+			}
+		}
+		p.e.Side = l.o.Side(p.e.Channel, p.e.LevelDB, p.stdDB, near)
+	}
 	if err := l.s.Insert(ctx, &p.e); err != nil {
 		l.failed.Add(1)
 		l.o.Logf("airband activity: insert %s: %v", p.e.Channel, err)

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jmceara/fd-airband/atis"
+	"github.com/jmceara/fd-airband/side"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -157,7 +158,10 @@ func New(o Options) (*Receiver, error) {
 	if err != nil {
 		return fail(fmt.Errorf("app: counters: %w", err))
 	}
-	lo := activity.LoggerOptions{Logf: o.Logf}
+	sides := side.New()
+	lo := activity.LoggerOptions{Logf: o.Logf, Side: func(ch string, level, std, near float64) string {
+		return sides.Classify(ch, side.Features{LevelDB: level, StdDB: std, NearbyKm: near})
+	}}
 	if corr := watch.NewCorrelator(o.Aircraft, r.Config); corr != nil {
 		lo.Aircraft = corr.Nearby
 	}

@@ -83,7 +83,7 @@
         level: Math.round(e.level_db) + " dBFS", snr: num1(e.snr_db) + " dB", file: !!e.file, playing: playing === e.id,
         bars: e.file ? waveform(e.id) : [], cut: !!e.cut, ac: aircraft(e.aircraft), acTitle: (e.aircraft || []).map(function (a) {
           return (a.callsign ? a.callsign + " " : "") + a.hex; }).join(", "),
-        hit: alerted(e.id),
+        hit: alerted(e.id), side: e.side || "",
         text: e.transcript && e.transcript.text ? e.transcript.text : "",
         textTitle: e.transcript ? AB.t("act.text_title", { conf: Math.round((e.transcript.confidence || 0) * 100), engine: e.transcript.engine || "" }) : ""
       };
@@ -174,7 +174,7 @@
     });
     g.Alpine.data("abActivity", function () {
       return {
-        channel: "", aircraft: "", q: "", hasText: false, acSource: false, period: "today", offset: 0, total: 0, items: [], heatCells: [], channels: [], sum: null, heatSum: null, error: "", loaded: false, busy: false,
+        channel: "", aircraft: "", side: "", q: "", hasText: false, acSource: false, period: "today", offset: 0, total: 0, items: [], heatCells: [], channels: [], sum: null, heatSum: null, error: "", loaded: false, busy: false,
         playing: null, seq: 0,
         init: function () {
           var self = this;
@@ -195,6 +195,7 @@
           if (first) self.offset = 0;
           var q = "limit=" + PAGE + "&offset=" + self.offset + "&from=" + r.from;
           if (self.channel) q += "&channel=" + encodeURIComponent(self.channel);
+          if (self.side) q += "&side=" + encodeURIComponent(self.side);
           if (self.aircraft.trim()) q += "&aircraft=" + encodeURIComponent(self.aircraft.trim().slice(0, 16));
           if (self.q.trim()) q += "&q=" + encodeURIComponent(self.q.trim().slice(0, 100));
           if (self.hasText) q += "&has_text=1";

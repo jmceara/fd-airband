@@ -781,5 +781,11 @@
   "set.look_density": "Density",
   "set.look_density_hint": "Compact fits more on a small screen.",
   "set.look_lang": "Language",
-  "set.look_lang_hint": "The page reloads in the chosen language."
+  "set.look_lang_hint": "The page reloads in the chosen language.",
+  "act.side_filter": "Who spoke",
+  "act.side_all": "Everyone",
+  "act.side_ground": "Ground station",
+  "act.side_aircraft": "Aircraft",
+  "act.side_uncertain": "Uncertain",
+  "act.side_hint": "Judged from the signal: a fixed station arrives at the same steady level every time, an aircraft does not. An indication, never a confirmation."
 }
