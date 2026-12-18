@@ -563,6 +563,7 @@ func (e *Engine) reconcileLocked() {
 		MaxHold:         time.Duration(cfg.Scan.MaxHoldS) * time.Second,
 		PriorityRevisit: time.Duration(cfg.Scan.PriorityRevisit) * time.Millisecond,
 		Probe:           time.Duration(cfg.Scan.ProbeMs) * time.Millisecond,
+		ByActivity:      cfg.Scan.ActivityOrder,
 	}
 	plan := planner.Build(pch, devs, planner.Options{Scan: scan})
 	audioRate := cfg.Audio.RateHz

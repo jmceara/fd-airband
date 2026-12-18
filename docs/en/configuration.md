@@ -102,6 +102,7 @@ How a dongle that cannot cover every channel at once hops between windows.
 |---|---|---|---|---|
 | `dwell_ms` | int | `120` | `20..10000` | Time spent on a window per visit. |
 | `probe_ms` | int | `0` | `0` or `10..10000` | Probe phase: with a value, a window whose channels are measuring and show no carrier (squelch closed, SNR under 6 dB) is left after this long instead of the whole `dwell_ms`. A window with a carrier or an open squelch keeps the whole dwell and the hold. `0` = off. The dongle's retune alone costs about 95-100 ms (R820T), so values under that only help once the window is measured. |
+| `activity_order` | bool | `false` | - | Visits the busier windows more often: the next non-priority window is the one with the largest (1 + recent holds, decaying with a 10 min time constant, capped at 8) x time since its last visit. A quiet plan behaves as round-robin; `priority_revisit_ms`, the hold and `max_hold_s` are unchanged. `GET plan` reports `revisit` (`activity` or `round-robin`). |
 | `max_hold_s` | int | `30` | `0..600` | Longest hold on a non-priority window while a transmission is open; when the scan moves on, the transmission is closed and flagged `cut`, and counted like any other close (a transmission, or no voice when voice detection heard none); the log names the channel and the verdict. |
 | `priority_revisit_ms` | int | `1000` | `100..60000` | Priority windows are visited at least this often. |
 
@@ -264,7 +265,7 @@ reports which are set in `secrets_set`; a `PUT` that leaves one empty keeps the 
     {"id": "app", "label": "Approach", "freq_hz": 119500000, "mode": "am", "enabled": true,
      "squelch": {"mode": "snr", "level_db": 8}, "advanced": {"nr": "light", "limiter": true}}
   ],
-  "scan": {"dwell_ms": 120, "probe_ms": 0, "max_hold_s": 30, "priority_revisit_ms": 1000},
+  "scan": {"dwell_ms": 120, "probe_ms": 0, "activity_order": false, "max_hold_s": 30, "priority_revisit_ms": 1000},
   "mixers": [
     {"id": "both", "label": "TWR + APP", "duck_db": 12,
      "inputs": [{"ch": "twr", "gain_db": 0, "pan": -0.3}, {"ch": "app", "gain_db": -3, "pan": 0.3}]}

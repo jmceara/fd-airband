@@ -92,6 +92,9 @@ type Plan struct {
 	Devices  []DevicePlan  `json:"devices"`
 	Channels []ChannelPlan `json:"channels"`
 	Summary  string        `json:"summary"`
+	// Revisit explains the order scan windows are visited in: "round-robin", or "activity" (the busier a window was
+	// lately, the more often it comes back; priority windows keep their own revisit).
+	Revisit string `json:"revisit,omitempty"`
 }
 
 // Build plans chs (enabled channels) on devs (dongles present). It is pure
@@ -216,6 +219,11 @@ func Build(chs []Channel, devs []Device, o Options) Plan {
 	}
 	p.Summary = fmt.Sprintf("%d channel(s) in %d window(s) on %d dongle(s): %d live, %d scanned, %d uncovered",
 		len(chs), len(p.Windows), len(ds), live, scan, unc)
+	if o.Scan.ByActivity {
+		p.Revisit = "activity"
+	} else if p.Mode == ModeScan || p.Mode == ModeMixed {
+		p.Revisit = "round-robin"
+	}
 	if div > 0 {
 		p.Summary += fmt.Sprintf(", %d with diversity", div)
 	}
