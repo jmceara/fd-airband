@@ -42,6 +42,17 @@ type Config struct {
 	// host's station position, when the host gives one (the standalone receiver asks for it in the assistant).
 	Station *Station `json:"station,omitempty"`
 	Web     Web      `json:"web"`
+	// Serve publishes the IQ of one dongle to other programs (rtl_tcp, SpyServer). Off when empty; read at start.
+	Serve Serve `json:"serve,omitzero"`
+}
+
+// Serve is the network publication of a dongle already in use.
+type Serve struct {
+	RTLTCP     string   `json:"rtl_tcp,omitempty"`     // listen address of the rtl_tcp server ("" = off)
+	SpyServer  string   `json:"spyserver,omitempty"`   // listen address of the SpyServer server ("" = off)
+	Device     string   `json:"device,omitempty"`      // device id to publish ("" = the first device)
+	Allow      []string `json:"allow,omitempty"`       // CIDR ranges (or single addresses) that may connect; none = nobody
+	MaxClients int      `json:"max_clients,omitempty"` // 0 = 2
 }
 
 // Station is the antenna position in decimal degrees and the radius of the nearby-airport suggestions.

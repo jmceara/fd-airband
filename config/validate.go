@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -330,6 +331,7 @@ func (c *Config) Validate() error {
 	if c.Web.Listen == "" {
 		v.add("web.listen", "must not be empty")
 	}
+	validateServe(v, c)
 
 	if len(v.errs) == 0 {
 		return nil
@@ -404,4 +406,51 @@ func validICAO(s string) bool {
 		}
 	}
 	return true
+}
+
+func validateServe(v *validator, c *Config) {
+	s := c.Serve
+	for _, f := range []struct{ path, addr string }{{"serve.rtl_tcp", s.RTLTCP}, {"serve.spyserver", s.SpyServer}} {
+		if f.addr == "" {
+			continue
+		}
+		if _, _, err := net.SplitHostPort(f.addr); err != nil {
+			v.add(f.path, "must be host:port")
+		}
+	}
+	for i, a := range s.Allow {
+		if _, err := ParseAllow(a); err != nil {
+			v.add(fmt.Sprintf("serve.allow[%d]", i), "must be an address or a CIDR range")
+		}
+	}
+	if s.MaxClients < 0 || s.MaxClients > 16 {
+		v.add("serve.max_clients", "0 to 16")
+	}
+	if s.Device != "" {
+		found := false
+		for _, d := range c.Devices {
+			if d.ID == s.Device {
+				found = true
+			}
+		}
+		if !found {
+			v.add("serve.device", "must be the id of a configured device")
+		}
+	}
+	if (s.RTLTCP != "" || s.SpyServer != "") && len(s.Allow) == 0 {
+		v.add("serve.allow", "list who may connect: nothing is allowed by default")
+	}
+}
+
+// ParseAllow reads one entry of serve.allow: a CIDR range or a single address.
+func ParseAllow(a string) (netip.Prefix, error) {
+	a = strings.TrimSpace(a)
+	if p, err := netip.ParsePrefix(a); err == nil {
+		return p, nil
+	}
+	ip, err := netip.ParseAddr(a)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	return netip.PrefixFrom(ip, ip.BitLen()), nil
 }

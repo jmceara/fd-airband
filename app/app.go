@@ -259,6 +259,7 @@ func New(o Options) (*Receiver, error) {
 	if err := apply(r.cfg.Current()); err != nil {
 		return fail(fmt.Errorf("app: first apply: %w", err))
 	}
+	r.startServe(ctx, r.cfg.Current())
 
 	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store, Counters: r.cnt,
 		Devices: r.mgr, Remote: reg, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,

@@ -43,6 +43,7 @@ paths through `app.Options` ([embedding](embedding.md)).
 | `display` | object | absent = automatic | How the web interface draws the spectrum and the waterfall (see below). |
 | `station` | object | absent | Where the antenna is, `{"lat","lon","radius_km"?}` in decimal degrees (`lat` `-90..90`, `lon` `-180..180`, `radius_km` `0..300`, 0 or absent = 50 km): the centre of the nearby-airport suggestions. Absent = the host application's station position, when it gives one. Written by "Use this position" in the suggestions panel. |
 | `listen_page` | object | absent = automatic | Layout of the Listen page, read only by the web interface: `columns` (`0` = 3, 2 or 1 by the page width; `2` or `3` fixes the number on wide screens) and `phone` (`"cards"`, the default, or `"list"`: a compact list with a bottom sheet). Written by Settings > Listen page. |
+| `serve` | object | off | Publishes a dongle's IQ over rtl_tcp/SpyServer, read-only; see below. |
 | `web` | object | see below | Standalone web server and login (ignored when embedded). |
 
 ## `audio`
@@ -244,6 +245,22 @@ Used only by the standalone binary; a host application authenticates by itself a
 | `listen` | string |`"0.0.0.0:8090"` | not empty | Address the standalone server listens on (`-listen` overrides it). |
 | `auth.enabled` | bool | `true` | - | Enforces the built-in admin login. With `false` the API is open: the binary logs a warning when it then listens outside the loopback. |
 | `auth.password_hash` | string (**secret**) | `""` | - | bcrypt hash of the admin password. Written only by `POST auth/setup` and `PUT auth/password`, never by hand or `PUT config`, never sent out. Until it is set, every API route answers `401 setup_required`. |
+
+## `serve`
+
+Publishes the IQ of one dongle the receiver already holds to other programs (SDR++, GQRX, another receiver), as a
+read-only rtl_tcp and/or SpyServer server. **Off unless an address is set**, read when the receiver starts (a change needs
+a restart), and nobody may connect until `allow` lists who.
+
+| Field | Type | Default | Range | Meaning |
+|---|---|---|---|---|
+| `rtl_tcp` | string | `""` | `host:port` | Listen address of the rtl_tcp server; empty = off. |
+| `spyserver` | string | `""` | `host:port` | Listen address of the SpyServer server; empty = off. |
+| `device` | string | first device | a configured device id | The dongle to publish. |
+| `allow` | string[] | `[]` | addresses or CIDR ranges | Who may connect. Required when a server is on. |
+| `max_clients` | int | `2` | `0..16` | Simultaneous clients per server (about 38 Mbit/s each at 2.4 MS/s). |
+
+Clients cannot retune or change the gain: the commands are ignored.
 
 ## Secrets
 
