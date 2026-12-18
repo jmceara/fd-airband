@@ -150,6 +150,7 @@ type pipeline struct {
 	scanner *planner.Scanner
 	window  int
 	tuned   int64
+	rt      retuneTrack // the retune being measured (pipeline goroutine only)
 	guest   guestState
 	// winCentre and scanning mirror tuned and "this device scans several windows" for readers on other
 	// goroutines (Engine.Windows).
@@ -546,11 +547,20 @@ func (p *pipeline) process(it ringItem) {
 	}
 	if !discard {
 		p.mismatch = 0
+		if p.rt.pending {
+			p.rt.pending, p.rt.waitSq = false, true
+			p.rt.validAt = time.Now()
+			p.rt.firstDur = p.rt.validAt.Sub(p.rt.setEnd)
+		}
 	}
 	p.lastAt = at
 	if discard {
 		if b.Retuned && p.iq != nil {
 			p.iq.RetuneDC() // the offset moves with the tuning: re-seed it from the first kept block
+		}
+		if p.rt.pending {
+			p.rt.staleBlocks++
+			p.rt.staleDur += time.Duration(n) * time.Second / time.Duration(max(p.rate, 1))
 		}
 		b.Release()
 		p.m.discarded.Add(1)
@@ -611,6 +621,7 @@ func (p *pipeline) process(it ringItem) {
 	t2 := time.Now()
 	p.runChains()
 	t3 := time.Now()
+	p.retuneMeasuring(t3)
 	p.adaptParallel(t3.Sub(t2), n)
 	if p.e.hub.specN.Load() > 0 {
 		p.spectrum(t3)
@@ -831,6 +842,7 @@ func chainConfig(c config.Channel, inRate float64, audioRate int) (demod.Config,
 // counters are written by the pipeline goroutine and read by Metrics.
 type counters struct {
 	blocks, dropped, gaps, discarded, retunes, specFrames atomic.Uint64
+	retune                                                retuneLog
 	queueCap                                              int
 
 	mu         sync.Mutex
@@ -908,4 +920,18 @@ func (p *pipeline) snapshotChannelsLocked() {
 		}
 		m.channels[cs.id] = cm
 	}
+}
+
+// retuneMeasuring closes the retune measurement once every active chain has data past its warm-up.
+func (p *pipeline) retuneMeasuring(now time.Time) {
+	if !p.rt.waitSq {
+		return
+	}
+	for _, cs := range p.active {
+		if cs.warm > 0 || cs.skip > 0 || len(cs.iq) == 0 {
+			return
+		}
+	}
+	p.rt.waitSq = false
+	p.m.retune.add(p.rt.setDur, p.rt.firstDur, now.Sub(p.rt.validAt), p.rt.staleDur, p.rt.staleBlocks)
 }

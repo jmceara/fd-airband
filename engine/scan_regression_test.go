@@ -163,3 +163,41 @@ func TestScan_MaxHoldCutCountsTheTransmission_Regression072(t *testing.T) {
 		})
 	}
 }
+
+// A scanning dongle reports what its window changes cost: the three intervals exist and are sane.
+func TestScan_RetuneStatsMeasured(t *testing.T) {
+	checkGoroutines(t)
+	dev := newSynth("d0", testRate, 2048)
+	o := Options{Opener: synthOpener(dev), Lossless: true, QueueBlocks: 2, Workers: 2}
+	e, k := newEngine(t, o)
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("a", 118_000_000), channel("b", 125_000_000), channel("c", 131_000_000)}
+	cfg.Scan.DwellMs = 50
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	k.waitFor(t, "4 s of stream", func() bool { return k.at("d0") >= 4*time.Second })
+	var rs *RetuneStats
+	k.waitFor(t, "retune stats", func() bool {
+		for _, d := range e.Metrics().Devices {
+			if d.ID == "d0" && d.Retune != nil && d.Retune.Count >= 3 {
+				rs = d.Retune
+				return true
+			}
+		}
+		return false
+	})
+	if rs.SetCenter.P50 < 0 || rs.FirstValid.P95 < rs.FirstValid.P50 || rs.Squelch.Max < rs.Squelch.P50 {
+		t.Errorf("inconsistent statistics: %+v", rs)
+	}
+}
+
+func TestQuantiles(t *testing.T) {
+	q := quantiles([]float64{5, 1, 3, 2, 4})
+	if q.P50 != 3 || q.Max != 5 || q.P95 != 5 {
+		t.Errorf("quantiles %+v", q)
+	}
+	if quantiles(nil) != (Quantiles{}) {
+		t.Error("empty input must give zeros")
+	}
+}

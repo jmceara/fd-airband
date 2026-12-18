@@ -20,26 +20,28 @@ type StageLoad struct {
 
 // DeviceMetrics is one dongle's counters.
 type DeviceMetrics struct {
-	ID         string    `json:"id"`
-	State      string    `json:"state"`
-	Err        string    `json:"err,omitempty"`
-	Opens      int       `json:"opens"`
-	SampleRate int       `json:"sample_rate,omitempty"`
-	CentreHz   int64     `json:"centre_hz,omitempty"`
-	Mode       string    `json:"mode,omitempty"` // fixed, scan, idle
-	Window     int       `json:"window"`         // plan window tuned, −1 none
-	Blocks     uint64    `json:"blocks"`         // received from the driver
-	Dropped    uint64    `json:"dropped"`        // ring full: lost before processing
-	Gaps       uint64    `json:"gaps"`           // blocks the driver itself lost (Seq gaps)
-	Discarded  uint64    `json:"discarded"`      // settling / previous-window blocks
-	Retunes    uint64    `json:"retunes"`
-	QueueDepth int       `json:"queue_depth"`
-	QueueCap   int       `json:"queue_cap"`
-	StreamS    float64   `json:"stream_s"` // stream time received
-	Load       StageLoad `json:"load"`
-	LatencyMs  float64   `json:"latency_ms"` // push → processed, moving average
-	LatencyMax float64   `json:"latency_max_ms"`
-	Spectrum   uint64    `json:"spectrum_frames"` // computed (only while watched)
+	ID         string `json:"id"`
+	State      string `json:"state"`
+	Err        string `json:"err,omitempty"`
+	Opens      int    `json:"opens"`
+	SampleRate int    `json:"sample_rate,omitempty"`
+	CentreHz   int64  `json:"centre_hz,omitempty"`
+	Mode       string `json:"mode,omitempty"` // fixed, scan, idle
+	Window     int    `json:"window"`         // plan window tuned, −1 none
+	Blocks     uint64 `json:"blocks"`         // received from the driver
+	Dropped    uint64 `json:"dropped"`        // ring full: lost before processing
+	Gaps       uint64 `json:"gaps"`           // blocks the driver itself lost (Seq gaps)
+	Discarded  uint64 `json:"discarded"`      // settling / previous-window blocks
+	Retunes    uint64 `json:"retunes"`
+	// Retune is what a window change costs (absent before the first measured retune): see RetuneStats.
+	Retune     *RetuneStats `json:"retune,omitempty"`
+	QueueDepth int          `json:"queue_depth"`
+	QueueCap   int          `json:"queue_cap"`
+	StreamS    float64      `json:"stream_s"` // stream time received
+	Load       StageLoad    `json:"load"`
+	LatencyMs  float64      `json:"latency_ms"` // push → processed, moving average
+	LatencyMax float64      `json:"latency_max_ms"`
+	Spectrum   uint64       `json:"spectrum_frames"` // computed (only while watched)
 	// Caps is what the open driver reported (nil while the device is not open); the Devices screen
 	// follows it.
 	Caps *DeviceCaps `json:"caps,omitempty"`
@@ -132,6 +134,7 @@ func (e *Engine) Metrics() Metrics {
 			d.SampleRate = p.rate
 			d.Blocks, d.Dropped, d.Gaps = m.blocks.Load(), m.dropped.Load(), m.gaps.Load()
 			d.Discarded, d.Retunes, d.Spectrum = m.discarded.Load(), m.retunes.Load(), m.specFrames.Load()
+			d.Retune = m.retune.snapshot()
 			d.QueueDepth, d.QueueCap = len(p.ring), m.queueCap
 			m.mu.Lock()
 			d.CentreHz, d.Window, d.Mode = m.centre, m.window, m.mode

@@ -151,11 +151,13 @@ func (p *pipeline) setWindow(wi int) {
 	}
 	p.leaveWindow(centre != p.tuned)
 	if p.fixedCentre == 0 && centre != p.tuned {
+		t0 := time.Now()
 		if err := p.dev.SetCenter(centre); err != nil {
 			p.e.logf("airband: device %s tune %d Hz: %v", p.id, centre, err)
 		}
 		if p.tuned != 0 {
 			p.m.retunes.Add(1)
+			p.rt = retuneTrack{pending: true, setDur: time.Since(t0), setEnd: time.Now()}
 		}
 		p.bank.Reset()
 		p.mismatch = 0
