@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/base64"
 	"encoding/json"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -19,7 +20,7 @@ import (
 // materialise writes the embedded UI to a temp dir (node reads files, not an embed.FS) and returns it.
 func materialise(t *testing.T) string {
 	t.Helper()
-	root := t.TempDir()
+	root := testtmp.Dir(t)
 	for p, s := range readAll(t) {
 		f := filepath.Join(root, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
@@ -39,7 +40,7 @@ func runNode(t *testing.T, script string, args ...string) map[string]json.RawMes
 	if err != nil {
 		t.Skip("node is not on PATH; the runtime check needs it")
 	}
-	f := filepath.Join(t.TempDir(), "check.js")
+	f := filepath.Join(testtmp.Dir(t), "check.js")
 	if err := os.WriteFile(f, []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +503,7 @@ func TestAudioCoreRuntime(t *testing.T) {
 			base64.StdEncoding.EncodeToString(pcm16Frame(1, 0, rate, byte(flagOpen|flagFirst), ramp)),
 		},
 	}
-	f := filepath.Join(t.TempDir(), "audio.json")
+	f := filepath.Join(testtmp.Dir(t), "audio.json")
 	b, _ := json.Marshal(data)
 	if err := os.WriteFile(f, b, 0o600); err != nil {
 		t.Fatal(err)

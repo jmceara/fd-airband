@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,7 +45,7 @@ func TestInstallLibrary_UnpacksOnlyTheDLLsOfTheFolder(t *testing.T) {
 	t.Cleanup(srv.Close)
 	lib := library(archive)
 	lib.URL = srv.URL
-	dest := filepath.Join(t.TempDir(), "native")
+	dest := filepath.Join(testtmp.Dir(t), "native")
 	o := Options{System: Host()}
 	if err := installLibrary(context.Background(), o, lib, dest); err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func TestInstallLibrary_RefusesWithoutWritingAnything(t *testing.T) {
 			if tc.sha != "" {
 				lib.SHA256 = tc.sha
 			}
-			dest := filepath.Join(t.TempDir(), "native")
+			dest := filepath.Join(testtmp.Dir(t), "native")
 			o := (&fake{archive: tc.archive}).options("windows", &bytes.Buffer{})
 			if err := installLibrary(context.Background(), o, lib, dest); err == nil {
 				t.Fatal("accepted")

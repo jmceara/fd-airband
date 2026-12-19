@@ -3,6 +3,7 @@ package output
 import (
 	"context"
 	"encoding/binary"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -36,7 +37,7 @@ func feed(s *IQSnippets, ch string, from, n, open int, t0 time.Time) {
 func newSnips(t *testing.T, o IQSnippetOptions) (*IQSnippets, chan string) {
 	t.Helper()
 	files := make(chan string, 16)
-	o.Dir = t.TempDir()
+	o.Dir = testtmp.Dir(t)
 	if o.Guard == nil {
 		o.Guard = guardFunc(func() bool { return false })
 	}
@@ -113,7 +114,7 @@ func TestIQSnippets_PrePostAndFormat(t *testing.T) {
 // MaxChannels, captures stop at MaxPending (the rest are counted as skipped),
 // and switching off releases everything.
 func TestIQSnippets_Bounds(t *testing.T) {
-	s := NewIQSnippets(IQSnippetOptions{Dir: t.TempDir(), MaxChannels: 2, MaxPending: 1,
+	s := NewIQSnippets(IQSnippetOptions{Dir: testtmp.Dir(t), MaxChannels: 2, MaxPending: 1,
 		Guard: guardFunc(func() bool { return false })}) // writer not started: captures stay pending
 	s.SetEnabled(true, 0)
 	t0 := time.Unix(0, 0)

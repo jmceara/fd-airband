@@ -3,6 +3,7 @@ package transcribe
 import (
 	"context"
 	"errors"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -56,7 +57,7 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{dir: t.TempDir(), now: t0, eng: &fakeEngine{}}
+	r := &rig{dir: testtmp.Dir(t), now: t0, eng: &fakeEngine{}}
 	var err error
 	r.store, err = activity.Open(filepath.Join(r.dir, "activity.db"))
 	if err != nil {

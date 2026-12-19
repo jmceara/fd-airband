@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"math"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ const (
 // transmission on centre+25 kHz from 1 s to 3 s of every 6 s.
 func writeSoakFile(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "soak.cu8")
+	path := filepath.Join(testtmp.Dir(t), "soak.cu8")
 	n := soakRate * soakLoopS
 	x := make([]complex64, n)
 	g := siggen.New(soakRate, 7)

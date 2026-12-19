@@ -1,6 +1,7 @@
 package output
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestRecorder_SweepBeforeCreate_Regression2026(t *testing.T) {
 
 // The same for IQ snippets, whose tree a recorder's sweep may also cover.
 func TestIQSnippets_SweepBeforeWrite_Regression2026(t *testing.T) {
-	s := NewIQSnippets(IQSnippetOptions{Dir: t.TempDir(), Guard: &guardFlag{}})
+	s := NewIQSnippets(IQSnippetOptions{Dir: testtmp.Dir(t), Guard: &guardFlag{}})
 	sweeps := 0
 	s.afterMkdir = func() {
 		if sweeps++; sweeps == 1 {
@@ -49,7 +50,7 @@ func TestIQSnippets_SweepBeforeWrite_Regression2026(t *testing.T) {
 // inDayDir gives up when the directory keeps disappearing, and does not repeat
 // other errors.
 func TestInDayDir_Bounded(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	for _, c := range []struct {
 		err   error
 		tries int

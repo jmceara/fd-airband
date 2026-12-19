@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"io"
 	"net"
 	"os"
@@ -197,7 +198,7 @@ func fakeProgram(t *testing.T, mode string) (exe, out string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out = filepath.Join(t.TempDir(), "fake.pcm")
+	out = filepath.Join(testtmp.Dir(t), "fake.pcm")
 	t.Setenv("AIRBAND_FAKE_PROC", mode)
 	t.Setenv("AIRBAND_FAKE_OUT", out)
 	return exe, out
@@ -319,7 +320,7 @@ func TestIcecast_OpusNative(t *testing.T) {
 		t.Skipf("libopus not available here: %v", err)
 	}
 	ice := newFakeIcecast(t, "HTTP/1.0 200 OK\r\n\r\n")
-	r := NewRouter(RouterOptions{Factories: StreamFactories(StreamOptions{FFmpeg: filepath.Join(t.TempDir(), "none"),
+	r := NewRouter(RouterOptions{Factories: StreamFactories(StreamOptions{FFmpeg: filepath.Join(testtmp.Dir(t), "none"),
 		Latency: 50 * time.Millisecond}), StopTimeout: 3 * time.Second})
 	t.Cleanup(func() { r.Close() })
 	r.Apply([]config.Output{icecastOut("ice", ice.url(), "")})
@@ -351,7 +352,7 @@ func TestIcecast_RefusedOrMissingEncoder(t *testing.T) {
 		return st.Restarts >= 1 && strings.Contains(st.LastErr, "wrong user or password")
 	})
 
-	r2 := NewRouter(RouterOptions{Factories: StreamFactories(StreamOptions{FFmpeg: filepath.Join(t.TempDir(), "no-ffmpeg")}),
+	r2 := NewRouter(RouterOptions{Factories: StreamFactories(StreamOptions{FFmpeg: filepath.Join(testtmp.Dir(t), "no-ffmpeg")}),
 		RetryMin: time.Hour})
 	t.Cleanup(func() { r2.Close() })
 	r2.Apply([]config.Output{icecastOut("missing", ice.url(), "mp3")})

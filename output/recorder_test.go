@@ -2,6 +2,7 @@ package output
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"path/filepath"
 	"sort"
@@ -47,7 +48,7 @@ func newRec(t *testing.T, c config.FileOut, o RecorderOptions) (*Recorder, *recS
 	sink := &recSink{}
 	o.OnFile = sink.add
 	if c.Dir == "" {
-		c.Dir = t.TempDir()
+		c.Dir = testtmp.Dir(t)
 	}
 	r := NewRecorder("rec", c, o)
 	if err := r.Start(context.Background()); err != nil {
@@ -183,13 +184,13 @@ func TestRecorder_IdleClose(t *testing.T) {
 }
 
 func TestRecorder_RejectsUnavailableFormat(t *testing.T) {
-	r := NewRecorder("x", config.FileOut{Dir: t.TempDir(), Format: "mp3"},
-		RecorderOptions{FFmpeg: filepath.Join(t.TempDir(), "no-ffmpeg")})
+	r := NewRecorder("x", config.FileOut{Dir: testtmp.Dir(t), Format: "mp3"},
+		RecorderOptions{FFmpeg: filepath.Join(testtmp.Dir(t), "no-ffmpeg")})
 	if err := r.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "not found") {
 		r.Stop()
 		t.Fatalf("mp3 without an encoder: %v", err)
 	}
-	r2 := NewRecorder("y", config.FileOut{Dir: t.TempDir(), Format: "flac"}, RecorderOptions{})
+	r2 := NewRecorder("y", config.FileOut{Dir: testtmp.Dir(t), Format: "flac"}, RecorderOptions{})
 	if err := r2.Start(context.Background()); err == nil {
 		r2.Stop()
 		t.Fatal("flac accepted")
@@ -244,7 +245,7 @@ func TestRecorder_FreeSpaceGuard(t *testing.T) {
 	now := func() time.Time { return time.Unix(0, nowNs.Load()).UTC() }
 	var reads atomic.Int32
 	var logs []string
-	r := NewRecorder("rec", config.FileOut{Dir: t.TempDir(), PerTransmission: true},
+	r := NewRecorder("rec", config.FileOut{Dir: testtmp.Dir(t), PerTransmission: true},
 		RecorderOptions{Now: now, Logf: func(f string, a ...any) { logs = append(logs, f) }})
 	g := r.o.Guard.(*freeGuard)
 	g.free = func(string) (uint64, error) { reads.Add(1); return free.Load(), nil }
@@ -279,7 +280,7 @@ func touch(t *testing.T, path string, size int, mod time.Time) {
 // Retention: by age, then oldest first down to the size limit; open files
 // and non-recordings are never touched; empty day directories go.
 func TestSweep_AgeThenSize(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	old := filepath.Join(dir, "2026-11-01", "a.wav")
 	touch(t, old, 100, now.Add(-28*24*time.Hour))
@@ -321,7 +322,7 @@ func TestSweep_AgeThenSize(t *testing.T) {
 
 // The recorder's own sweep honours max_gb and reports removals.
 func TestRecorder_RetentionBySize(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	for i, d := range []string{"2026-11-20", "2026-11-21", "2026-11-22"} {
 		touch(t, filepath.Join(dir, d, "x.wav"), 400<<10, t0.Add(time.Duration(i-10)*time.Hour))
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -16,7 +17,7 @@ import (
 // The remote client retries what failed for the server's sake (5xx, 429, connection refused) with a growing wait,
 // never a rejected clip (4xx), and gives up when the context ends.
 func TestRemoteRetries(t *testing.T) {
-	wav := writeWAV(t, t.TempDir(), "a.wav", 1000)
+	wav := writeWAV(t, testtmp.Dir(t), "a.wav", 1000)
 	var calls atomic.Int32
 	fail := int32(2)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

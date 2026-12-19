@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"testing"
 
@@ -52,7 +53,7 @@ func TestHTTP_ConfigApplyRevertSave(t *testing.T) {
 
 // An applied change that does not validate changes nothing, and a later saving change keeps what was applied.
 func TestConfigStore_ApplyThenUpdateSavesEverything(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "airband.json")
+	path := filepath.Join(testtmp.Dir(t), "airband.json")
 	s := NewConfigStore(path, baseConfig(), nil)
 	if _, err := s.Apply(func(c *config.Config) error { c.ListenPage.Columns = 5; return nil }); err == nil {
 		t.Fatal("columns 5 was applied")

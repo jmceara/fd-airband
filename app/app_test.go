@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +25,7 @@ var noDevice = engine.OpenerFunc(func(context.Context, config.Device) (driver.De
 
 func newTestReceiver(t *testing.T) (*Receiver, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	path := filepath.Join(dir, "airband.json")
 	r, err := New(Options{ConfigPath: path, Opener: noDevice, Sources: []device.Source{}})
 	if err != nil {

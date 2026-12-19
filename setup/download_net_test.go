@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestInstallLibrary_RealDownload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, lib := range d.Windows.Libraries {
-		dest := t.TempDir()
+		dest := testtmp.Dir(t)
 		if err := installLibrary(context.Background(), Options{System: Host()}, lib, dest); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

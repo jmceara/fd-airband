@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"io"
 	"testing"
 )
@@ -10,7 +11,7 @@ func TestRun_PreflightAndTheFlagThatSkipsIt(t *testing.T) {
 	for _, skip := range []bool{false, true} {
 		ctx, cancel := context.WithCancel(context.Background())
 		called := false
-		args := []string{"-config", t.TempDir() + "/airband.json"}
+		args := []string{"-config", testtmp.Dir(t) + "/airband.json"}
 		if skip {
 			args = append(args, "-no-setup-check")
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -67,7 +68,7 @@ func TestRemoteTranscribe(t *testing.T) {
 		fmt.Fprint(w, verboseAnswer)
 	}))
 	defer srv.Close()
-	wav := writeWAV(t, t.TempDir(), "a.wav", 500)
+	wav := writeWAV(t, testtmp.Dir(t), "a.wav", 500)
 	r := &Remote{URL: srv.URL, Model: "base"}
 	res, err := r.Transcribe(context.Background(), Clip{Path: wav, Prompt: "SBGR TWR.", Language: "en"})
 	if err != nil {
@@ -97,7 +98,7 @@ func TestRemoteTranscribe(t *testing.T) {
 	if _, err := (&Remote{URL: "ftp://x"}).Transcribe(context.Background(), Clip{Path: wav}); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("bad URL: %v", err)
 	}
-	if _, err := r.Transcribe(context.Background(), Clip{Path: filepath.Join(t.TempDir(), "none.wav")}); !errors.Is(err, ErrClip) {
+	if _, err := r.Transcribe(context.Background(), Clip{Path: filepath.Join(testtmp.Dir(t), "none.wav")}); !errors.Is(err, ErrClip) {
 		t.Errorf("missing file: %v", err)
 	}
 	// a URL with its own path is used as given (an endpoint other than whisper-server's /inference)
@@ -157,7 +158,7 @@ func fakeCommand(fail bool) func(string, ...string) *exec.Cmd {
 // Local starts whisper-server on the first clip (with the model, the threads and 127.0.0.1), reuses it, and ends it
 // on Close; a server that dies while loading is reported unavailable, with a back-off before the next start.
 func TestLocalRunsAndStopsTheServer(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	wav := writeWAV(t, dir, "a.wav", 500)
 	l := NewLocal(LocalOptions{Binary: "whisper-server", Model: "m.bin", Name: "tiny", Threads: 3, Ready: 20 * time.Second,
 		command: fakeCommand(false)})
@@ -206,7 +207,7 @@ func TestLocalRunsAndStopsTheServer(t *testing.T) {
 }
 
 func TestDetectFindsBinaryAndModel(t *testing.T) {
-	data := t.TempDir()
+	data := testtmp.Dir(t)
 	bin := filepath.Join(data, "whisper", binaryName())
 	if err := os.MkdirAll(filepath.Join(data, "whisper", "models"), 0o755); err != nil {
 		t.Fatal(err)
@@ -241,7 +242,7 @@ func TestAudioContextFollowsTheClip(t *testing.T) {
 			t.Errorf("audioCtx(%s) = %d, want %d", d, got, want)
 		}
 	}
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	f, err := os.Open(writeWAV(t, dir, "a.wav", 5000))
 	if err != nil {
 		t.Fatal(err)

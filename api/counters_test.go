@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -13,7 +14,7 @@ import (
 
 func counterRig(t *testing.T) (*rig, *counters.Counter, time.Time) {
 	t.Helper()
-	st, err := activity.Open(filepath.Join(t.TempDir(), "counters.db"))
+	st, err := activity.Open(filepath.Join(testtmp.Dir(t), "counters.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

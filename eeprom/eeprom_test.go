@@ -3,6 +3,7 @@ package eeprom
 import (
 	"context"
 	"errors"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"strings"
 	"testing"
@@ -52,7 +53,7 @@ func (f *fakeTool) run(_ context.Context, _ string, args []string, stdin string)
 
 func TestSetSerial_BacksUpWritesOnlyTheSerialAndReadsBack(t *testing.T) {
 	f := &fakeTool{serial: "00000001"}
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	res, err := Writer{Run: f.run}.SetSerial(context.Background(), 1, "AB000002", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +91,7 @@ func TestSetSerial_RefusesBadSerialsAndReportsAFailedWrite(t *testing.T) {
 	f := &fakeTool{serial: "00000001"}
 	w := Writer{Run: f.run}
 	for _, s := range []string{"", "123456789", "a b", "x;rm", "ção"} {
-		if _, err := w.SetSerial(context.Background(), 0, s, t.TempDir()); !errors.Is(err, ErrBadSerial) {
+		if _, err := w.SetSerial(context.Background(), 0, s, testtmp.Dir(t)); !errors.Is(err, ErrBadSerial) {
 			t.Errorf("%q: %v", s, err)
 		}
 	}
@@ -98,7 +99,7 @@ func TestSetSerial_RefusesBadSerialsAndReportsAFailedWrite(t *testing.T) {
 		t.Errorf("tool ran for a bad serial: %v", f.calls)
 	}
 	f.failSet = true
-	res, err := w.SetSerial(context.Background(), 0, "00000002", t.TempDir())
+	res, err := w.SetSerial(context.Background(), 0, "00000002", testtmp.Dir(t))
 	if err == nil || !fileHasData(res.Backup) || f.serial != "00000001" {
 		t.Errorf("failed write: err=%v res=%+v serial=%s", err, res, f.serial)
 	}
@@ -106,7 +107,7 @@ func TestSetSerial_RefusesBadSerialsAndReportsAFailedWrite(t *testing.T) {
 
 func TestSetSerial_SameSerialWritesNothing(t *testing.T) {
 	f := &fakeTool{serial: "00000007"}
-	if _, err := (Writer{Run: f.run}).SetSerial(context.Background(), 0, "00000007", t.TempDir()); err != nil {
+	if _, err := (Writer{Run: f.run}).SetSerial(context.Background(), 0, "00000007", testtmp.Dir(t)); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.calls) != 1 {
@@ -118,7 +119,7 @@ func TestSetSerial_SameSerialWritesNothing(t *testing.T) {
 // after a successful read-only dump; that must not be taken as a failed read.
 func TestSetSerial_RegressionReadExitsOneAfterADump(t *testing.T) {
 	f := &fakeTool{serial: "00000001", readExit1: true}
-	res, err := (Writer{Run: f.run}).SetSerial(context.Background(), 0, "00000003", t.TempDir())
+	res, err := (Writer{Run: f.run}).SetSerial(context.Background(), 0, "00000003", testtmp.Dir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestSetSerial_RegressionReadExitsOneAfterADump(t *testing.T) {
 }
 
 func TestSetSerial_NoTool(t *testing.T) {
-	_, err := Writer{Program: "no-such-rtl_eeprom-tool"}.SetSerial(context.Background(), 0, "00000002", t.TempDir())
+	_, err := Writer{Program: "no-such-rtl_eeprom-tool"}.SetSerial(context.Background(), 0, "00000002", testtmp.Dir(t))
 	if !errors.Is(err, ErrNoTool) {
 		t.Errorf("err = %v", err)
 	}
@@ -148,7 +149,7 @@ func TestSetSerial_RealDongleSameSerial(t *testing.T) {
 	for _, c := range idx {
 		index = index*10 + int(c-'0')
 	}
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	res, err := Writer{Program: prog}.SetSerial(context.Background(), index, serial, dir)
 	if err != nil {
 		t.Fatal(err)

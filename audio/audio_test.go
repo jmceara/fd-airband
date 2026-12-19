@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"math"
 	"os"
 	"path/filepath"
@@ -127,7 +128,7 @@ func TestADPCMOddCountAndClip(t *testing.T) {
 }
 
 func TestWAVWriteRead(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "a.wav")
+	p := filepath.Join(testtmp.Dir(t), "a.wav")
 	w, err := CreateWAV(p, 8000)
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,7 +33,7 @@ func TestProfileFor_Boards(t *testing.T) {
 func TestDetectProfile_ReadsDeviceTree(t *testing.T) {
 	old := modelPath
 	t.Cleanup(func() { modelPath = old })
-	modelPath = filepath.Join(t.TempDir(), "model")
+	modelPath = filepath.Join(testtmp.Dir(t), "model")
 	if DetectProfile().Board != BoardPC {
 		t.Fatal("missing device tree is not a PC")
 	}

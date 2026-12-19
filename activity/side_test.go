@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/jmceara/fd-airband/engine"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"testing"
 	"time"
@@ -35,7 +36,7 @@ func TestSide_StoredFilteredAndListed(t *testing.T) {
 
 // A database written before the side column existed is upgraded in place and keeps its rows.
 func TestSide_OldDatabaseIsMigrated_Regression2026(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "activity.db")
+	path := filepath.Join(testtmp.Dir(t), "activity.db")
 	old, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)

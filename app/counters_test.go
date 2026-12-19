@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -15,7 +16,7 @@ import (
 
 // The receiver serves the Activity counters and writes what is still in memory when it closes.
 func TestReceiver_CountersServedAndWrittenOnClose(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	r, err := New(Options{ConfigPath: filepath.Join(dir, "airband.json"), Opener: noDevice, Sources: []device.Source{}})
 	if err != nil {
 		t.Fatal(err)

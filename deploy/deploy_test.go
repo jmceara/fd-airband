@@ -8,6 +8,7 @@ package deploy_test
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -109,14 +110,14 @@ func TestShellDepsParserMatchesJSON(t *testing.T) {
 }
 
 func TestRunShWithoutTerminalInstallsNothing(t *testing.T) {
-	out, err := bash(t, []string{"FD_SYSROOT=" + t.TempDir(), "FD_SDR_USER=root"}, "", "run.sh", "run")
+	out, err := bash(t, []string{"FD_SYSROOT=" + testtmp.Dir(t), "FD_SDR_USER=root"}, "", "run.sh", "run")
 	if err == nil || !strings.Contains(out, "nothing was installed") {
 		t.Errorf("want a clear failure, got err=%v\n%s", err, out)
 	}
 }
 
 func TestRunShDryRunAnsweringOnlyS(t *testing.T) {
-	env := []string{"FD_SYSROOT=" + t.TempDir(), "FD_SDR_USER=root", "FD_DRY_RUN=1", "FD_ASSUME_TTY=1"}
+	env := []string{"FD_SYSROOT=" + testtmp.Dir(t), "FD_SDR_USER=root", "FD_DRY_RUN=1", "FD_ASSUME_TTY=1"}
 	out, err := bash(t, env, strings.Repeat("s\n", 6), "run.sh", "run")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -140,12 +141,12 @@ func TestRunShRefreshesAnEmptyAptIndex_Regression20261205(t *testing.T) {
 		}
 		return out
 	}
-	empty := run(t.TempDir())
+	empty := run(testtmp.Dir(t))
 	update, install := strings.Index(empty, "apt-get update"), strings.Index(empty, "apt-get install")
 	if update < 0 || install < 0 || update > install {
 		t.Errorf("an empty package index must be refreshed before the install:\n%s", empty)
 	}
-	root := t.TempDir()
+	root := testtmp.Dir(t)
 	write(t, filepath.Join(root, "var/lib/apt/lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages.xz"), "x", 0o644)
 	if out := run(root); strings.Contains(out, "apt-get update") {
 		t.Errorf("a machine with a package index must not be refreshed again:\n%s", out)
@@ -153,7 +154,7 @@ func TestRunShRefreshesAnEmptyAptIndex_Regression20261205(t *testing.T) {
 }
 
 func TestRunShDeclinedSkipsAndFails(t *testing.T) {
-	env := []string{"FD_SYSROOT=" + t.TempDir(), "FD_SDR_USER=root", "FD_ASSUME_TTY=1"}
+	env := []string{"FD_SYSROOT=" + testtmp.Dir(t), "FD_SDR_USER=root", "FD_ASSUME_TTY=1"}
 	out, err := bash(t, env, "n\nn\n", "run.sh", "setup")
 	if err == nil || !strings.Contains(out, "Installation skipped") || strings.Contains(out, "git clone") {
 		t.Errorf("a declined installation must run nothing and fail: err=%v\n%s", err, out)
@@ -162,7 +163,7 @@ func TestRunShDeclinedSkipsAndFails(t *testing.T) {
 
 // With nothing missing run.sh asks nothing and hands its arguments to the receiver.
 func TestRunShStartsTheReceiverWhenNothingIsMissing(t *testing.T) {
-	root := t.TempDir()
+	root := testtmp.Dir(t)
 	write(t, filepath.Join(root, "usr/local/lib/librtlsdr.so.0"), "", 0o644)
 	write(t, filepath.Join(root, "etc/udev/rules.d/rtl-sdr.rules"), "2832\n2838\n", 0o644)
 	write(t, filepath.Join(root, "etc/modprobe.d/rtl.conf"), "blacklist dvb_usb_rtl28xxu\n", 0o644)

@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"database/sql"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"testing"
 	"time"
@@ -109,7 +110,7 @@ func TestStore_AircraftBounded(t *testing.T) {
 
 // A version 1 database (no aircraft table) is upgraded in place on open.
 func TestStore_UpgradesVersion1(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "activity.db")
+	path := filepath.Join(testtmp.Dir(t), "activity.db")
 	db, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -120,7 +121,7 @@ func TestValidateFieldPaths(t *testing.T) {
 func TestMissingOutputSourceIsRejectedByDecodeAndSave(t *testing.T) {
 	c := sample()
 	c.Outputs[0].Sources = []string{"ghost"}
-	path := filepath.Join(t.TempDir(), "airband.json")
+	path := filepath.Join(testtmp.Dir(t), "airband.json")
 	if err := Save(path, c); err == nil {
 		t.Fatal("Save must refuse a config with an unknown source")
 	}
@@ -170,7 +171,7 @@ func TestMigrateV1IsIdentityAndStepsRun(t *testing.T) {
 }
 
 func TestSaveLoadAtomicAndMode0600(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	path := filepath.Join(dir, "airband.json")
 	c := sample()
 	if err := Save(path, c); err != nil {
@@ -205,7 +206,7 @@ func TestSaveLoadAtomicAndMode0600(t *testing.T) {
 }
 
 func TestConcurrentSavesNeverLeaveATruncatedFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "airband.json")
+	path := filepath.Join(testtmp.Dir(t), "airband.json")
 	if err := Save(path, sample()); err != nil {
 		t.Fatal(err)
 	}
@@ -232,11 +233,11 @@ func TestConcurrentSavesNeverLeaveATruncatedFile(t *testing.T) {
 }
 
 func TestLoadOrDefaultMissingFile(t *testing.T) {
-	c, err := LoadOrDefault(filepath.Join(t.TempDir(), "nope.json"))
+	c, err := LoadOrDefault(filepath.Join(testtmp.Dir(t), "nope.json"))
 	if err != nil || len(c.Channels) != 0 {
 		t.Fatalf("%v %+v", err, c)
 	}
-	if _, err := Load(filepath.Join(t.TempDir(), "nope.json")); !os.IsNotExist(err) {
+	if _, err := Load(filepath.Join(testtmp.Dir(t), "nope.json")); !os.IsNotExist(err) {
 		t.Fatalf("Load of a missing file: %v", err)
 	}
 }
@@ -264,7 +265,7 @@ func TestSecretNeverPrintsAndPublicBlanksIt(t *testing.T) {
 }
 
 func TestWatchReloadsOnlyWhenContentChanges(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	path := filepath.Join(dir, "airband.json")
 	if err := Save(path, sample()); err != nil {
 		t.Fatal(err)
@@ -327,7 +328,7 @@ func TestWatchReloadsOnlyWhenContentChanges(t *testing.T) {
 }
 
 func TestWatchNeedsOnChange(t *testing.T) {
-	if err := Watch(context.Background(), filepath.Join(t.TempDir(), "x.json"), WatchOptions{}); err == nil {
+	if err := Watch(context.Background(), filepath.Join(testtmp.Dir(t), "x.json"), WatchOptions{}); err == nil {
 		t.Fatal("missing OnChange must be an error")
 	}
 }

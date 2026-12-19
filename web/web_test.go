@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -281,7 +282,7 @@ func TestJSParses(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not on PATH; the JavaScript syntax check needs it")
 	}
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	n := 0
 	for p, s := range readAll(t) {
 		if path.Ext(p) != ".js" {
@@ -351,7 +352,7 @@ func TestI18nRuntime(t *testing.T) {
 		t.Skip("node is not on PATH; the i18n runtime check needs it")
 	}
 	// node needs real files: materialise the embedded UI.
-	root := t.TempDir()
+	root := testtmp.Dir(t)
 	for p, s := range readAll(t) {
 		f := filepath.Join(root, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
@@ -361,7 +362,7 @@ func TestI18nRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	script := filepath.Join(t.TempDir(), "i18n_check.js")
+	script := filepath.Join(testtmp.Dir(t), "i18n_check.js")
 	if err := os.WriteFile(script, []byte(i18nScript), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +514,7 @@ func TestSpectrumRuntime(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not on PATH; the spectrum runtime check needs it")
 	}
-	root := t.TempDir()
+	root := testtmp.Dir(t)
 	for p, s := range readAll(t) {
 		if path.Ext(p) != ".js" {
 			continue
@@ -526,7 +527,7 @@ func TestSpectrumRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	script := filepath.Join(t.TempDir(), "spectrum_check.js")
+	script := filepath.Join(testtmp.Dir(t), "spectrum_check.js")
 	if err := os.WriteFile(script, []byte(spectrumScript), 0o600); err != nil {
 		t.Fatal(err)
 	}

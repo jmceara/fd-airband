@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"math"
 	"os"
 	"path/filepath"
@@ -27,7 +28,7 @@ const (
 // 121.500 MHz starting at 1 s.
 func writeGuardIQ(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "guard.cu8")
+	path := filepath.Join(testtmp.Dir(t), "guard.cu8")
 	n := guardRate * 4
 	x := make([]complex64, n)
 	g := siggen.New(guardRate, 7)
@@ -65,7 +66,7 @@ func (fakeAircraft) Station() (float64, float64, bool) { return -23.43, -46.47, 
 // the row carries the aircraft near the station (lowest first, the far one
 // left out), and an IQ snippet is written.
 func TestReceiver_EmergencyWatchEndToEnd(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	path := filepath.Join(dir, "airband.json")
 	iq := writeGuardIQ(t)
 	c := config.Default()

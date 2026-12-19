@@ -1,6 +1,7 @@
 package deploy_test
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +12,7 @@ import (
 // A download whose SHA-256 is not the pinned one must install nothing. The
 // archive is a local fake: the test never goes to the network.
 func TestNativePs1RefusesAWrongHash(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	archive := filepath.Join(dir, "fake.zip")
 	if err := os.WriteFile(archive, []byte("not the release"), 0o644); err != nil {
 		t.Fatal(err)
@@ -38,7 +39,7 @@ func TestNativePs1OnlyAnExplicitYes(t *testing.T) {
 }
 
 func TestNativePs1FindsALibraryWhereTheLoaderLooks(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	if err := os.WriteFile(filepath.Join(dir, "rtlsdr.dll"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}

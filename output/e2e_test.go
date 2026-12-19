@@ -2,6 +2,7 @@ package output
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"math"
 	"os"
 	"path/filepath"
@@ -25,7 +26,7 @@ const (
 
 func writeIQ(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "e2e.cu8")
+	path := filepath.Join(testtmp.Dir(t), "e2e.cu8")
 	n := e2eRate * e2eLoopS
 	x := make([]complex64, n)
 	g := siggen.New(e2eRate, 11)
@@ -51,7 +52,7 @@ func writeIQ(t *testing.T) string {
 // channel and the receiver never notices.
 func TestEndToEnd_IQFileToRecordingsAndActivity(t *testing.T) {
 	iq := writeIQ(t)
-	store, err := activity.Open(filepath.Join(t.TempDir(), "activity.db"))
+	store, err := activity.Open(filepath.Join(testtmp.Dir(t), "activity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestEndToEnd_IQFileToRecordingsAndActivity(t *testing.T) {
 
 	fs := newFakes(map[string]string{"hang": "hang", "fail": "fail-write"})
 	defer close(fs.release)
-	recDir := t.TempDir()
+	recDir := testtmp.Dir(t)
 	var recMu sync.Mutex
 	var recs []Recording
 	router := NewRouter(RouterOptions{QueueFrames: 4096, RetryMin: 5 * time.Millisecond, RetryMax: 20 * time.Millisecond,

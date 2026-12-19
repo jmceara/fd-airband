@@ -2,6 +2,7 @@ package activity
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -14,7 +15,7 @@ var base = time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
 
 func openStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "activity.db"))
+	s, err := Open(filepath.Join(testtmp.Dir(t), "activity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

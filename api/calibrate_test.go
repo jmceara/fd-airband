@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"math"
 	"net/http"
 	"os"
@@ -17,7 +18,7 @@ import (
 // loop, so the loop has no phase jump).
 func writeCarrierIQ(t *testing.T, offsetHz float64) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "carrier.cu8")
+	path := filepath.Join(testtmp.Dir(t), "carrier.cu8")
 	n := iqRate * 2
 	x := make([]complex64, n)
 	g := siggen.New(iqRate, 5)

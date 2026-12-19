@@ -3,6 +3,7 @@ package setup
 import (
 	"bytes"
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,7 +54,7 @@ func TestCheckWindows_DongleWithoutWinUSB(t *testing.T) {
 }
 
 func TestConfigNeeds_BrokenFileKeepsTheDefaultReceiver(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "airband.json")
+	path := filepath.Join(testtmp.Dir(t), "airband.json")
 	if err := os.WriteFile(path, []byte("{ not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}

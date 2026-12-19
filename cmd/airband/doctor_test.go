@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,7 @@ import (
 )
 
 func TestDoctor_PrintsTheReportAndChangesNothing(t *testing.T) {
-	cfg := filepath.Join(t.TempDir(), "airband.json")
+	cfg := filepath.Join(testtmp.Dir(t), "airband.json")
 	var out, errOut bytes.Buffer
 	err := run(context.Background(), []string{"doctor", "-config", cfg}, &out, &errOut, hooks{})
 	if err != nil && !errors.Is(err, errSetupIncomplete) {
@@ -28,7 +29,7 @@ func TestDoctor_PrintsTheReportAndChangesNothing(t *testing.T) {
 
 func TestDoctor_JSONAndUsage(t *testing.T) {
 	var out, errOut bytes.Buffer
-	cfg := filepath.Join(t.TempDir(), "airband.json")
+	cfg := filepath.Join(testtmp.Dir(t), "airband.json")
 	_ = run(context.Background(), []string{"doctor", "-json", "-config", cfg}, &out, &errOut, hooks{})
 	if !strings.Contains(out.String(), `"items"`) {
 		t.Fatal(out.String())
@@ -39,7 +40,7 @@ func TestDoctor_JSONAndUsage(t *testing.T) {
 }
 
 func TestWantedDriversDefaultsToTheRTLSDR(t *testing.T) {
-	if got := wantedDrivers(filepath.Join(t.TempDir(), "none.json")); strings.Join(got, ",") != "rtlsdr" {
+	if got := wantedDrivers(filepath.Join(testtmp.Dir(t), "none.json")); strings.Join(got, ",") != "rtlsdr" {
 		t.Fatalf("%v", got)
 	}
 }

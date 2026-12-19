@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"io"
 	"math"
 	"net/http"
@@ -37,7 +38,7 @@ const (
 // from 1 s to 3 s of every 6 s, over noise.
 func writeIQ(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "api.cu8")
+	path := filepath.Join(testtmp.Dir(t), "api.cu8")
 	n := iqRate * iqLoopS
 	x := make([]complex64, n)
 	g := siggen.New(iqRate, 11)
@@ -92,7 +93,7 @@ type rigOpts struct {
 
 func newRig(t *testing.T, o rigOpts) *rig {
 	t.Helper()
-	r := &rig{t: t, dir: t.TempDir()}
+	r := &rig{t: t, dir: testtmp.Dir(t)}
 	var err error
 	r.store, err = activity.Open(filepath.Join(r.dir, "activity.db"))
 	if err != nil {

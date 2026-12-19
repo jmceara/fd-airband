@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"testing"
 	"time"
@@ -14,7 +15,7 @@ import (
 
 // A dongle that is only detected, or configured and switched off, is never opened: another program may be using it.
 func TestReceiver_NeverTakesADongleByItself(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "airband.json")
+	path := filepath.Join(testtmp.Dir(t), "airband.json")
 	c := config.Default()
 	c.Devices = []config.Device{{ID: "off", Driver: "rtlsdr", Serial: "00000002", Gain: "auto"}}
 	c.Channels = []config.Channel{{ID: "twr", FreqHz: 118_100_000, Spacing: "25k", Mode: "am", Enabled: true}}

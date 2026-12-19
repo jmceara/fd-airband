@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func sharedReceiver(t *testing.T) *Receiver {
 	opener := engine.OpenerFunc(func(context.Context, config.Device) (driver.Device, error) {
 		return fake.New(fake.Config{Rate: 2_400_000, BlockSamples: 24_000, Realtime: true}), nil
 	})
-	path := filepath.Join(t.TempDir(), "airband.json")
+	path := filepath.Join(testtmp.Dir(t), "airband.json")
 	c := config.Default()
 	c.Devices = []config.Device{{ID: "d0", Driver: "rtlsdr", Enabled: true}}
 	c.Channels = []config.Channel{{ID: "twr", Label: "Tower", FreqHz: 118_050_000, Mode: "am", Enabled: true, Squelch: config.Squelch{Mode: "auto"}}}

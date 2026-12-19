@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"io"
 	"net"
 	"net/http"
@@ -96,7 +97,7 @@ func fetch(t *testing.T, url string) (int, string, string) {
 }
 
 func TestRun_ServesAPIAndUIThenShutsDownCleanly(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	cfg := filepath.Join(dir, "etc", "airband.json")
 	data := filepath.Join(dir, "var")
 	s := start(t, "-config", cfg, "-data", data, "-listen", "127.0.0.1:0")
@@ -130,7 +131,7 @@ func TestRun_ServesAPIAndUIThenShutsDownCleanly(t *testing.T) {
 }
 
 func TestRun_ListenComesFromTheConfigFileWhenNoFlag(t *testing.T) {
-	cfg := filepath.Join(t.TempDir(), "airband.json")
+	cfg := filepath.Join(testtmp.Dir(t), "airband.json")
 	c := config.Default()
 	c.Web.Listen = "127.0.0.1:0"
 	if err := config.Save(cfg, c); err != nil {
@@ -146,7 +147,7 @@ func TestRun_ListenComesFromTheConfigFileWhenNoFlag(t *testing.T) {
 }
 
 func TestRun_ConfigAndDataFromTheEnvironment(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	t.Setenv(envConfig, filepath.Join(dir, "env.json"))
 	t.Setenv(envData, filepath.Join(dir, "envdata"))
 	s := start(t, "-listen", "127.0.0.1:0")
@@ -161,7 +162,7 @@ func TestRun_ConfigAndDataFromTheEnvironment(t *testing.T) {
 }
 
 func TestRun_FlagsOverrideTheEnvironment(t *testing.T) {
-	dir := t.TempDir()
+	dir := testtmp.Dir(t)
 	t.Setenv(envConfig, filepath.Join(dir, "env.json"))
 	s := start(t, "-config", filepath.Join(dir, "flag.json"), "-listen", "127.0.0.1:0")
 	if err := s.stop(t); err != nil {
@@ -202,7 +203,7 @@ func TestRun_CommandLineMistakesAreUsageErrors(t *testing.T) {
 }
 
 func TestRun_AnUnreadableConfigStopsTheStart(t *testing.T) {
-	cfg := filepath.Join(t.TempDir(), "airband.json")
+	cfg := filepath.Join(testtmp.Dir(t), "airband.json")
 	if err := os.WriteFile(cfg, []byte("{ not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestRun_AddressInUseIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer busy.Close()
-	cfg := filepath.Join(t.TempDir(), "airband.json")
+	cfg := filepath.Join(testtmp.Dir(t), "airband.json")
 	err = run(context.Background(), []string{"-config", cfg, "-listen", busy.Addr().String()}, io.Discard, io.Discard, hooks{Adjust: fakeDrivers})
 	if err == nil || !strings.Contains(err.Error(), busy.Addr().String()) {
 		t.Fatalf("want an error naming the address, got %v", err)
@@ -262,7 +263,7 @@ func TestRecoverPanics_PassesAbortHandlerThrough(t *testing.T) {
 }
 
 func TestStartCPUProfileWritesAProfile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cpu.pprof")
+	path := filepath.Join(testtmp.Dir(t), "cpu.pprof")
 	stop, err := startCPUProfile(path)
 	if err != nil {
 		t.Skipf("another profile is running: %v", err)

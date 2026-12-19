@@ -3,6 +3,7 @@ package counters
 import (
 	"context"
 	"errors"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -26,7 +27,7 @@ var t0 = time.Date(2026, 12, 9, 14, 10, 0, 0, time.UTC)
 
 func open(t *testing.T) *activity.Store {
 	t.Helper()
-	s, err := activity.Open(filepath.Join(t.TempDir(), "activity.db"))
+	s, err := activity.Open(filepath.Join(testtmp.Dir(t), "activity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
