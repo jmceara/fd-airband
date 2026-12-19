@@ -144,6 +144,9 @@ func (l *Logger) Run(ctx context.Context, events <-chan engine.Event) {
 			return
 		case ev, ok := <-events:
 			if !ok {
+				// The notes already queued are processed too: a repeat or file note sent before the
+				// close must not be lost because select picked the closed channel first.
+				l.drain(nil)
 				return
 			}
 			if ev.Kind == engine.EventSquelch {

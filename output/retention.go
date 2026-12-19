@@ -46,27 +46,35 @@ func Sweep(dir string, rt Retention) (SweepResult, error) {
 	if match == nil {
 		match = isRecording
 	}
-	var files []file
-	var errs []error
 	var res SweepResult
-	walkErr := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p != dir {
-				errs = append(errs, err)
+	walk := func() (files []file, errs []error, walkErr error) {
+		walkErr = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if p != dir {
+					errs = append(errs, err)
+				}
+				return nil
 			}
+			if d.IsDir() || !match(d.Name()) {
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil {
+				errs = append(errs, err)
+				return nil
+			}
+			files = append(files, file{p, info.ModTime(), info.Size()})
 			return nil
-		}
-		if d.IsDir() || !match(d.Name()) {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			errs = append(errs, err)
-			return nil
-		}
-		files = append(files, file{p, info.ModTime(), info.Size()})
-		return nil
-	})
+		})
+		return files, errs, walkErr
+	}
+	files, errs, walkErr := walk()
+	// A directory another process holds for a moment (on Windows an antivirus filter opens a folder
+	// just written to without sharing it) is read again rather than left out of this sweep.
+	for attempt := 1; walkErr == nil && attempt < walkAttempts && allTransient(errs); attempt++ {
+		time.Sleep(walkPause)
+		files, errs, walkErr = walk()
+	}
 	if walkErr != nil {
 		return res, walkErr
 	}
@@ -109,6 +117,26 @@ func Sweep(dir string, rt Retention) (SweepResult, error) {
 	return res, errors.Join(errs...)
 }
 
+// walkAttempts bounds how often Sweep reads the tree again when every error was transient;
+// walkPause is the pause between readings.
+const (
+	walkAttempts = 5
+	walkPause    = 20 * time.Millisecond
+)
+
+// allTransient reports whether errs is not empty and holds only transient errors.
+func allTransient(errs []error) bool {
+	if len(errs) == 0 {
+		return false
+	}
+	for _, err := range errs {
+		if !transientFSError(err) {
+			return false
+		}
+	}
+	return true
+}
+
 func isRecording(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".wav", ".mp3", ".ogg", ".opus":
@@ -130,7 +158,7 @@ func removeEmptyDirs(dir string) {
 		p := filepath.Join(dir, e.Name())
 		removeEmptyDirs(p)
 		if sub, err := os.ReadDir(p); err == nil && len(sub) == 0 {
-			os.Remove(p)
+			removeEmptyDir(p)
 		}
 	}
 }
