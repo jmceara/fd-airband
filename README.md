@@ -35,7 +35,10 @@ make moving over easier.
   other machines (`rtl_tcp`, SpyServer, SoapyRemote, SDR++ server), added by pasting their address; a **Test the connection** button
   shows the model, the span and whether your network carries the stream, and a remote receiver narrower than your
   dongles only gets the windows that fit it. Each dongle is used only when you choose it, and can be switched on and off without a restart; importing
-  settings never switches one on.
+  settings never switches one on. Until you choose one the status says **No dongle configured**. **Rename this dongle…** gives
+  a dongle its own serial (and, if you want, manufacturer and product texts) with the external `rtl_eeprom`: it checks that the dongle is free,
+  says the risks, saves a copy of its memory, asks you to type the new serial and reads it back; the button is off, with install
+  instructions, when `rtl_eeprom` is missing.
 - **Automatic scanning** when the channels do not fit in what a receiver sees at once.
 - **Diversity**: a spare receiver follows the same channel on its own antenna and you hear the better one.
 

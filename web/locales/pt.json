@@ -214,15 +214,6 @@
   "dev.err_save": "Não foi possível salvar: {msg}",
   "dev.remove": "Remover receptor",
   "dev.remove_confirm": "Confirmar remoção",
-  "dev.sn_open": "Dar um número próprio a este dongle",
-  "dev.sn_text": "Grava um novo número de série na memória do dongle (EEPROM) com o rtl_eeprom. Antes, uma cópia da memória é salva, e só o número de série muda (nunca a alimentação da antena). Dongles iguais vêm com o mesmo número; com um número próprio, cada um é reconhecido em qualquer porta USB.",
-  "dev.sn_label": "Novo número de série (até 8 letras ou dígitos)",
-  "dev.sn_write": "Gravar no dongle",
-  "dev.sn_confirm": "Confirmar: gravar agora",
-  "dev.sn_cancel": "Cancelar",
-  "dev.sn_bad": "Use de 1 a 8 letras ou dígitos.",
-  "dev.sn_done": "Gravado: {old} → {serial}. Desconecte o dongle e conecte de novo para o novo número valer. Cópia da memória: {backup}",
-  "dev.sn_failed": "Número de série não gravado: {msg}",
   "dev.use": "Usar este dongle",
   "dev.st_ambiguous": "Mesmo serial de outro dongle",
   "dev.dup_text": "Outro dongle tem o mesmo número de série ({serial}); o receptor não sabe qual é qual e não usa nenhum dos dois (a ordem USB muda quando os cabos trocam de porta). Dê um número de série próprio a cada dongle.",
@@ -502,7 +493,6 @@
   "dev.calibrate_hint": "Mede o erro de frequência do dongle numa portadora que você conhece (um ATIS, um VOLMET) e preenche a correção.",
   "dev.remove_hint": "Deixa de usar este receptor remoto e o tira da lista. Toque duas vezes para confirmar.",
   "dev.use_hint": "Acrescenta este dongle ao receptor para que seus canais possam ser ouvidos.",
-  "dev.sn_open_hint": "Útil quando dois dongles iguais têm o mesmo número de série.",
   "spec.menu_calibrate": "Calibrar nesta portadora…",
   "dev.smart_gain": "Ganho inteligente",
   "dev.smart_gain_hint": "Com o Ganho em Automático, o receptor baixa o ganho enquanto o dongle satura e sobe enquanto os sinais fracos se perdem no ruído do conversor, um passo por vez e nunca durante uma transmissão. Desligado: o ganho automático do próprio tuner. Ligado por padrão.",
@@ -789,5 +779,7 @@
   "act.side_uncertain": "Incerto",
   "act.side_hint": "Julgado pelo sinal: uma estação fixa chega sempre no mesmo nível, estável; uma aeronave não. Uma indicação, nunca uma confirmação.",
   "act.repeat": "Repetição",
-  "act.repeat_hint": "O mesmo boletim automático ouvido de novo: a gravação não foi guardada."
+  "act.repeat_hint": "O mesmo boletim automático ouvido de novo: a gravação não foi guardada.",
+  "dev.rename": "Renomear este dongle…",
+  "dev.rename_hint": "Dá ao dongle um serial próprio (e, se quiser, os textos de fabricante e produto). Útil quando dongles idênticos têm o mesmo serial."
 }

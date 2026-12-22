@@ -35,7 +35,10 @@ a mudança.
   em outras máquinas (`rtl_tcp`, SpyServer, SoapyRemote, servidor SDR++), adicionados colando o endereço; o botão **Testar conexão**
   mostra o modelo, a faixa e se a sua rede aguenta o fluxo, e um receptor remoto mais estreito que os seus dongles só
   recebe as janelas que cabem nele. Cada dongle só é usado quando você o escolhe, e liga e desliga sem reiniciar; importar configurações nunca
-  liga um dongle.
+  liga um dongle. Enquanto você não escolher um, o estado diz **Nenhum dongle configurado**. **Renomear este dongle…** dá a um dongle
+  um serial próprio (e, se quiser, textos de fabricante e produto) com o `rtl_eeprom` externo: confere se o dongle está livre, diz os
+  riscos, salva uma cópia da memória dele, pede que você digite o serial novo e o relê; o botão fica desligado, com instruções de
+  instalação, quando falta o `rtl_eeprom`.
 - **Varredura automática** quando os canais não cabem na faixa que o receptor enxerga de uma vez.
 - **Diversidade**: um receptor sobrando acompanha o mesmo canal em outra antena e você ouve o melhor.
 

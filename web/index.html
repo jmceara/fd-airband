@@ -36,6 +36,7 @@
 <script src="js/levels.js" defer></script>
 <script src="js/period.js" defer></script>
 <script src="js/setshell.js" defer></script>
+<script src="js/identity.js" defer></script>
 <script src="js/counters.js" defer></script>
 <script src="js/ui.js" defer></script>
 <script src="third_party/alpine.min.js" defer></script>
@@ -338,6 +339,7 @@
                 <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
                 <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
                 <div class="field" x-show="c.remote"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove')">Remove</button></div><span class="hint" x-text="$t('dev.remove_hint')">Stops using this remote receiver and takes it off the list. Tap twice to confirm.</span></div>
+                <div class="field" x-show="c.canSerial"><div class="row"><button class="btn sm" type="button" @click="rename(c)" :disabled="c.busy || !ident.available" :title="ident.available ? '' : $t('identity.no_tool')" x-text="$t('dev.rename')">Rename this dongle…</button></div><span class="hint" x-text="$t('dev.rename_hint')">Gives the dongle its own serial (and, if you want, its manufacturer and product texts). Useful when identical dongles share the same serial.</span><span class="hint" x-show="!ident.available" style="display:none" x-text="$t('identity.hint_' + (ident.os || 'linux'))"></span></div>
                 <div class="field" x-show="!c.remote"><div class="row"><button class="btn sm danger" type="button" @click="remove(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.remove_confirm') : $t('dev.remove_cfg')">Remove configuration</button></div><span class="hint" x-text="c.absent ? $t('dev.remove_cfg_hint') : $t('dev.remove_cfg_here')">Deletes this dongle's saved settings and releases it; it is then listed as available. Tap twice to confirm.</span></div>
               </div>
             </template>
@@ -347,16 +349,7 @@
                 <dl class="kv" x-show="c.kv.length"><template x-for="r in c.kv" :key="r.k"><div style="display:contents"><dt x-text="r.k"></dt><dd :class="r.mono ? 'mono' : ''" x-text="r.v"></dd></div></template></dl>
                 <div class="field" x-show="c.kind === 'free'"><div class="row"><button class="btn sm primary" type="button" @click="claim(c)" :disabled="c.busy" x-text="$t('dev.use')">Use this dongle</button></div><span class="hint" x-text="$t('dev.use_hint')">Adds this dongle to the receiver so its channels can be heard.</span></div>
                 <div class="field" x-show="c.kind === 'held'"><div class="row"><button class="btn sm" type="button" @click="askHeld(c)" x-text="$t('dev.use_held')">Use for Airband…</button></div></div>
-                <template x-if="c.canSerial && c.f">
-                  <div class="stack">
-                    <div class="field" x-show="!c.f.open"><div class="row"><button class="btn sm" type="button" @click="c.f.open = true" x-text="$t('dev.sn_open')">Give this dongle its own serial</button></div><span class="hint" x-text="$t('dev.sn_open_hint')">Useful when two identical dongles share the same serial number.</span></div>
-                    <div class="stack" x-show="c.f.open">
-                      <p class="muted" style="margin:0" x-text="$t('dev.sn_text')"></p>
-                      <div class="field"><label :for="'sn-' + c.key" x-text="$t('dev.sn_label')">New serial</label><input type="text" class="mono" :id="'sn-' + c.key" maxlength="8" autocomplete="off" x-model="c.f.sn" @input="c.confirm = false"></div>
-                      <div class="row"><button class="btn sm primary" type="button" @click="writeSerial(c)" :disabled="c.busy" x-text="c.confirm ? $t('dev.sn_confirm') : $t('dev.sn_write')">Write to the dongle</button><button class="btn sm" type="button" @click="c.f.open = false; c.confirm = false" x-text="$t('dev.sn_cancel')">Cancel</button></div>
-                    </div>
-                  </div>
-                </template>
+                <div class="field" x-show="c.canSerial"><div class="row"><button class="btn sm" type="button" @click="rename(c)" :disabled="c.busy || !ident.available" :title="ident.available ? '' : $t('identity.no_tool')" x-text="$t('dev.rename')">Rename this dongle…</button></div><span class="hint" x-text="$t('dev.rename_hint')">Gives the dongle its own serial (and, if you want, its manufacturer and product texts). Useful when identical dongles share the same serial.</span><span class="hint" x-show="!ident.available" style="display:none" x-text="$t('identity.hint_' + (ident.os || 'linux'))"></span></div>
                 <div class="parse ok" role="status" x-show="c.msg" style="display:none" x-text="c.msg"></div>
                 <div class="parse err" role="alert" x-show="c.err" style="display:none" x-text="c.err"></div>
               </div>

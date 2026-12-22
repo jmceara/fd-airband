@@ -3,16 +3,19 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
-	"path/filepath"
+	"os"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jmceara/fd-airband/config"
-	"github.com/jmceara/fd-airband/eeprom"
+	"github.com/jmceara/fd-airband/internal/testtmp"
 	"github.com/jmceara/fd-sdr/device"
 	"github.com/jmceara/fd-sdr/driver"
 	"github.com/jmceara/fd-sdr/driver/fake"
+	"github.com/jmceara/fd-sdr/eeprom"
 )
 
 // A 422 must name each field as "path"/"msg": the UI printed
@@ -42,23 +45,39 @@ func TestHTTP_ValidationBody_RegressionFieldErrorKeys(t *testing.T) {
 	}
 }
 
-type fakeSerials struct {
-	calls []string
-	err   error
+// fakeEEPROM stands in for rtl_eeprom: one dongle per index, each with a serial in memory.
+type fakeEEPROM struct {
+	mu      sync.Mutex
+	serials []string
+	calls   []string
 }
 
-func (f *fakeSerials) Available() bool { return true }
-func (f *fakeSerials) SetSerial(_ context.Context, index int, serial, dir string) (eeprom.Result, error) {
-	f.calls = append(f.calls, fmt.Sprintf("%d:%s", index, serial))
-	if f.err != nil {
-		return eeprom.Result{}, f.err
+func (f *fakeEEPROM) run(_ context.Context, _ string, args []string, _ string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, strings.Join(args, " "))
+	idx := int(args[1][0] - '0')
+	rep := func(s string) string {
+		return "Current configuration:\nManufacturer:\t\tRealtek\nProduct:\t\tRTL2838\nSerial number:\t\t" + s + "\nSerial number enabled:\tyes\n"
 	}
-	return eeprom.Result{Old: "00000001", Serial: serial, Backup: filepath.Join(dir, "b.bin")}, nil
+	switch args[2] {
+	case "-r":
+		if err := writeFile(args[3]); err != nil {
+			return "", err
+		}
+		return rep(f.serials[idx]) + "Dump to " + args[3] + " successful.\n", errors.New("exit status 1")
+	case "-s":
+		f.serials[idx] = args[3]
+		return rep(f.serials[idx]) + "Configuration successfully written.\n", nil
+	}
+	return "", errors.New("unexpected arguments")
 }
 
-// POST devices/serial writes only a free RTL-SDR, by its library index, and
-// never a serial another dongle already has.
-func TestHTTP_DeviceSerial(t *testing.T) {
+func writeFile(p string) error { return os.WriteFile(p, []byte{1, 2, 3}, 0o600) }
+
+// devices/identity renames only a free RTL-SDR, by its library index and serial, behind the check, the ticket and
+// the typed confirmation, and never to a serial another dongle already has.
+func TestHTTP_DeviceIdentity(t *testing.T) {
 	twin := driver.Info{Driver: "rtlsdr", ID: "rtl-00000001", Serial: "00000001"}
 	other := driver.Info{Driver: "rtlsdr", ID: "rtl-00000005", Serial: "00000005"}
 	m := device.New(device.Options{Sources: []device.Source{device.SourceFuncs{
@@ -69,34 +88,53 @@ func TestHTTP_DeviceSerial(t *testing.T) {
 		},
 	}}})
 	m.Discover(context.Background())
-	fs := &fakeSerials{}
-	r := newRig(t, rigOpts{initial: baseConfig(), devices: m, serials: fs})
+	fe := &fakeEEPROM{serials: []string{"00000001", "00000001", "00000005"}}
+	svc := &eeprom.Service{Tool: eeprom.Tool{Run: fe.run}, Dir: testtmp.Dir(t),
+		Units:   func() []eeprom.Unit { return eeprom.UnitsOf(m.Snapshot(), device.OwnerAirband) },
+		Probe:   func(context.Context, int) error { return nil },
+		Holders: func(context.Context) ([]eeprom.Holder, error) { return nil, nil },
+		Rescan:  m.Discover}
+	r := newRig(t, rigOpts{initial: baseConfig(), devices: m, identity: svc})
 
-	keys := map[string]bool{}
-	for _, e := range m.Snapshot() {
-		keys[e.Key] = true
+	var st eeprom.Status
+	r.expect("GET", "devices/identity/status", nil, 200).json(t, &st)
+	if !st.Available {
+		t.Fatalf("status %+v", st)
 	}
-	second := "rtlsdr:00000001#2"
-	if !keys[second] {
-		t.Fatalf("keys %v", keys)
+	var chk eeprom.CheckResult
+	r.expect("POST", "devices/identity/check", eeprom.CheckRequest{Index: 1, Serial: "00000001"}, 200).json(t, &chk)
+	if !chk.Free || chk.Token == "" || len(chk.Taken) != 2 {
+		t.Fatalf("check %+v", chk)
 	}
-	r.expect("POST", "devices/serial", serialBody{Key: second, Serial: "bad serial"}, http.StatusUnprocessableEntity)
-	r.expect("POST", "devices/serial", serialBody{Key: "nope", Serial: "00000002"}, http.StatusNotFound)
-	r.expect("POST", "devices/serial", serialBody{Key: second, Serial: "00000005"}, http.StatusConflict)
+	r.expect("POST", "devices/identity/apply", eeprom.ApplyRequest{Token: chk.Token, Serial: "00000005", Confirm: "00000005"}, http.StatusConflict)
+	r.expect("POST", "devices/identity/check", eeprom.CheckRequest{Index: 1, Serial: "00000001"}, 200).json(t, &chk)
+	r.expect("POST", "devices/identity/apply", eeprom.ApplyRequest{Token: chk.Token, Serial: "00000002", Confirm: "no"}, http.StatusUnprocessableEntity)
+	r.expect("POST", "devices/identity/check", eeprom.CheckRequest{Index: 1, Serial: "00000001"}, 200).json(t, &chk)
+	var ans eeprom.ApplyResult
+	r.expect("POST", "devices/identity/apply", eeprom.ApplyRequest{Token: chk.Token, Serial: "00000002", Confirm: "00000002"}, 200).json(t, &ans)
+	if ans.Serial != "00000002" || ans.OldSerial != "00000001" || !ans.Replug || fe.serials[1] != "00000002" || fe.serials[0] != "00000001" {
+		t.Errorf("answer %+v serials %v", ans, fe.serials)
+	}
 
-	var ans serialAnswer
-	r.expect("POST", "devices/serial", serialBody{Key: second, Serial: "00000002"}, 200).json(t, &ans)
-	if ans.Serial != "00000002" || !ans.Replug || len(fs.calls) != 1 || fs.calls[0] != "1:00000002" {
-		t.Errorf("answer %+v calls %v", ans, fs.calls)
-	}
-
+	// a dongle this receiver holds is not written
 	lease, err := m.Claim(context.Background(), "rtlsdr:00000005", device.OwnerAirband)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer lease.Close()
-	r.expect("POST", "devices/serial", serialBody{Key: "rtlsdr:00000005", Serial: "00000009"}, http.StatusConflict)
-	if len(fs.calls) != 1 {
-		t.Errorf("wrote a dongle in use: %v", fs.calls)
+	before := len(fe.calls)
+	chk = eeprom.CheckResult{}
+	r.expect("POST", "devices/identity/check", eeprom.CheckRequest{Index: 2, Serial: "00000005"}, 200).json(t, &chk)
+	if chk.Free || chk.Token != "" || len(chk.Busy) != 1 || chk.Busy[0].Owner != device.OwnerAirband {
+		t.Errorf("held dongle: %+v", chk)
 	}
+	if len(fe.calls) != before {
+		t.Errorf("rtl_eeprom was run for a dongle in use: %v", fe.calls[before:])
+	}
+}
+
+// Without the service the routes answer 503, and the login still covers them.
+func TestHTTP_DeviceIdentityNotAvailable(t *testing.T) {
+	r := newRig(t, rigOpts{initial: baseConfig()})
+	r.expect("GET", "devices/identity/status", nil, http.StatusServiceUnavailable)
 }

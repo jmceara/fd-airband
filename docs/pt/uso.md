@@ -49,7 +49,18 @@ calculado enquanto alguém está olhando.
 
 O receptor só abre os dongles que estão na configuração dele **e ligados**. Ele nunca escolhe um
 sozinho: escolha cada um na aba **Dispositivos**. A importação de um `rtl_airband.conf` adiciona o
-dongle citado no arquivo **desligado**.
+dongle citado no arquivo **desligado**. Enquanto você não escolher um, o estado diz **Nenhum dongle configurado** e nada é aberto.
+
+Cada cartão de dongle tem o botão **Renomear este dongle…**. Ele muda a identidade que o dongle anuncia no USB (o **serial** e,
+se quiser, os textos de fabricante e produto) gravando a memória (EEPROM) do próprio dongle com o programa externo `rtl_eeprom`:
+útil quando dongles iguais têm o serial `00000001`. O botão fica desligado, com instruções para o seu sistema, quando o
+`rtl_eeprom` não está instalado. Depois de apertá-lo o receptor primeiro confere que o dongle está **livre** (não é usado por
+este nem por outro receptor, não há programa como o dump1090 rodando e ele abre) e diz quem o segura quando não está; um dongle que
+este próprio receptor usa pode ser liberado para a mudança (a chave dele fica desligada depois). Só então os riscos são mostrados:
+**grava no próprio dongle, pode deixá-lo com identidade errada, o serial novo só aparece depois de desconectar e conectar de
+novo, outros programas configurados com o serial antigo deixam de achá-lo e não há desfazer, a não ser gravar os valores antigos**
+(uma cópia da memória inteira é salva antes, em `<dados>/eeprom-backup`). Você digita o serial que o dongle terá para confirmar.
+Depois de reconectar, **Conferir agora** procura o serial novo e aponta as configurações salvas para ele.
 
 Cada dongle configurado tem a chave **Usar na escuta**. Desligar libera aquele dongle na hora, e ligar
 abre de novo. Os outros dongles continuam funcionando e nada é reiniciado.

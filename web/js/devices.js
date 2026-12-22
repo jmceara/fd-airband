@@ -199,7 +199,9 @@
       if (m && m.rf && m.rf.ready) kv.push({ k: AB.t("dev.kv_rf"), v: rfText(m.rf), mono: true });
       if (m && m.err && dc.enabled !== false) kv.push({ k: AB.t("dev.kv_error"), v: m.err, mono: false });
       var gains = caps && caps.gains_db && caps.gains_db.length ? caps.gains_db : null;
+      var canRename = dc.driver === "rtlsdr" && !!det;
       cards.push({
+        canSerial: canRename, ident: canRename ? { index: det.index, serial: det.serial || "", name: det.name || det.tuner || det.id } : null,
         key: "c-" + dc.id, kind: "cfg", id: dc.id, absent: absent, on: dc.enabled !== false, title: title, pillCls: st.cls, pillText: st.text, kv: kv, remote: remote, file: file,
         isScan: isScan, caps: caps, bias: biasView(caps, dc), iqShown: dc.driver !== "airspy", canGain: !file, canPPM: !file && (!caps || caps.ppm !== false),
         smartShown: !!SMART_GAIN[dc.driver], trackShown: !file && (!caps || caps.ppm !== false), running: !!(m && m.state === "running"),
@@ -227,22 +229,12 @@
         if (det.serial) c.kv.push({ k: AB.t("dev.kv_serial"), v: det.serial, mono: true });
         if (det.err) c.kv.push({ k: AB.t("dev.kv_error"), v: det.err, mono: false });
       }
-      c.canSerial = det.driver === "rtlsdr" && (c.kind === "free" || c.kind === "dup");
+      c.canSerial = det.driver === "rtlsdr";
+      c.ident = c.canSerial ? { index: det.index, serial: det.serial || "", name: det.name || det.tuner || det.id } : null;
       c.sig = JSON.stringify(det);
       cards.push(c);
     });
     return cards;
-  }
-
-  // nextSerial suggests an 8-digit serial no listed RTL-SDR has (identical dongles all ship with 00000001).
-  function nextSerial(detected) {
-    var used = {};
-    (detected || []).forEach(function (u) { if (u.serial) used[u.serial] = true; });
-    for (var n = 2; n < 100000000; n++) {
-      var s = String(n); s = "00000000".slice(s.length) + s;
-      if (!used[s]) return s;
-    }
-    return "";
   }
 
   // recommend: the free dongle to offer instead of one that is held (a VHF/UHF one first: an HF-only receiver comes last).
@@ -298,7 +290,7 @@
     return v;
   }
 
-  AB.devices = { setEnabled: setEnabled, maskUrl: maskUrl, spanText: spanText, testView: testView, nextSerial: nextSerial, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf,
+  AB.devices = { setEnabled: setEnabled, maskUrl: maskUrl, spanText: spanText, testView: testView, biasView: biasView, build: build, formOf: formOf, applyForm: applyForm, rateLabel: rateLabel, ratesOf: ratesOf,
     recommend: recommend, REMOTE_TYPES: REMOTE_TYPES, remoteType: remoteType, remoteUrl: remoteUrl };
 
   function esc(s) {
@@ -311,9 +303,10 @@
       return {
         scope: scopeGet(),
         cards: [], cfg: null, loaded: false, timer: 0, rescanning: false, lastScan: "", rtype: "", url: "", urlMsg: "", urlErr: "", adding: false,
-        testing: false, tres: null,
+        testing: false, tres: null, ident: { available: true, os: "" },
         init: function () {
           var self = this;
+          AB.identity.status().then(function (st) { self.ident = st; }, function () { /* no service: the button stays, the dialog says why */ });
           AB.app.onTab(function (name) {
             if (name === "devices") { self.load(true); } else self.stop();
           });
@@ -342,10 +335,9 @@
           this.cards.forEach(function (c) { old[c.key] = c; });
           var list = next.map(function (c) {
             var o = old[c.key];
-            if (!o) { c.f = c.kind === "cfg" ? this.formFor(c) : (c.canSerial ? { open: false, sn: nextSerial(this.body.detected) } : null); c.dirty = false; c.msg = ""; c.err = ""; c.busy = false; c.confirm = false; c.settleUntil = 0; return c; }
+            if (!o) { c.f = c.kind === "cfg" ? this.formFor(c) : null; c.dirty = false; c.msg = ""; c.err = ""; c.busy = false; c.confirm = false; c.settleUntil = 0; return c; }
             var f = o.f, dirty = o.dirty, msg = o.msg, err = o.err, busy = o.busy, confirm = o.confirm, settle = o.settleUntil;
             if (c.kind === "cfg" && !dirty && o.sig !== c.sig) f = this.formFor(c);
-            if (c.kind !== "cfg" && c.canSerial && (!f || f.sn === undefined)) f = { open: false, sn: nextSerial(this.body.detected) };
             for (k in c) if (k !== "f") o[k] = c[k];
             o.f = f; o.dirty = dirty; o.msg = msg; o.err = err; o.busy = busy; o.confirm = confirm; o.settleUntil = settle;
             return o;
@@ -433,20 +425,15 @@
             c.busy = false; c.confirm = false; c.err = AB.t("dev.err_save", { msg: AB.config.message(e) });
           });
         },
-        // writeSerial gives a free RTL-SDR its own serial in the EEPROM (two clicks; the server keeps a copy of the EEPROM first)
-        writeSerial: function (c) {
-          var self = this, sn = String(c.f.sn || "").trim();
-          c.err = ""; c.msg = "";
-          if (!/^[A-Za-z0-9]{1,8}$/.test(sn)) { c.err = AB.t("dev.sn_bad"); c.confirm = false; return; }
-          if (!c.confirm) { c.confirm = true; return; }
+        // rename opens the dialog that changes the dongle's identity in its EEPROM (the plot kit's identity.js: the server
+        // proves the dongle is free first, the risks are said, the person types the new serial, the EEPROM is copied and read back)
+        rename: function (c) {
+          var self = this;
+          if (!c.ident || c.busy) return;
           c.busy = true;
-          AB.api.post("devices/serial", { key: c.det.key, serial: sn }).then(function (r) {
-            c.busy = false; c.confirm = false; c.f.open = false;
-            c.msg = AB.t("dev.sn_done", { old: r.old, serial: r.serial, backup: r.backup });
-            g.setTimeout(function () { self.load(false); }, 1200);
-          }, function (e) {
-            c.busy = false; c.confirm = false;
-            c.err = AB.t("dev.sn_failed", { msg: (e && e.message) || "" });
+          AB.identity.open({ index: c.ident.index, serial: c.ident.serial, name: c.ident.name }).then(function () {
+            c.busy = false;
+            self.load(true);
           });
         },
         // rescan asks the device manager to list again; the button says so until the next read shows the result

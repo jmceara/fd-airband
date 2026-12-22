@@ -164,7 +164,7 @@ func TestDevicesOptionsCarryVisibleHints(t *testing.T) {
 	}
 	dev := html[i:j]
 	for _, key := range []string{"dev.gain_help", "dev.ppm_hint", "dev.rate_hint", "dev.gain_db_hint", "dev.dwell_hint", "dev.hold_hint", "dev.bias_hint",
-		"dev.iq_hint", "dev.calibrate_hint", "dev.remove_hint", "dev.use_hint", "dev.sn_open_hint", "dev.addr_hint", "dev.test_text"} {
+		"dev.iq_hint", "dev.calibrate_hint", "dev.remove_hint", "dev.use_hint", "dev.rename_hint", "dev.addr_hint", "dev.test_text"} {
 		if !strings.Contains(dev, key) {
 			t.Errorf("the Devices tab does not show %s", key)
 		}

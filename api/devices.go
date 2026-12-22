@@ -38,6 +38,9 @@ type devicesBody struct {
 
 // getDevices is polled: config, engine and manager snapshots (memory).
 func (h *Handler) getDevices(w http.ResponseWriter, _ *http.Request) {
+	if h.o.Identity != nil && h.o.Devices != nil {
+		h.o.Identity.Reconcile() // a renamed dongle that was replugged: the settings follow its new serial
+	}
 	b := devicesBody{Configured: h.o.Config.Current().Devices, Metrics: h.o.Engine.Metrics().Devices, Detected: []detected{}}
 	if b.Configured == nil {
 		b.Configured = []config.Device{}

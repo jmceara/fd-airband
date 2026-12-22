@@ -50,7 +50,7 @@ type Config struct {
 type Serve struct {
 	RTLTCP     string   `json:"rtl_tcp,omitempty"`     // listen address of the rtl_tcp server ("" = off)
 	SpyServer  string   `json:"spyserver,omitempty"`   // listen address of the SpyServer server ("" = off)
-	Device     string   `json:"device,omitempty"`      // device id to publish ("" = the first device)
+	Device     string   `json:"device,omitempty"`      // id of the configured device to publish (required when a server is on)
 	Allow      []string `json:"allow,omitempty"`       // CIDR ranges (or single addresses) that may connect; none = nobody
 	MaxClients int      `json:"max_clients,omitempty"` // 0 = 2
 }

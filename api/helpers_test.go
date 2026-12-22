@@ -26,6 +26,7 @@ import (
 	"github.com/jmceara/fd-sdr/device"
 	"github.com/jmceara/fd-sdr/driver"
 	"github.com/jmceara/fd-sdr/driver/iqfile"
+	"github.com/jmceara/fd-sdr/eeprom"
 )
 
 const (
@@ -82,7 +83,7 @@ type rigOpts struct {
 	iq         string // "" = no device
 	initial    *config.Config
 	devices    *device.Manager // nil = no device manager
-	serials    SerialWriter
+	identity   *eeprom.Service
 	station    func() (lat, lon float64, ok bool) // the host's station (GET suggest)
 	trans      Transcriber                        // speech-to-text queue (nil = none)
 	keywords   KeywordFeed                        // keyword alerts for ws/events (nil = none)
@@ -133,7 +134,7 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		t.Fatal(err)
 	}
 	r.h, err = New(Options{Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store,
-		Devices: o.devices, Serials: o.serials, BaseDir: r.dir, Standalone: o.standalone, BcryptCost: bcrypt.MinCost,
+		Devices: o.devices, Identity: o.identity, BaseDir: r.dir, Standalone: o.standalone, BcryptCost: bcrypt.MinCost,
 		Station: o.station, Transcriber: o.trans, Keywords: o.keywords, Counters: o.counters, Remote: o.remote, ATIS: o.atis})
 	if err != nil {
 		t.Fatal(err)

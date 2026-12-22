@@ -426,6 +426,9 @@ func validateServe(v *validator, c *Config) {
 	if s.MaxClients < 0 || s.MaxClients > 16 {
 		v.add("serve.max_clients", "0 to 16")
 	}
+	if s.Device == "" && (s.RTLTCP != "" || s.SpyServer != "") {
+		v.add("serve.device", "choose the device to publish: none is picked for you")
+	}
 	if s.Device != "" {
 		found := false
 		for _, d := range c.Devices {

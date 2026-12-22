@@ -84,7 +84,7 @@ instalada automaticamente.
 | gravações e Icecast em Opus | libopus |
 | saída MP3 | ffmpeg |
 | saída para a placa de som | `aplay` (Linux) ou `ffplay` (macOS) |
-| dar um serial próprio a dongles iguais | `rtl_eeprom` |
+| renomear um dongle (serial e, se quiser, textos; o botão fica desligado sem ele) | `rtl_eeprom` (Linux: `sudo apt install rtl-sdr`; Windows: o zip do Osmocom ou do RTL-SDR Blog, no PATH ou ao lado do programa) |
 
 ## Como serviço no Linux
 

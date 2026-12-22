@@ -26,7 +26,6 @@ import (
 	"github.com/jmceara/fd-airband/api"
 	"github.com/jmceara/fd-airband/config"
 	"github.com/jmceara/fd-airband/counters"
-	"github.com/jmceara/fd-airband/eeprom"
 	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-airband/output"
 	"github.com/jmceara/fd-airband/transcribe"
@@ -262,7 +261,7 @@ func New(o Options) (*Receiver, error) {
 	r.startServe(ctx, r.cfg.Current())
 
 	r.h, err = api.New(api.Options{Shared: r.sharedUse, Engine: r.eng, Config: r.cfg, Router: r.router, Live: r.live, Activity: r.store, Counters: r.cnt,
-		Devices: r.mgr, Remote: reg, Serials: eeprom.Writer{}, BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
+		Devices: r.mgr, Remote: reg, Identity: r.newIdentity(), BaseDir: o.DataDir, Standalone: o.Standalone, Logf: o.Logf,
 		RecordingDirs: []string{emergencyDir}, Aircraft: o.Aircraft != nil, Snippets: r.snips, Transcriber: r.trans, Keywords: r.kw, ATIS: r.atis,
 		Station: stationOf(o.Aircraft)})
 	if err != nil {

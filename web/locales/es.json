@@ -214,15 +214,6 @@
   "dev.err_save": "No se pudo guardar: {msg}",
   "dev.remove": "Quitar receptor",
   "dev.remove_confirm": "Confirmar eliminación",
-  "dev.sn_open": "Dar un número propio a este dongle",
-  "dev.sn_text": "Graba un nuevo número de serie en la memoria del dongle (EEPROM) con rtl_eeprom. Antes se guarda una copia de la memoria y solo cambia el número de serie (nunca la alimentación de la antena). Los dongles iguales traen el mismo número; con un número propio cada uno se reconoce en cualquier puerto USB.",
-  "dev.sn_label": "Nuevo número de serie (hasta 8 letras o dígitos)",
-  "dev.sn_write": "Grabar en el dongle",
-  "dev.sn_confirm": "Confirmar: grabar ahora",
-  "dev.sn_cancel": "Cancelar",
-  "dev.sn_bad": "Use de 1 a 8 letras o dígitos.",
-  "dev.sn_done": "Grabado: {old} → {serial}. Desconecte el dongle y vuelva a conectarlo para que el nuevo número tenga efecto. Copia de la memoria: {backup}",
-  "dev.sn_failed": "Número de serie no grabado: {msg}",
   "dev.use": "Usar este dongle",
   "dev.st_ambiguous": "Mismo serial que otro dongle",
   "dev.dup_text": "Otro dongle tiene el mismo número de serie ({serial}); el receptor no sabe cuál es cuál y no usa ninguno (el orden USB cambia al mover los cables). Asigne un número de serie propio a cada dongle.",
@@ -502,7 +493,6 @@
   "dev.calibrate_hint": "Mide el error de frecuencia del dongle en una portadora que conoces (un ATIS, un VOLMET) y rellena la corrección.",
   "dev.remove_hint": "Deja de usar este receptor remoto y lo quita de la lista. Toque dos veces para confirmar.",
   "dev.use_hint": "Añade este dongle al receptor para que se puedan oír sus canales.",
-  "dev.sn_open_hint": "Útil cuando dos dongles iguales tienen el mismo número de serie.",
   "spec.menu_calibrate": "Calibrar en esta portadora…",
   "dev.smart_gain": "Ganancia inteligente",
   "dev.smart_gain_hint": "Con la Ganancia en Automática, el receptor baja la ganancia mientras el dongle se satura y la sube mientras las señales débiles se pierden en el ruido del conversor, un paso cada vez y nunca durante una transmisión. Apagada: la ganancia automática del propio sintonizador. Encendida por defecto.",
@@ -789,5 +779,7 @@
   "act.side_uncertain": "Incierto",
   "act.side_hint": "Juzgado por la señal: una estación fija llega siempre al mismo nivel, estable; una aeronave no. Una indicación, nunca una confirmación.",
   "act.repeat": "Repetición",
-  "act.repeat_hint": "El mismo boletín automático oído otra vez: no se guardó la grabación."
+  "act.repeat_hint": "El mismo boletín automático oído otra vez: no se guardó la grabación.",
+  "dev.rename": "Renombrar este dongle…",
+  "dev.rename_hint": "Da al dongle una serie propia (y, si quiere, los textos de fabricante y producto). Útil cuando dongles idénticos comparten la misma serie."
 }

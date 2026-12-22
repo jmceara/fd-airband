@@ -214,15 +214,6 @@
   "dev.err_save": "Could not save: {msg}",
   "dev.remove": "Remove receiver",
   "dev.remove_confirm": "Confirm removal",
-  "dev.sn_open": "Give this dongle its own serial",
-  "dev.sn_text": "Writes a new serial number into the dongle's memory (EEPROM) with rtl_eeprom. A copy of the memory is saved first and only the serial changes (never the antenna feed). Identical dongles come with the same serial; with its own serial each one is recognised on any USB port.",
-  "dev.sn_label": "New serial (up to 8 letters or digits)",
-  "dev.sn_write": "Write to the dongle",
-  "dev.sn_confirm": "Confirm: write now",
-  "dev.sn_cancel": "Cancel",
-  "dev.sn_bad": "Use 1 to 8 letters or digits.",
-  "dev.sn_done": "Written: {old} → {serial}. Unplug the dongle and plug it in again for the new serial to take effect. Memory copy: {backup}",
-  "dev.sn_failed": "Serial not written: {msg}",
   "dev.use": "Use this dongle",
   "dev.st_ambiguous": "Same serial as another dongle",
   "dev.dup_text": "Another dongle reports the same serial number ({serial}), so the receiver cannot tell which one is which and will not use either (the USB order changes when cables move). Give each dongle its own serial number.",
@@ -502,7 +493,6 @@
   "dev.calibrate_hint": "Measures the dongle's frequency error on a carrier you know (an ATIS, a VOLMET) and fills in the correction.",
   "dev.remove_hint": "Stops using this remote receiver and takes it off the list. Tap twice to confirm.",
   "dev.use_hint": "Adds this dongle to the receiver so its channels can be heard.",
-  "dev.sn_open_hint": "Useful when two identical dongles share the same serial number.",
   "spec.menu_calibrate": "Calibrate on this carrier…",
   "dev.smart_gain": "Smart gain",
   "dev.smart_gain_hint": "With Gain on Automatic, the receiver lowers the gain while the dongle overloads and raises it while weak signals drown in the converter's noise, one step at a time and never during a transmission. Off: the tuner's own automatic gain. On by default.",
@@ -789,5 +779,7 @@
   "act.side_uncertain": "Uncertain",
   "act.side_hint": "Judged from the signal: a fixed station arrives at the same steady level every time, an aircraft does not. An indication, never a confirmation.",
   "act.repeat": "Repeat",
-  "act.repeat_hint": "The same automatic bulletin heard again: its recording was not kept."
+  "act.repeat_hint": "The same automatic bulletin heard again: its recording was not kept.",
+  "dev.rename": "Rename this dongle…",
+  "dev.rename_hint": "Gives the dongle its own serial (and, if you want, its manufacturer and product texts). Useful when identical dongles share the same serial."
 }

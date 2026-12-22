@@ -49,7 +49,20 @@ the same), and the spectrum is computed only while someone watches it.
 
 The receiver opens only the dongles that are in its configuration **and switched on**. It never picks
 one by itself: choose each one in the **Devices** tab. Importing an `rtl_airband.conf` adds the
-dongle the file names **switched off**.
+dongle the file names **switched off**. Until you have chosen one, the status says **No dongle configured**
+and nothing is opened.
+
+Every dongle card has a **Rename this dongle…** button. It changes the identity the dongle announces on USB (its
+**serial** and, if you want, its manufacturer and product texts) by writing the dongle's own memory (EEPROM) with the
+external `rtl_eeprom` program: useful when identical dongles share the serial `00000001`. The button is off, with
+instructions for your system, when `rtl_eeprom` is not installed. After you press it the receiver first checks that the
+dongle is **free** (not held by this or another receiver, no program such as dump1090 running, and it opens) and says who
+holds it when it is not; a dongle this receiver itself uses can be released for the change (its switch stays off
+afterwards). Only then are the risks shown: **it writes the dongle itself, it can leave it with a wrong identity, the
+new serial shows only after you unplug and plug it in again, other software configured with the old serial stops finding
+it, and there is no undo except writing the old values** (a copy of the whole memory is saved first, in
+`<data>/eeprom-backup`). You type the serial the dongle will have to confirm. After the replug, **Check now** looks for the new
+serial and points the saved settings at it.
 
 Every configured dongle has a **Use for listening** switch. Switching it off releases that dongle at
 once, and switching it on opens it again. The other dongles keep working and nothing is restarted.

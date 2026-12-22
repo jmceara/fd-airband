@@ -256,7 +256,7 @@ a restart), and nobody may connect until `allow` lists who.
 |---|---|---|---|---|
 | `rtl_tcp` | string | `""` | `host:port` | Listen address of the rtl_tcp server; empty = off. |
 | `spyserver` | string | `""` | `host:port` | Listen address of the SpyServer server; empty = off. |
-| `device` | string | first device | a configured device id | The dongle to publish. |
+| `device` | string | — | a configured device id | The dongle to publish. **Required when a server is on**: nothing is picked for you. |
 | `allow` | string[] | `[]` | addresses or CIDR ranges | Who may connect. Required when a server is on. |
 | `max_clients` | int | `2` | `0..16` | Simultaneous clients per server (about 38 Mbit/s each at 2.4 MS/s). |
 

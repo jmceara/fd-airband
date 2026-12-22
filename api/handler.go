@@ -26,6 +26,7 @@ import (
 	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-airband/output"
 	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-sdr/eeprom"
 )
 
 // Prefix is the root of every route.
@@ -49,9 +50,9 @@ type Options struct {
 	Devices *device.Manager
 	// Remote tests a remote receiver's address (POST devices/remote/test; nil answers 503).
 	Remote RemoteProber
-	// Serials writes a dongle's serial into its EEPROM (POST devices/serial;
-	// nil answers 503). The backup goes to <BaseDir>/eeprom-backup.
-	Serials SerialWriter
+	// Identity renames a dongle (its serial in the EEPROM, optionally its manufacturer and product): the
+	// handler of package eeprom of the SDR library is served under devices/identity/ (nil answers 503).
+	Identity *eeprom.Service
 	// RecordingDirs are directories outside the configuration whose files may
 	// be served as recordings too (the emergency watch's forced recordings).
 	RecordingDirs []string
@@ -94,6 +95,8 @@ type Handler struct {
 	o    Options
 	mux  *http.ServeMux
 	auth *auth
+	// ident serves devices/identity/ (the rename of a dongle's EEPROM identity).
+	ident http.Handler
 
 	ctx      context.Context
 	cancel   context.CancelFunc
@@ -120,6 +123,9 @@ func New(o Options) (*Handler, error) {
 		o.Logf = func(string, ...any) {}
 	}
 	h := &Handler{o: o, mux: http.NewServeMux()}
+	if o.Identity != nil {
+		h.ident = http.StripPrefix(Prefix+"devices/identity", o.Identity.Handler())
+	}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.auth = newAuth(h)
 	h.routes()
@@ -154,7 +160,7 @@ func (h *Handler) routes() {
 	r("POST config/revert", h.postConfigRevert)
 	r("GET devices", h.getDevices)
 	r("POST devices/rescan", h.rescanDevices)
-	r("POST devices/serial", h.setDeviceSerial)
+	m.HandleFunc(Prefix+"devices/identity/", h.identity)
 	r("POST devices/remote/test", h.postRemoteTest)
 	r("GET channels", h.getChannels)
 	r("POST channels", h.postChannel)
