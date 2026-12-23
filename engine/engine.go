@@ -39,6 +39,8 @@ const (
 	DefaultQueueBlocks = 16
 	DefaultRetryMin    = time.Second
 	DefaultRetryMax    = 30 * time.Second
+	// busyRetryMax bounds the back-off for a dongle someone else holds.
+	busyRetryMax = time.Minute
 )
 
 // Opener opens the dongle a config entry names. In production it is a
@@ -314,6 +316,11 @@ func (e *Engine) SetPresent(id string, present bool) {
 		return
 	}
 	if present {
+		// A scan reports a dongle another program holds as present again and
+		// again: only a real return may skip the back-off.
+		if !e.absent[id] {
+			return
+		}
 		delete(e.absent, id)
 		if s := e.slots[id]; s != nil && s.p == nil {
 			s.state, s.err, s.retryAt, s.backoff = StateWaiting, "", time.Time{}, 0
@@ -328,6 +335,21 @@ func (e *Engine) SetPresent(id string, present bool) {
 	if e.cfg != nil {
 		e.reconcileLocked()
 	}
+}
+
+// Yield lets go of the dongle of device id because it now belongs to another
+// use (the host application gave it away). It is tried again with back-off.
+func (e *Engine) Yield(id string) {
+	e.ctl.Lock()
+	defer e.ctl.Unlock()
+	s := e.slots[id]
+	if e.closed || e.cfg == nil || s == nil || s.p == nil {
+		return
+	}
+	e.closeSlotLocked(s)
+	e.failLocked(s, fmt.Errorf("%w: the dongle was given to another use", driver.ErrBusy))
+	e.hub.publish(Event{Kind: EventDevice, Device: id, State: s.state, Err: s.err, Time: time.Now()})
+	e.reconcileLocked()
 }
 
 // Window is what a running device is tuned to, for a receiver that shares the dongle.
@@ -466,7 +488,11 @@ func (e *Engine) failLocked(s *slot, err error) {
 	if s.backoff == 0 {
 		s.backoff = e.o.RetryMin
 	} else {
-		s.backoff = min(s.backoff*2, e.o.RetryMax)
+		limit := e.o.RetryMax
+		if errors.Is(err, driver.ErrBusy) {
+			limit = max(limit, busyRetryMax)
+		}
+		s.backoff = min(s.backoff*2, limit)
 	}
 	j := time.Duration(float64(s.backoff) * 0.2 * (2*rand.Float64() - 1))
 	s.retryAt = time.Now().Add(s.backoff + j)

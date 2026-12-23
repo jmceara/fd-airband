@@ -419,3 +419,41 @@ func TestParseGain(t *testing.T) {
 		t.Error("loud accepted")
 	}
 }
+
+// A scan that reports a failed dongle as present again must not skip the back-off.
+func TestEngine_PresentKeepsBackoffOfAFailedDevice(t *testing.T) {
+	var opens atomic.Int32
+	e, _ := newEngine(t, Options{RetryMin: time.Hour, Opener: OpenerFunc(func(context.Context, config.Device) (driver.Device, error) {
+		opens.Add(1)
+		return nil, driver.ErrBusy
+	})})
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("a", 118_100_000)}
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.SetPresent("d0", true)
+	e.SetPresent("d0", true)
+	if n := opens.Load(); n != 1 {
+		t.Fatalf("opened %d times, want 1", n)
+	}
+}
+
+// A dongle the host application gives to another use is let go and reported as busy.
+func TestEngine_YieldReleasesTheDongle(t *testing.T) {
+	checkGoroutines(t)
+	d := newSynth("d0", testRate, 2048)
+	e, _ := newEngine(t, Options{Opener: synthOpener(d), RetryMin: time.Hour})
+	cfg := baseConfig(testRate, "d0")
+	cfg.Channels = []config.Channel{channel("a", 118_100_000)}
+	if err := e.Apply(cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.Yield("d0")
+	if !d.closed.Load() {
+		t.Fatal("the dongle is still open")
+	}
+	if m := devMetrics(e, "d0"); m.State != StateFailed {
+		t.Errorf("device %+v", m)
+	}
+}

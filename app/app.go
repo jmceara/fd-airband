@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -352,19 +353,26 @@ func (r *Receiver) followDevices(ctx context.Context) {
 			if !ok {
 				return
 			}
-			if ev.Kind != device.KindState {
+			if ev.Kind != device.KindState && ev.Kind != device.KindConflict {
 				continue
 			}
 			var present bool
-			switch ev.State {
-			case device.Lost:
+			switch {
+			case ev.Kind == device.KindConflict:
+			case ev.State == device.Lost:
 				present = false
-			case device.Detected, device.Running:
+			case ev.State == device.Detected || ev.State == device.Running:
 				present = true
 			default:
 				continue
 			}
 			for _, d := range r.cfg.Current().Devices {
+				if ev.Kind == device.KindConflict {
+					if d.Serial != "" && strings.EqualFold(d.Serial, ev.Info.Serial) {
+						r.eng.Yield(d.ID)
+					}
+					continue
+				}
 				if (d.Serial != "" && d.Serial == ev.Info.Serial) || d.ID == ev.Info.ID || d.ID == ev.Key || (d.URL != "" && d.URL == ev.Info.ID) {
 					r.eng.SetPresent(d.ID, present)
 				}
