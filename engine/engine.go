@@ -609,11 +609,13 @@ func (e *Engine) reconcileLocked() {
 		}
 	}
 	e.plan.Store(&plan)
+	// The view goes out before the plan event: whoever wakes on the event and reads Metrics must find the devices
+	// as they are in that plan (opens, state), not as they were before it.
+	e.publishViewLocked()
 	if b, _ := json.Marshal(plan); string(b) != e.planKey {
 		e.planKey = string(b)
 		e.hub.publish(Event{Kind: EventPlan, Time: time.Now(), Plan: &plan})
 	}
-	e.publishViewLocked()
 	e.kickRetry()
 }
 
