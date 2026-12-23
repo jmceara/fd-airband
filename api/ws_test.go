@@ -61,13 +61,16 @@ func TestWS_EndToEnd_IQFileToADPCMOverWebSocket(t *testing.T) {
 	// oldest frames, so the concatenation is not continuous). The loud ones
 	// are the transmission and must carry the tone; quiet ones are the
 	// squelch hang and the noise the squelch learns on at start.
+	// The lossless replay runs as fast as the CPU allows, so the subscription
+	// may land in the middle of a transmission: read on until a later one
+	// shows its first frame.
 	var share float64
 	frames, loud := 0, 0
 	sawFirst := false
-	for loud < 5 {
+	for loud < 5 || !sawFirst {
 		typ, f, err := au.ReadMessage()
 		if err != nil {
-			t.Fatalf("audio after %d frames: %v (engine %+v)", frames, err, r.eng.Metrics().Devices)
+			t.Fatalf("audio after %d frames (first-of-transmission seen: %v): %v (engine %+v)", frames, sawFirst, err, r.eng.Metrics().Devices)
 		}
 		if typ != websocket.BinaryMessage || f[0] != output.LiveFrameVersion || f[1] != output.CodecADPCM ||
 			binary.LittleEndian.Uint16(f[2:]) != reply.Ch["twr"] || binary.LittleEndian.Uint16(f[8:]) != 80 {
@@ -80,13 +83,10 @@ func TestWS_EndToEnd_IQFileToADPCMOverWebSocket(t *testing.T) {
 		var d audio.ADPCMDecoder
 		d.SetState(audio.ADPCMState{Predictor: int16(binary.LittleEndian.Uint16(f[12:])), Index: f[14]})
 		pcm := d.Decode(nil, f[output.LiveHeaderLen:], 2*(len(f)-output.LiveHeaderLen))
-		if frames++; rms(pcm) > 1000 {
+		if frames++; loud < 5 && rms(pcm) > 1000 {
 			loud++
 			share += tonePower(pcm, 1000, 8000) / 5
 		}
-	}
-	if !sawFirst {
-		t.Error("no frame flagged first-of-transmission")
 	}
 	if share < 0.9 {
 		t.Errorf("decoded audio carries %.0f%% of its power at 1 kHz; want the tone", 100*share)
