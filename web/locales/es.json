@@ -781,5 +781,15 @@
   "act.repeat": "Repetición",
   "act.repeat_hint": "El mismo boletín automático oído otra vez: no se guardó la grabación.",
   "dev.rename": "Renombrar este dongle…",
-  "dev.rename_hint": "Da al dongle una serie propia (y, si quiere, los textos de fabricante y producto). Útil cuando dongles idénticos comparten la misma serie."
+  "dev.rename_hint": "Da al dongle una serie propia (y, si quiere, los textos de fabricante y producto). Útil cuando dongles idénticos comparten la misma serie.",
+  "set.sv_title": "Compartir el dongle",
+  "set.sv_desc": "rtl_tcp y SpyServer, solo lectura",
+  "set.sv_rtl": "Dirección de rtl_tcp",
+  "set.sv_hint": "Vacío = apagado. Se aplica tras reiniciar. Un flujo a tasa completa usa unos 38 Mbit/s por cliente.",
+  "set.sv_spy": "Dirección de SpyServer",
+  "set.sv_dev": "Dongle a compartir",
+  "set.sv_pick": "Elegir…",
+  "set.sv_allow": "Quién puede conectarse",
+  "set.sv_allow_hint": "Una dirección o rango por línea. Por defecto no se permite a nadie.",
+  "set.sv_max": "Máximo de clientes a la vez"
 }

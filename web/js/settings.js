@@ -122,7 +122,7 @@
         codec: "adpcm", duck: true, bg: false, emg: false, wfBands: false, wfLevel: false,
         watch: { emergency: true, aircraft: true, radius: 50, snippet: false, discovery: true, vad: false, vadMin: 0.24, vadShort: 1.5, rf: true, rise: 6, minutes: 10 },
         radii: AB.config.RADII, rises: AB.config.RISES, minutesList: AB.config.MINUTES, acSource: false,
-        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], presets: [], vocabPreset: "", kwPreset: "", models: MODELS, langs: LANGS, trSt: null,
+        tr: { mode: "off", model: "auto", language: "auto", url: "", scope: "all", channels: [], kw: "", builtin: true, vocab: "", correct: true }, vocabDefault: [], presets: [], sv: { rtl: "", spy: "", device: "", allow: "", max: 2 }, vocabPreset: "", kwPreset: "", models: MODELS, langs: LANGS, trSt: null,
         mixers: [], chans: [], nm: { open: false, name: "", picks: [], err: "" }, delId: "",
         init: function () {
           var self = this;
@@ -180,6 +180,7 @@
           if (this.tr.scope === "some" && !t.channels.length) t.scope = "some"; // "Choose…" with nothing ticked yet stays open
           if (!t.vocab && this.vocabDefault.length) t.vocab = this.vocabDefault.join("\n"); // the field shows the built-in list until the operator writes his own
           this.tr = t;
+          this.sv = AB.config.serveState(cfg);
           this.lp = listenPage(cfg);
           this.drawMixers();
         },
@@ -270,6 +271,11 @@
           var v = { emergency: w.emergency, aircraft: w.aircraft, radius: w.radius, snippet: w.snippet, discovery: w.discovery, vad: w.vad, vadMin: w.vadMin, vadShort: w.vadShort,
             rf: w.rf, rise: w.rise, minutes: w.minutes };
           this.write(function (cfg) { AB.config.applyWatch(cfg, v); });
+        },
+        svDevices: function () { return ((this.cfg && this.cfg.devices) || []).map(function (d) { return d.id; }); },
+        saveServe: function () {
+          var v = { rtl: this.sv.rtl, spy: this.sv.spy, device: this.sv.device, allow: this.sv.allow, max: this.sv.max };
+          this.write(function (cfg) { AB.config.applyServe(cfg, v); });
         },
         saveTranscription: function () {
           var self = this;

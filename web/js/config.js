@@ -218,6 +218,17 @@
     });
     return out;
   }
+  // serveState / applyServe: the "Share the dongle" card (cfg.serve): rtl_tcp and SpyServer addresses, the device, who may connect.
+  function serveState(cfg) {
+    var s = cfg.serve || {};
+    return { rtl: s.rtl_tcp || "", spy: s.spyserver || "", device: s.device || "", allow: (s.allow || []).join("\n"), max: s.max_clients || 2 };
+  }
+  function applyServe(cfg, v) {
+    var allow = String(v.allow || "").split(/[\s,;]+/).filter(function (x) { return x; });
+    var s = { rtl_tcp: String(v.rtl || "").trim(), spyserver: String(v.spy || "").trim(), device: v.device || "", allow: allow, max_clients: Number(v.max) || 2 };
+    if (!s.rtl_tcp && !s.spyserver) s = {};
+    cfg.serve = s;
+  }
   function applyTranscription(cfg, v) {
     var t = cfg.transcription;
     t.mode = v.mode;
@@ -250,6 +261,7 @@
     fileOutputs: fileOutputs, recordings: recordings, applyRecordings: applyRecordings, setRecorded: setRecorded,
     emergencyOn: emergencyOn, setEmergency: setEmergency, EMERGENCY_HZ: EMERGENCY_HZ,
     watchState: watchState, applyWatch: applyWatch, isGuard: isGuard, RADII: RADII, RISES: RISES, MINUTES: MINUTES,
+    serveState: serveState, applyServe: applyServe,
     transcription: transcription, applyTranscription: applyTranscription, parseKeywords: parseKeywords, parseVocabulary: parseVocabulary,
     sliderOfGain: sliderOfGain, gainOfSlider: gainOfSlider, uniqueId: uniqueId
   };

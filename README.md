@@ -30,6 +30,7 @@ make moving over easier.
 
 **Receive**
 
+- **Share the dongle**: optional, off by default: an rtl_tcp and a SpyServer server publish the dongle in use to SDR++, GQRX or another program, read-only, with an allow list (Settings → Share the dongle).
 - Many **AM, synchronous AM and NFM** channels at once, with 25 kHz and 8.33 kHz spacing.
 - **Several receivers at the same time**, planned together: RTL-SDR, Airspy, SoapySDR, IQ files and receivers on
   other machines (`rtl_tcp`, SpyServer, SoapyRemote, SDR++ server), added by pasting their address; a **Test the connection** button
