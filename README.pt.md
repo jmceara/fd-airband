@@ -2,6 +2,13 @@
 
 *[English](README.md)*
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/svg/logo-on-dark.svg">
+    <img src="branding/svg/logo-on-light.svg" alt="fd-airband" width="420">
+  </picture>
+</p>
+
 **Receptor multicanal de rádio de aviação (banda aérea VHF, AM/NFM) com interface web**, escrito em Go.
 Ouve vários canais ao mesmo tempo com receptores SDR baratos, grava e transmite o áudio, e roda de um
 computador comum a um Raspberry Pi de 64 bits.

@@ -42,7 +42,7 @@ button,input,select{font:inherit;color:inherit}
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.2px}
-.brand svg{width:26px;height:26px}
+.brand img{width:28px;height:28px}
 .hdr .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--surface2);color:var(--text2)}
 .pill.ok{color:var(--success);border-color:color-mix(in srgb,var(--success) 45%,transparent)}

@@ -252,6 +252,8 @@ func TestNoExternalResources(t *testing.T) {
 		s = regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(s, "")
 		s = regexp.MustCompile(`(?m)(^|\s)//[^\n]*`).ReplaceAllString(s, "")
 		s = regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAllString(s, "")
+		// the SVG namespace only names the format: nothing is requested from it
+		s = strings.ReplaceAll(s, `xmlns="http://www.w3.org/2000/svg"`, "")
 		if m := ext.FindString(s); m != "" {
 			t.Errorf("%s references an external address %q", p, m)
 		}
