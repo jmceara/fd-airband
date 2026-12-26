@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// A folder held without sharing for a moment is read again by Sweep (T-172 found it under load).
+// A folder held without sharing for a moment is read again by Sweep (seen under load).
 func TestAllTransient_SharingViolation_Regression2026(t *testing.T) {
 	err := &fs.PathError{Op: "open", Path: "d", Err: errorSharingViolation}
 	if !allTransient([]error{err, err}) {
