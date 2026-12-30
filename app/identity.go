@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/jmceara/fd-airband/config"
-	"github.com/jmceara/fd-sdr/device"
+	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-sdr/eeprom"
 )
 
@@ -17,7 +17,7 @@ import (
 func (r *Receiver) newIdentity() *eeprom.Service {
 	return &eeprom.Service{
 		Dir:       filepath.Join(r.o.DataDir, "eeprom-backup"),
-		Units:     func() []eeprom.Unit { return eeprom.UnitsOf(r.mgr.Snapshot(), device.OwnerAirband) },
+		Units:     func() []eeprom.Unit { return eeprom.UnitsOf(r.mgr.Snapshot(), engine.DefaultOwner) },
 		Rescan:    r.mgr.Discover,
 		Release:   r.releaseUnit,
 		OnRenamed: r.followRename,

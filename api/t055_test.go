@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jmceara/fd-airband/config"
+	"github.com/jmceara/fd-airband/engine"
 	"github.com/jmceara/fd-airband/internal/testtmp"
 	"github.com/jmceara/fd-sdr/device"
 	"github.com/jmceara/fd-sdr/driver"
@@ -90,7 +91,7 @@ func TestHTTP_DeviceIdentity(t *testing.T) {
 	m.Discover(context.Background())
 	fe := &fakeEEPROM{serials: []string{"00000001", "00000001", "00000005"}}
 	svc := &eeprom.Service{Tool: eeprom.Tool{Run: fe.run}, Dir: testtmp.Dir(t),
-		Units:   func() []eeprom.Unit { return eeprom.UnitsOf(m.Snapshot(), device.OwnerAirband) },
+		Units:   func() []eeprom.Unit { return eeprom.UnitsOf(m.Snapshot(), engine.DefaultOwner) },
 		Probe:   func(context.Context, int) error { return nil },
 		Holders: func(context.Context) ([]eeprom.Holder, error) { return nil, nil },
 		Rescan:  m.Discover}
@@ -117,7 +118,7 @@ func TestHTTP_DeviceIdentity(t *testing.T) {
 	}
 
 	// a dongle this receiver holds is not written
-	lease, err := m.Claim(context.Background(), "rtlsdr:00000005", device.OwnerAirband)
+	lease, err := m.Claim(context.Background(), "rtlsdr:00000005", engine.DefaultOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestHTTP_DeviceIdentity(t *testing.T) {
 	before := len(fe.calls)
 	chk = eeprom.CheckResult{}
 	r.expect("POST", "devices/identity/check", eeprom.CheckRequest{Index: 2, Serial: "00000005"}, 200).json(t, &chk)
-	if chk.Free || chk.Token != "" || len(chk.Busy) != 1 || chk.Busy[0].Owner != device.OwnerAirband {
+	if chk.Free || chk.Token != "" || len(chk.Busy) != 1 || chk.Busy[0].Owner != engine.DefaultOwner {
 		t.Errorf("held dongle: %+v", chk)
 	}
 	if len(fe.calls) != before {

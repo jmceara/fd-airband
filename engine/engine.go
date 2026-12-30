@@ -58,11 +58,14 @@ func (f OpenerFunc) Open(ctx context.Context, d config.Device) (driver.Device, e
 	return f(ctx, d)
 }
 
+// DefaultOwner is the name under which the engine claims a dongle from the device manager.
+const DefaultOwner = "airband"
+
 // ManagerOpener claims devices through the SDR device manager, so the engine
 // never opens a unit another owner or an external program holds.
 type ManagerOpener struct {
 	Manager *device.Manager
-	Owner   string // default device.OwnerAirband
+	Owner   string // default DefaultOwner
 }
 
 // ErrAmbiguous: the serial a configured device names is reported by two or
@@ -84,7 +87,7 @@ var ErrBiasTeeNoSerial = errors.New("bias-tee needs a dongle with its own serial
 func (o ManagerOpener) Open(ctx context.Context, d config.Device) (driver.Device, error) {
 	owner := o.Owner
 	if owner == "" {
-		owner = device.OwnerAirband
+		owner = DefaultOwner
 	}
 	for _, en := range o.Manager.Snapshot() {
 		if d.Driver != "" && en.Info.Driver != "" && en.Info.Driver != d.Driver {

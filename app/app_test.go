@@ -101,7 +101,7 @@ func TestReceiver_HotReloadsTheFile(t *testing.T) {
 
 func TestReceiver_CloseIsIdempotentAndSetExternalSafe(t *testing.T) {
 	r, _ := newTestReceiver(t)
-	r.SetExternal([]device.ExternalClaim{{Index: 0, Owner: device.OwnerDump1090}})
+	r.SetExternal([]device.ExternalClaim{{Index: 0, Owner: "dump1090"}})
 	r.SetExternal(nil)
 	if err := r.Close(); err != nil {
 		t.Fatal(err)

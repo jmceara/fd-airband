@@ -28,7 +28,7 @@ func TestManagerOpener_ClaimsThroughTheManager(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer dev.Close()
-	if en := m.Snapshot()[0]; en.Owner != device.OwnerAirband || en.State != device.Running {
+	if en := m.Snapshot()[0]; en.Owner != DefaultOwner || en.State != device.Running {
 		t.Errorf("entry %+v", en)
 	}
 	if _, err := (ManagerOpener{Manager: m, Owner: "other"}).Open(ctx, d); !errors.Is(err, driver.ErrBusy) {
